@@ -23,6 +23,13 @@ export function makeGrid(bay = BAY) {
   return { ...bay, M, N, depth: new Float32Array(M * N) }; // (row-major: index = j * M + i, j along y', i along x')
 }
 
+// How far offshore of a peak's (focus's) contour through its apex (x', y') = (u, v) from the apex is: its flanks run back
+// at `flank_deg` [right (-y'), left (+y')] to the swell, as an arm's line does (the user, 2026-11-28: a Peak's Angle, to line
+// up with its arms: tan(angle) along, per side), or, without it, at 1.5 x convexity (0.667: 45 deg), as always.
+function focusOff(c, u, v) {
+  const r0 = c.tip_radius_m ?? 20, s = c.flank_deg ? Math.tan(c.flank_deg[v < 0 ? 0 : 1] * Math.PI / 180) : 1.5 * (c.convexity ?? 0.5);
+  return -u + s * (Math.sqrt(v * v + r0 * r0) - r0);
+}
 // One component's depth at (x, y), given the base depth there (returns the base where it doesn't reach).
 function compDepth(c, x, y, base, bay) {
   const fade = c.fade_m ?? 40;
@@ -43,8 +50,8 @@ function compDepth(c, x, y, base, bay) {
       break;
     }
     case 'focus': {
-      const u = x - c.apex[0], v = y - c.apex[1], w = c.width_m, k = c.convexity ?? 0.5, r0 = c.tip_radius_m ?? 20;
-      const off = Math.max(0, -u + 1.5 * k * (Math.sqrt(v * v + r0 * r0) - r0));
+      const u = x - c.apex[0], v = y - c.apex[1], w = c.width_m;
+      const off = Math.max(0, focusOff(c, u, v));
       d = c.depth_m + slopeOf(c.gradient ?? '1:20') * off;
       m = band(v, -w / 2, w / 2, fade) * band(u, -1e9, c.back_m ?? w / 2, fade);
       break;
@@ -106,8 +113,8 @@ function frontAt(c, x, y) {
   const D = c.front_m, gr = slopeOf(c.gradient ?? '1:10');
   let off, d0, wa;
   if (c.type === 'focus') {
-    const u = x - c.apex[0], v = y - c.apex[1], k = c.convexity ?? 0.5, r0 = c.tip_radius_m ?? 20;
-    off = -u + 1.5 * k * (Math.sqrt(v * v + r0 * r0) - r0); d0 = c.depth_m; wa = band(v, -c.width_m / 2, c.width_m / 2, c.fade_m ?? 40);
+    const u = x - c.apex[0], v = y - c.apex[1];
+    off = focusOff(c, u, v); d0 = c.depth_m; wa = band(v, -c.width_m / 2, c.width_m / 2, c.fade_m ?? 40);
   } else if (c.type === 'wedge') {
     const a = c.angle_to_swell_deg * Math.PI / 180, sd = c.side, dX = x - c.start[0], dY = y - c.start[1];
     const sAlong = dX * Math.sin(a) + dY * sd * Math.cos(a);

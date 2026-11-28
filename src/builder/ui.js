@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, TOP_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, armRot, nearestArm } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, TOP_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -494,7 +494,8 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (nx !== b.x || ny !== b.y) {
     for (const k of drag.kids) { k.x += nx - b.x; k.y += ny - b.y; }
-    b.x = nx; b.y = ny; state.dirty = true; schedule();
+    b.x = nx; b.y = ny; if (b.type === 'arm') linkAngles(state.blocks, b); // (snapped onto a peak: the peak's side takes its angle)
+    state.dirty = true; schedule();
   }
 });
 const endDrag = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; drag = null; };
@@ -530,7 +531,8 @@ for (const type of Object.keys(BLOCKS)) {
       const a = state.blocks.find((q) => q.type === 'arm'), r = a.angle * Math.PI / 180, L = blockLength(a) * 0.55;
       b = Object.assign(newBlock('ridge', Math.round(a.x + Math.sin(r) * L), Math.round(a.y + a.side * Math.cos(r) * L)), { rot: armRot(a) });
     } else b = newBlock(type, snap(type === 'channel' ? 950 : type === 'sandbar' ? 1040 : 900), snap((view.Y0 + view.Y1) / 2 + (Math.random() - 0.5) * 120)); // (a sandbar near the beach, in ~3 m of water)
-    state.blocks.push(b); state.sel = b; state.dirty = true; showSel(); schedule();
+    state.blocks.push(b); if (type === 'arm' && pk) b.angle = peakAngle(pk, b.side); // (a new arm on a peak takes the peak's angle on its side)
+    state.sel = b; state.dirty = true; showSel(); schedule();
   };
   $('palette').appendChild(btn);
 }
@@ -583,10 +585,13 @@ function showSel() {
   const h = document.createElement('h2'); h.textContent = blockLabel(b); el.appendChild(h);
   const p = document.createElement('div'); p.className = 'blurb'; p.textContent = BLOCKS[b.type].blurb; el.appendChild(p);
   if (b.type === 'arm' || b.type === 'ledge') {
-    el.appendChild(opt('Side', [-1, 1], b.side, (v) => (v < 0 ? 'Right' : 'Left'), (v) => { b.side = v; }));
+    el.appendChild(opt('Side', [-1, 1], b.side, (v) => (v < 0 ? 'Right' : 'Left'), (v) => { b.side = v; linkAngles(state.blocks, b); }));
     el.appendChild(slider('Angle', 'Between the reef line and the swell: narrower peels faster (under ~25° closes out), wider is mellower (over ~70° backs off)',
-      ANGLE_RANGE[0], ANGLE_RANGE[1], 1, b.angle, (v) => `${v}°`, (v) => { b.angle = v; })); // (was 30 / 45 / 60)
+      ANGLE_RANGE[0], ANGLE_RANGE[1], 1, b.angle, (v) => `${v}°`, (v) => { b.angle = v; linkAngles(state.blocks, b); })); // (was 30 / 45 / 60; the peak it's on follows)
   }
+  if (b.type === 'peak') for (const [side, key, name] of [[-1, 'angleR', 'Right angle'], [1, 'angleL', 'Left angle']]) // (its sides, as its arms': they follow)
+    el.appendChild(slider(name, `How the peak's ${side < 0 ? 'right' : 'left'} side runs back, as an arm's angle: an arm on this side matches it`,
+      ANGLE_RANGE[0], ANGLE_RANGE[1], 1, peakAngle(b, side), (v) => `${v}°`, (v) => { b[key] = v; linkAngles(state.blocks, b); }));
   if (b.type === 'arm') el.appendChild(opt('Length', ARM_LENGTHS, b.length, (v) => `${ft(v * (b.size || 1))} ft`, (v) => { b.length = v; }));
   if (b.type === 'arm' || b.type === 'peak') el.appendChild(opt('Slope', ARM_SLOPES.map(([g]) => g), slopeName(b.slope), (v) => ARM_SLOPES.find(([g]) => g === v)[1], (v) => { b.slope = v; }));
   if (b.type === 'ridge' || b.type === 'channel' || b.type === 'sandbar') {

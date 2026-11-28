@@ -17,7 +17,7 @@ export const ROTATIONS = [0, 30, 45, 60, 90, 120, 135, 150]; // ridge / channel 
 export const BAR_CRESTS = [[1.0, 'Shallow'], [1.5, 'Medium'], [2.0, 'Deep']]; // a sandbar's crest depth (m)
 
 export const BLOCKS = {
-  peak: { label: 'Peak', blurb: 'A rounded point of reef: focuses the swell into a takeoff peak. Its slope sets how hard the set waves break on it.' },
+  peak: { label: 'Peak', blurb: 'A rounded point of reef: focuses the swell into a takeoff peak. Its slope sets how hard the set waves break on it; its angles, how its sides run back (they match the arms on it).' },
   arm: { label: 'Arm', blurb: 'A sloping reef line off a peak: its angle sets the peel (30 deg fast, 60 deg mellow), its slope how hollow it breaks (gentle crumbles; steep is a wall, like a ledge, and pitches).' },
   ridge: { label: 'Ridge', blurb: 'A bar laid along an arm: the arm stands up steeper there, a fast section you pump through. Turned across the wave it closes out.' },
   pinnacle: { label: 'Pinnacle', blurb: 'A round bommie: the wave wraps and stands up over it.' },
@@ -65,7 +65,7 @@ export function blockComponents(b) {
   switch (b.type) {
     // (Slope: the hollowness dial, as the arms'. A lagoon behind: the reef's top runs 20 m behind its edge (an arm's: the width
     // of its slope up to the top, plus 10 m), then falls to the floor over its 40 m fade)
-    case 'peak': return [{ type: 'focus', apex: [b.x, b.y], width_m: 220 * z, tip_radius_m: 20 * z, fade_m: 40 * z, convexity: 0.667, depth_m: 3.0 * f, gradient: slopeName(b.slope), ...(b.back === 'lagoon' ? { back_m: 20 * z } : {}), ...(b.front > 0 ? { front_m: b.front } : {}) }];
+    case 'peak': return [{ type: 'focus', apex: [b.x, b.y], width_m: 220 * z, tip_radius_m: 20 * z, fade_m: 40 * z, convexity: 0.667, ...(b.angleR != null || b.angleL != null ? { flank_deg: [b.angleR ?? 45, b.angleL ?? 45] } : {}), depth_m: 3.0 * f, gradient: slopeName(b.slope), ...(b.back === 'lagoon' ? { back_m: 20 * z } : {}), ...(b.front > 0 ? { front_m: b.front } : {}) }];
     case 'arm': return [{ type: 'wedge', start: [b.x, b.y], side: b.side, length_m: b.length * z, width_m: 200 * z, back_m: b.back === 'lagoon' ? 2 * f / slopeOf(slopeName(b.slope)) + 10 * z : 150 * z, fade_m: 40 * z, gradient: slopeName(b.slope), angle_to_swell_deg: b.angle, depth_m: 3.0 * f, top_depth_m: 1.0 * f, ...(b.front > 0 ? { front_m: b.front } : {}) }];
     case 'ridge': {
       const ux = Math.cos(rad(b.rot)), uy = Math.sin(rad(b.rot)), h = b.length * z / 2;
@@ -87,6 +87,19 @@ export function blockComponents(b) {
 
 // The direction of an arm's line as a ridge/channel `rot` (degrees from straight in, 0-180), and the nearest arm whose
 // line passes within `near` m of (x, y), with that spot on it: ridges snap onto arms, lined up with them.
+// A peak's angle on a side (-1 right, +1 left): its flank's, as an arm's (45 deg unless set: the shape it always had).
+export const peakAngle = (p, side) => (side < 0 ? p.angleR : p.angleL) ?? 45;
+// Arms and ledges on a peak (starting at its apex) and the peak's flank on their side match (the user, 2026-11-28: they
+// snap/match when linked): `from` the piece that changed, the rest follow it.
+export function linkAngles(blocks, from) {
+  const on = (q, p) => (q.type === 'arm' || q.type === 'ledge') && q.x === p.x && q.y === p.y;
+  if (from.type === 'peak') { for (const q of blocks) if (on(q, from)) q.angle = peakAngle(from, q.side); return; }
+  if (from.type !== 'arm' && from.type !== 'ledge') return;
+  const pk = blocks.find((p) => p.type === 'peak' && on(from, p));
+  if (!pk) return;
+  pk[from.side < 0 ? 'angleR' : 'angleL'] = from.angle;
+  for (const q of blocks) if (q !== from && q.side === from.side && on(q, pk)) q.angle = from.angle;
+}
 export const armRot = (a) => ((Math.atan2(a.side * Math.cos(a.angle * Math.PI / 180), Math.sin(a.angle * Math.PI / 180)) * 180 / Math.PI) + 180) % 180;
 export function nearestArm(blocks, x, y, near = 35) {
   let best = null;
