@@ -40,9 +40,9 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
-const TWIST_WIND_BACK = 1.7; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const TWIST_WIND_BACK = 1.2; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
 const BACK_FRONT_KNEE = 0.18; // (backside bottom turn: m the front hip comes down toward the front foot, bending that knee)
-const CHEST_MIN_BACK = 26 / 57.3; // (backside: the closest the chest turns to facing the nose, rad)
+const CHEST_MIN_BACK = 45 / 57.3; // (backside: the closest the chest turns to facing the nose, rad)
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
