@@ -154,6 +154,14 @@ export function surferObjects(pose, rider, info, dt) {
   const vt = rider.mode === 'surf' && rider.vSnap != null ? rider.vSnap : -1;
   const vsUp = vt >= 0 ? sstepS(0, 0.08, vt) * (1 - sstepS(0.3, 0.45, vt)) : 0;
   const vsLand = vt >= 0 ? sstepS(0.35, 0.5, vt) * (1 - sstepS(0.7, 0.9, vt)) : 0;
+  // Gouge (steep-slash-1..6 in the user's reference images, 2026-11-29): compressed into it, low over the board, while the
+  // fins still hold (gCmp); then as they let go and the tail comes round, the back leg straightens and drives it out while
+  // the front knee stays bent (gExt), until the board grips again.
+  const gArmed = rider.mode === 'surf' && rider.slash && rider.slash.gouge && !rider.slash.released;
+  const gt = rider.mode === 'surf' && rider.gougeT != null ? rider.gougeT : -1;
+  pose.gCmp = (pose.gCmp || 0) + ((gArmed ? 1 : 0) - (pose.gCmp || 0)) * (1 - Math.exp(-dt * 20));
+  const gCmp = pose.gCmp * (gt >= 0 ? 1 - sstepS(0, 0.12, gt) : 1);
+  const gExt = gt >= 0 ? sstepS(0.03, 0.18, gt) * (1 - sstepS(0.45, 0.75, gt)) : 0;
   // ... and while it's up, the board and surfer stand up vertical (the user, 2026-11-25: up under the lip the crest rounds
   // over nearly flat, so following the water there laid the board on top of the wave, its whole deck to the sky). The
   // face's frame tips forward about the line along the wave until the face is vertical: the board stands straight up
@@ -305,6 +313,8 @@ export function surferObjects(pose, rider, info, dt) {
   // the last frame, set below)
   if (fs < 0 && rider.mode === 'surf' && (pose.windup || 0) > 0.01) kneeT = Math.max(kneeT, 0.72 * pose.windup * (1 - 0.6 * sstepS(0.35, 0.9, Math.sin(rider.phi || 0))));
   if (vsLand > 0.01) kneeT = Math.max(kneeT, 0.9 * vsLand); // (compressed coming back down: vertical-snap-5)
+  if (gCmp > 0.01) kneeT = Math.max(kneeT, 0.8 * gCmp); // (gouge: low going in, steep-slash-1/2)
+  if (gExt > 0.01) kneeT += (0.5 - kneeT) * gExt; // (... then up out of it as the back leg pushes, steep-slash-5/6)
   // Going over the falls (off the board): curled up in a ball, knees to chest.
   const tuck = rider.falls ? clamp(rider.falls.time / 0.3, 0, 1) : 0;
   if (tuck > 0) kneeT = 1;
@@ -439,7 +449,7 @@ export function surferObjects(pose, rider, info, dt) {
   // (a backside bottom turn: weight forward over a deeper-bent front knee, the hips eased forward and down toward the front
   // foot through the wind-up; the user, 2026-11-28)
   const bsKnee = fs < 0 && rider.mode === 'surf' ? windup * (1 - deep) * BACK_FRONT_KNEE : 0;
-  const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + bsKnee), v3.mul(bodyUp, hipH - 0.5 * bsKnee), v3.mul(chest, -0.12 * knee)); // (an air's reach: hips back over the tail, the front leg straightens)
+  const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + bsKnee + 0.16 * gExt), v3.mul(bodyUp, hipH - 0.5 * bsKnee), v3.mul(chest, -0.12 * knee + 0.08 * gExt)); // (a gouge: the hips forward over the front foot and in toward the wave, so the back leg reaches out straight to the tail) // (an air's reach: hips back over the tail, the front leg straightens)
   const hipAx = ten > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), ten)) : f; // (hips square to the nose in a hang ten)
   const hipBack = add(hip, v3.mul(hipAx, -0.12)), hipFront = add(hip, v3.mul(hipAx, 0.12));
   // (deep in the barrel the back knee drops in toward the deck, pointing at the front foot)

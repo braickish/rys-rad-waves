@@ -984,6 +984,20 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     `node test/slash.mjs` reports and checks all of this, including player-style timing. History
     (2026-11-16): a mid-face Right-turn slash, then a looser one, both slashed too often; the user
     specified the low-start rule, then asked for more scrub, less turn and a real bottom turn.
+  - **Gouge** (2026-11-29, the user: a new slash that happens in the pocket but a little higher; after steep-slash-1..6,
+    uploaded to the repo root; the haleiwa-1..5 photos uploaded with them are NOT for this, they're for a later wave with a
+    more dynamic pocket, breaking pieces running ahead): out of the same real bottom turn (`steepDropTime` within
+    `gougeDropRecent`), start the Right turn mid-face, from `gougeLow` up to the snap zone (above it it's a snap), in the
+    pocket (`gougePocket`), nose up the face, not in the foam. Not in the barrel (that's the barrel slash), not on a longboard
+    (`pivotRate`). It runs as a slash (`r.slash.gouge`) whose settings are the wave's own slash scaled by `TUNE.gouge` (a
+    rule: Pipe's tamer slash gives a tamer gouge): it swings faster and further, scrubs `gougeScrub` x the slash's up-front
+    scrub, and while the board is sideways the face lifts you only `gouge.lift` as much (as the barrel slash), so it stays
+    on the face under the lip. Raglan from ~0.4 up: ~21 -> 17 mph, turns ~160 deg, peaks ~0.6 up the face; Pipe ~26 -> 18.
+    Scores `gouge` 3.4 (judging.js; power), "GOUGE!" 600 in the HUD, and throws the vertical snap's big fan. Pose
+    (surfer.js `gCmp` / `gExt`, from `r.gougeT`): low and compressed while the fins hold, then the hips go forward over the
+    front foot and in toward the wave so the back leg straightens and drives the tail round (steep-slash-5/6).
+    `node test/gouge.mjs`: bottom slash / mid-face gouge / lip snap, below the lip, not on the shoulder, not from S-turns,
+    not on Queens.
   - **Steering lock** (`r.lock`, `lockInput`): while a move has the board (snap, rebound, 180,
     floater exit, roof deflection) your steering is ignored; as soon as the move is done whatever
     you're holding takes effect again, even if you never let go. (A version that kept ignoring a

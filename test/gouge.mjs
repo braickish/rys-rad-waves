@@ -1,0 +1,62 @@
+// The gouge (steep-slash-1..6): the slash started a little higher, in the pocket. Out of a real bottom turn, a Right
+// turn started at the very bottom is a slash, mid-face in the pocket a gouge, at the lip a snap; out on the shoulder
+// mid-face it's just a turn, and without a bottom turn there's no gouge. Reports what each gives, the speed it costs,
+// how far the board slides and how much it turns.
+import { createRider, resetRider, stepRider, useWave, TUNE } from '../src/rider.js';
+
+const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(0), deg = (a) => (a * 57.3).toFixed(0);
+let fails = 0;
+const expect = (ok, what) => { if (!ok) { fails++; console.log(`FAIL ${what}`); } };
+const MOVES = ['slash', 'gouge', 'snap', 'verticalSnap', 'check', 'topTurn'];
+// Drop, bottom turn (Left) to ~40 deg up the face, then Right once you're at least `switchH` up it.
+function run(label, switchH, setup = () => {}, hold = 0.5) {
+  const r = createRider(); resetRider(r); setup(r);
+  let stage = 'drop', maxH = 0, tR = 0, v0 = 0, vMin = 99, h0 = 0, pk0 = 0, phi0 = 0, move = null, maxSlide = 0, phiEnd = null;
+  for (let i = 0; i < 120 * 6 && r.mode === 'surf'; i++) {
+    let inp = { aim: [Math.cos(-0.9), Math.sin(-0.9)] };
+    if (stage === 'drop' && r.height < 0.12 && Math.sin(r.phi) < 0) stage = 'bt';
+    // (the bottom turn brings the nose ~40 deg up the face, then you ride up at that angle to where you turn)
+    if (stage === 'bt') { inp = r.phi < 0.7 ? { turn: 1 } : { aim: [Math.cos(0.7), Math.sin(0.7)] }; if (Math.sin(r.phi) > 0.35 && r.height >= switchH) { stage = 'right'; v0 = r.speed; h0 = r.height; pk0 = r.pocket; phi0 = r.phi; } }
+    if (stage === 'right') {
+      tR += dt; inp = tR < hold ? { turn: -1 } : {};
+      maxSlide = Math.max(maxSlide, r.slide); if (tR < 0.8) maxH = Math.max(maxH, r.height);
+      if (tR < 0.8) vMin = Math.min(vMin, r.speed);
+      if (tR >= 0.8 && phiEnd === null) phiEnd = r.phi;
+      if (tR > 1.0) break;
+    }
+    stepRider(r, inp, dt);
+    if (stage === 'right' && !move) { const e = r.events.find((e) => MOVES.includes(e.move)); if (e) move = e.move; }
+  }
+  console.log(`${label.padEnd(30)} ${stage === 'right' ? '' : '(never got there) '}${(move || 'turn').padEnd(12)} h ${h0.toFixed(2)}->${maxH.toFixed(2)} pocket ${pk0.toFixed(2)}  ${mph(v0)}->${mph(vMin)} mph  slide ${deg(maxSlide).padStart(2)}deg  turned ${phiEnd === null ? '?' : deg(phi0 - phiEnd)}deg  ${r.mode === 'wipe' ? 'WIPE ' + r.wipeReason : ''}`);
+  return { move, maxH, h0 };
+}
+for (const wave of ['point', 'reef']) { // (as test/slash.mjs: Trestles' pocket has no power where this starts)
+  useWave(wave);
+  console.log(`${wave}:`);
+  expect(run('Right at the bottom', 0.1).move === 'slash', `${wave}: at the bottom it's a slash`);
+  const mid = [0.3, 0.4, 0.5].map((h) => run(`Right at ${h} up, in the pocket`, h));
+  expect(mid.some((m) => m.move === 'gouge'), `${wave}: mid-face in the pocket it's a gouge`);
+  expect(!mid.some((m) => m.move === 'slash'), `${wave}: mid-face is never a slash`);
+  // ... and it happens there, below the lip (steep-slash-1..6), not carried on up into a snap
+  if (wave === 'point') for (const m of mid) if (m.move === 'gouge' && m.h0 < 0.45) expect(m.maxH < 0.85, `${wave}: a gouge from ${m.h0.toFixed(2)} stays below the lip (got to ${m.maxH.toFixed(2)})`);
+  // Out on the shoulder: start further along the wave, where the pocket has no power.
+  const out = run('Right at 0.4 up, on the shoulder', 0.4, (r) => { r.xs += 25; });
+  expect(out.move !== 'gouge', `${wave}: out on the shoulder it isn't a gouge`);
+}
+// No bottom turn: little S-turns mid-face in the pocket never gouge.
+useWave('point');
+{
+  const r = createRider(); resetRider(r); r.xs = 2; r.t = 10; r.phi = 0.2; r.speed = 12;
+  let n = 0;
+  for (let i = 0; i < 120 * 4 && r.mode === 'surf'; i++) {
+    stepRider(r, Math.floor(i * dt / 0.25) % 2 === 0 ? { turn: -1 } : { turn: 1 }, dt);
+    if (r.events.some((e) => e.move === 'gouge')) n++;
+  }
+  console.log(`point pocket S-turns mid-face: ${n} gouges`);
+  expect(n === 0, 'S-turns without a bottom turn should not gouge');
+}
+// Not on a longboard.
+useWave('queens');
+expect(run('queens Right at 0.4 up', 0.4).move !== 'gouge', 'no gouge on the longboard');
+console.log(TUNE.gougeLow !== undefined && !fails ? 'all ok' : `${fails} failed`);
+process.exitCode = fails ? 1 : 0;
