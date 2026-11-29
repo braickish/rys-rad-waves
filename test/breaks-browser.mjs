@@ -71,6 +71,8 @@ check(await evaluate(`[...document.querySelectorAll('#breaks button')].some((e) 
 await shot('2-list');
 await click('Edit');
 await waitFor(`document.getElementById('break-name').value === 'Bombie Point (copy)'`, 10000);
+check(await evaluate(`!document.getElementById('tab-edit').hidden && !document.querySelector('.app').classList.contains('breaks')`), 'Edit goes back to the Edit break tab (the map)');
+await evaluate(`document.getElementById('tab-breaks-btn').click()`);
 await evaluate(`window.confirm = () => true`);
 await evaluate(`[...document.querySelectorAll('#breaks .bitem')].find((e) => /\\(copy\\)/.test(e.innerText)).querySelector('button.danger').click()`);
 check(!!(await waitFor(`${items} === 1`, 10000)) && (await rows(uid)).length === 1, 'deleted the copy');

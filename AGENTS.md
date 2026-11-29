@@ -354,7 +354,9 @@ First named Performance Peak (renamed 2026-11-21, the user).
 selected block, Coast, Swell, The wave, Ride it) and **My breaks**, switch what the side panel shows (ui.js `showTab`, the
 tab remembered in localStorage). On wide screens The curl's legend and the Start from / Reset / Clear buttons sit under the
 map (grid area `extras`); on phones (<= 820 px) they come after the panel. test/breaks-browser.mjs opens My breaks first
-(its thumbnails load lazily, so not while hidden).
+(its thumbnails load lazily, so not while hidden). My breaks (`.app.breaks`) hides the map, legend and buttons and shows just the list, full
+width: on phones the panel sat far below the map, so tapping the tab looked like it did nothing. The map moves off screen at
+its size (not display: none), so Save still takes a thumbnail from it. Edit on a break switches back to Edit break.
 
 2026-11-22, the user: long term, players build breaks from snap-together reef blocks and ride them; fun and forgiving
 (most builds should make a surfable wave) but real physics, so a closeout is still possible. The prototype is a live

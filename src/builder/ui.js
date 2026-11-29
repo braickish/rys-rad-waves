@@ -803,13 +803,17 @@ const thumb = () => new Promise((ok, no) => {
   t.toBlob((b) => (b ? ok(b) : no(new Error('thumb'))), 'image/webp', 0.8);
 });
 breaks = startMyBreaks({ design: () => JSON.parse(JSON.stringify(designOf())), ride: ridePayload, thumb,
-  apply: (j) => { if (!applyDesign(JSON.parse(JSON.stringify(j)))) throw new Error('bad design'); state.sel = null; syncSwell(); showCoast(); showSel(); recompute(); showRide(); draw(); } });
+  apply: (j) => { if (!applyDesign(JSON.parse(JSON.stringify(j)))) throw new Error('bad design'); state.sel = null; syncSwell(); showCoast(); showSel(); recompute(); showRide(); draw(); showTab('edit'); } }); // (Edit: back to the map)
 window.__builder = state; window.__coastSpot = (k) => coastSpot(k); // (tests)
 
 // ---- Edit break / My breaks: tabs above the map switch what the panel shows (the user, 2026-11-29: the page got unwieldy);
 // the one you were on is remembered (this browser only) ----
 const TAB_KEY = 'rys-rad-waves-builder-tab';
 function showTab(which) {
+  const app = document.querySelector('.app'), wrap = document.querySelector('.mapwrap');
+  if (which === 'breaks' && !app.classList.contains('breaks')) wrap.style.width = `${wrap.getBoundingClientRect().width}px`; // (off screen at the size it was)
+  app.classList.toggle('breaks', which === 'breaks');
+  if (which === 'edit' && wrap.style.width) { wrap.style.width = ''; layout(); draw(); } // (the window may have changed meanwhile)
   for (const t of ['edit', 'breaks']) {
     document.getElementById(`tab-${t}`).hidden = t !== which;
     const b = document.getElementById(`tab-${t}-btn`); b.classList.toggle('on', t === which); b.setAttribute('aria-selected', String(t === which));

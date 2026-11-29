@@ -21,8 +21,23 @@
   .head { grid-area: head; } .mapcol { grid-area: map; } .panel { grid-area: panel; } .extras { grid-area: extras; align-self: start; display: flex; flex-direction: column; gap: 12px; }
   .head .sub { margin-bottom: 0; }
   /* Edit break / My breaks: tabs right above the map, switching what the panel shows */
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-  .tabs button { font-family: Bungee, sans-serif; font-weight: 400; font-size: 14px; padding: 7px 16px; }
+  /* (folder tabs on a line, the open one in the panel's colour; the user, 2026-11-29: they looked like buttons) */
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 12px; }
+  .tabs button { font-family: Bungee, sans-serif; font-weight: 400; font-size: 14px; padding: 10px 18px 8px; margin-bottom: -2px;
+    background: transparent; color: var(--dim); border: 2px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .tabs button:hover { color: var(--text); border-color: transparent; }
+  .tabs button.on { background: var(--panel); color: var(--yellow); border-color: var(--line); box-shadow: 0 2px 0 var(--panel); }
+  /* My breaks: no map, no legend, just the list, the full width (the user, 2026-11-29). The map stays laid out off screen at its
+     size, so a save still takes its thumbnail from it. */
+  .app.breaks { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "head" "map" "panel"; row-gap: 0; }
+  .app.breaks .head { margin-bottom: 20px; }
+  .app.breaks .panel { margin-top: 14px; }
+  .app.breaks #tab-breaks h2 { display: none; } /* (the tab says it) */
+  .app.breaks .mapwrap { position: fixed; left: -10000px; top: 0; visibility: hidden; }
+  .app.breaks .extras { display: none; }
+  .app.breaks .mapcol .tabs { margin-bottom: 0; }
+  .app.breaks .panel { max-width: 1040px; width: 100%; }
+  .app.breaks .blist { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
   .tab[hidden] { display: none; }
   .tab { display: flex; flex-direction: column; gap: 16px; }
   h1 { font-family: Bungee, sans-serif; font-weight: 400; color: var(--yellow); font-size: 34px; margin: 0; line-height: 1; }
