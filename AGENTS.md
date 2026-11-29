@@ -611,7 +611,7 @@ are that seed's waves 0, 1, 2 ... (wave addresses), the same for anyone with the
 from the heat seed and wave number (`judgeSeed`), and the judges' memory of maneuvers (variety) is the heat's. Best two waves
 make your total. Ties go to the best wave, then the next (WSL). On a timer, a wave counts if caught before the horn, even when the
 horn sounds mid-ride ("HORN!": this wave still counts). The clock runs in game time while you ride and while the sheet shows
-(it stops on the title and in replays). The sheet paddles you back out by itself after 6 s (Space sooner).
+(it stops on the title and in replays). The sheet waits for you: Space or a tap paddles back out (the user, 2026-11-29: it used to go on by itself after 6 s).
 Bots: a skill each (mean wave scores spread ~3.8-6.4), waves on a schedule from the seed (timer: first at 20-60 s, then every
 45-95 s; a wave count: every 35-70 s, the rest coming in at once when you've ridden yours). Their scores pop in beside the board.
 The board (top left, after WSL's broadcast graphic): the clock (or "Wave 3 of 5", then HORN / FINAL), a row per surfer by place

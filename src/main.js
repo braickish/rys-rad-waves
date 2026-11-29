@@ -29,7 +29,7 @@ const params = new URLSearchParams(location.search);
 const HEAT_END = parseHeatParam(params.get('heat'));
 const JUDGE = params.has('judge') || !!HEAT_END;
 const heat = { scores: [], seen: new Set() }; // (the judges' memory: the session, or the heat in heat mode)
-let H = null, heatCaughtAt = 0, sheetTimer = 0, boardKey = '', popTimer = 0;
+let H = null, heatCaughtAt = 0, boardKey = '', popTimer = 0;
 // A live contest heat (accounts plan task 12): boot.js's window.__contestHeat; `live` is its connection (src/live-heat.js).
 const LIVE = window.__contestHeat || null;
 let live = null;
@@ -575,7 +575,7 @@ function startReplay(rec) {
   seedSea(rec.seed); goToWave(rec.n);
   resetRider(rider);
   if (want.ridet && WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) stepRide(1 / 120); resetRider(rider); }
-  player = createPlayer(rec); recording = null; sheetTimer = 0;
+  player = createPlayer(rec); recording = null;
   score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
   state = 'play';
   for (const id of ['title', 'over', 'judge', 'results']) $(id).hidden = true;
@@ -622,7 +622,7 @@ $('replay-badge').addEventListener('pointerdown', (e) => { e.preventDefault(); e
 // Switch wave (free surf's end card): back to the title on Free surf, the waves to pick from and DROP IN, with the
 // demo surfer riding behind as on arrival.
 function toWaves() {
-  state = 'title'; sheetTimer = 0; player = null;
+  state = 'title'; player = null;
   for (const id of ['over', 'judge', 'results']) $(id).hidden = true;
   $('replay-badge').hidden = true;
   resetRider(rider);
@@ -852,7 +852,7 @@ function startHeat() {
 // The end of a heat: places, totals, best two; watch your best wave; a new heat.
 function showResults() {
   state = 'results';
-  sheetTimer = 0;
+ 
   const st = standings(H), me = st.find((r) => r.surfer.you), f2 = (x) => x.toFixed(2);
   const open = !!LIVE?.open; // (an Open heat: just you on the board; the results come out when the round closes)
   const waiting = H.live && !H.final && !open; // (a live heat: until the server closes it, the places aren't final)
@@ -919,7 +919,7 @@ function startOrRestart() {
     if (!H || H.done) startHeat();
   }
   state = 'play';
-  sheetTimer = 0;
+ 
   nextWave(); // the next wave of the set (its own size)
   resetRider(rider);
   if (params.has('xs')) { rider.xs = Number(params.get('xs')); rider.t = 13.0; rider.pos = frameAt(rider.xs, rider.t).P; }
@@ -962,7 +962,7 @@ function showScoreSheet(judge, counted = true) {
     $('judge-heat').innerHTML = counted ? `Heat <b>${f2(me.total)}</b> <small>${ordinal(me.place)} of ${st.length}${need}${b.length > 2 ? ` · all: ${b.map((w) => f2(w.score)).join(', ')}` : ''}</small>`
       : `<small>Caught after the horn: it doesn't count</small>`;
     $('judge-go').innerHTML = canCatch(H) ? '<span class="desk">Space to paddle back out</span><span class="mob">Tap to paddle back out</span>' : 'The results';
-    sheetTimer = 6; // (the next wave comes by itself after a few seconds; the clock is running)
+    // (the next wave waits for you: Space or a tap (the user, 2026-11-29: it went on by itself after 6 s))
   }
   $('judge').hidden = false;
 }
@@ -1500,7 +1500,6 @@ async function main() {
         if (e.type === 'horn') flash('HORN!', state === 'play' ? 'this wave still counts' : 'the heat is over');
       }
     }
-    if (sheetTimer > 0 && state === 'over' && !player) { sheetTimer -= dt; if (sheetTimer <= 0) startOrRestart(); }
     if (H) { drawBoard(); popTimer -= dt; if (popTimer <= 0) $('board-pop').classList.remove('pop'); }
     if (state === 'title') {
       // Attract mode: the autopilot surfs behind the title card.

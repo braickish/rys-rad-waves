@@ -1,5 +1,5 @@
 // Heat mode in the real game (headless Chrome; accounts plan task 3). The autopilot surfs:
-//   1. ?heat=1m: the board shows (clock, 4 rows), waves are judged and added, the sheet paddles back out by itself, the
+//   1. ?heat=1m: the board shows (clock, 4 rows), waves are judged and added, the sheet waits for Space to paddle back out, the
 //      horn goes, the wave being ridden still counts, then the results card. "Watch your best wave" replays it the same.
 //   2. ?heat=2w: two waves, then the results; the bots' waves all in.
 // node test/heat-browser.mjs [shotPrefix]   (serves the game itself; WAVE=... to pick the wave)
@@ -87,9 +87,16 @@ const sheet = await waitFor(`!document.getElementById('judge').hidden && documen
 check(!!sheet, `a wave judged: "${sheet}"`);
 await shot('2-sheet');
 const firstWaves = await H('h.surfers[0].waves.length');
-const back = await waitFor(`window.__dbg.state === 'play'`, 9000);
-check(back && firstWaves >= 1, `the sheet paddled back out by itself (${firstWaves} wave in)`);
+// (the next wave waits for you, the user, 2026-11-29: it used to paddle back out by itself after 6 s)
+await sleep(8000);
+check(firstWaves >= 1 && (await evaluate(`window.__dbg.state`)) === 'over', `the sheet waits for you (${firstWaves} wave in)`);
+const space = `dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }))`;
+await evaluate(space);
+check(!!(await waitFor(`window.__dbg.state === 'play'`, 3000)), '... Space paddles back out');
+// (on to the horn: Space whenever the sheet's up)
+const pressOn = setInterval(() => evaluate(`window.__dbg.state === 'over' && !document.getElementById('judge').hidden && ${space}`).catch(() => {}), 1000);
 const res = await waitFor(`window.__heatResults && JSON.stringify(window.__heatResults)`, 180000);
+clearInterval(pressOn);
 check(!!res, `the horn, then the results: ${res}`);
 const me = await H(`JSON.stringify({ waves: h.surfers[0].waves.map((w) => ({ score: w.score, at: +w.at.toFixed(1) })), horn: h.horn, time: +h.time.toFixed(1) })`);
 const m = JSON.parse(me);
@@ -121,7 +128,9 @@ check(!!(await waitFor(`!document.getElementById('results').hidden && document.g
 
 // 2. A two-wave heat.
 await send('Page.navigate', { url: `${base}?play&auto&heat=2w&seed=8&wave=${WAVE}` });
+const pressOn2 = setInterval(() => evaluate(`window.__dbg?.state === 'over' && !document.getElementById('judge').hidden && ${space}`).catch(() => {}), 1000); // (Space after each wave)
 const res2 = await waitFor(`window.__heatResults && JSON.stringify(window.__heatResults)`, 240000);
+clearInterval(pressOn2);
 const w2 = await H(`JSON.stringify(h.surfers.map((s) => s.waves.length))`);
 check(!!res2 && w2 === '[2,2,2,2]', `2-wave heat: results after your 2nd wave, everyone's 2 in (${w2}): ${res2}`);
 
