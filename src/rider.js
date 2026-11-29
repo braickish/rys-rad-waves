@@ -623,7 +623,7 @@ function wipe(r, reason, ended = false) { // (ended: the ride ended without a fa
 //  - `jump` (turned out toward the flats): a short glide, then a hop off to the side of the board;
 //  - `dive` (turned toward the wave): you jump off toward the whitewater and dive head first under it, the board left to it;
 //  - `kick`: over the back of a backing-off shoulder (backingOff), before the end comes.
-export const STEP_OFF = { glide: 0.9, kickGlide: 0.3, jumpGlide: 0.15, step: 0.35, jump: 0.4, slow: 1.6, boardSlow: 1.1, turn: 2.2, hide: 1.4, diveHide: 0.7, divePitch: 1.9 }; // (s, 1/s, rad/s, rad)
+export const STEP_OFF = { glide: 0.9, kickGlide: 0.3, jumpGlide: 0.15, step: 0.35, jump: 0.4, slow: 1.6, boardSlow: 1.1, turn: 2.2, hide: 1.4, diveHide: 0.7, divePitch: 1.9, under: 2.2 }; // (s, 1/s, rad/s, rad; under: m, how far below the water your feet go stepping or jumping off: the figure, ~1.9 m feet to the top of the head, all under; at 1.15, chest deep, the shoulders were 0.4 m out)
 // (Turning right then picks it: a turn swinging the nose up the face is toward the wave, down the face away from it. At the
 // top of the face the board's held level along the line whatever you press, so the turn you're making counts first, then
 // which way the board points.)
@@ -713,17 +713,18 @@ function stepStepOff(r, dt) {
     r.pos = [P[0], P[1] + (jump ? 0.5 : 0.22) * Math.sin(Math.PI * u), P[2]];
     if (u >= 1) { so.phase = 'drop'; so.vy = -0.5; }
   } else {
-    // The drop: feet first, to chest deep, slowing hard once in; then you go along with the water as the whitewater comes.
-    // (Once in, you stay at that depth: the whitewater rolls up over you rather than lifting you onto it.)
+    // The drop: feet first, slowing hard once in, on down until you're all the way under (the user, 2026-11-29: head and
+    // shoulders stayed above the water, chest deep, until you went from view); then you go along with the water as the
+    // whitewater comes. (Once in, you stay at that depth: the whitewater rolls up over you rather than lifting you onto it.)
     const water = so.splashT == null ? waterY(r.pos[0], r.pos[2]) : so.sea;
     const inWater = r.pos[1] < water;
     so.vy += (inWater ? 0 : -9.8) * dt;
     if (inWater) {
-      so.vy += (-1.6 - so.vy) * (1 - Math.exp(-dt * 6)); // (sinking in to the chest, slowed by the water)
+      so.vy += (-1.6 - so.vy) * (1 - Math.exp(-dt * 6)); // (sinking in, slowed by the water)
       if (so.splashT == null) { so.splashT = so.time; so.sea = water; r.events.push({ type: 'stepSplash' }); }
     }
     r.pos = v3.add(r.pos, [w[0] * dt, so.vy * dt, w[2] * dt]);
-    if (r.pos[1] < water - 1.15) { r.pos[1] = water - 1.15; so.vy = 0; }
+    if (r.pos[1] < water - STEP_OFF.under) { r.pos[1] = water - STEP_OFF.under; so.vy = 0; so.under = true; } // (under: all the way down, gone from view, surfer.js)
   }
   // The board on its own: gliding on, slowing, swinging round a little.
   const b = so.board;

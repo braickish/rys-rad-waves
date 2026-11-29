@@ -143,7 +143,8 @@ export function surferObjects(pose, rider, info, dt) {
   // stay in view the whole way down).
   pose.J = null; // (set below once the pose is worked out; stays null while the figure is hidden)
   if (rider.mode === 'wipe' && !rider.falls && !rider.stepOff && rider.wipeAge > 0.3) return [];
-  if (rider.stepOff && rider.stepOff.splashT != null && rider.stepOff.time - rider.stepOff.splashT > (rider.stepOff.kind === 'dive' ? STEP_OFF.diveHide : STEP_OFF.hide)) return []; // (stepped off: a moment after you've dropped in, you and the board go from view, the user)
+  const sOff = rider.stepOff;
+  if (sOff && sOff.splashT != null && (sOff.kind === 'dive' ? sOff.time - sOff.splashT > STEP_OFF.diveHide : sOff.under || sOff.time - sOff.splashT > STEP_OFF.hide + 1)) return []; // (stepped off: you and the board go from view once you're in, the user; stepping or jumping off, once you've sunk all the way under, 2026-11-29: the head and shoulders were still above the water)
   const p = rider.pos;
   let f = rider.heading;
   const k = 1 - Math.exp(-dt * 12);

@@ -270,6 +270,13 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   off to the side), neither = `step` (the glide and step-off above). On Trestles the closed-out whitewater reaching you
   before then ends it the same way, and up high it still gets you unless you're turned into it (then you dive under:
   also for any other wipeout once it's closed). `window.__aim = [along, up]` holds the board at an angle (tests).
+  Stepping or jumping off you sink all the way under (rider.js `STEP_OFF.under`, 2.2 m at the feet: the figure is ~1.9 m
+  to the top of the head; at the old 1.15 m the head and shoulders stayed out) and go from view once you're down there
+  (surfer.js; the user, 2026-11-29). test/endings.mjs checks the head's under.
+- **The bottom of the screen** (2026-11-29, the user): the controls hint (`#hint`) shows for the ride's first 5 s
+  (main.js `HINT_S`) and fades; then the bottom is for what's coming: the end-of-wave countdown (`#ending`) and a section
+  ahead (`#notice`, `notice()`, 2.5 s: "Section closing out ahead!", "It's throwing ahead!"; was a center flash). The
+  countdown goes over a notice. On touch screens they wrap to the left of the touch buttons.
 - **Getting through a closing section** (2026-11-29, the user: barrel through the closeout, or ride up and over the
   whitewater; "skill, but forgiving"). Trestles' and built waves' sections (wave.js `sectionGrace`: the curl running across
   a stretch that broke at once, at up to 25 m/s) left everyone 25 m+ behind it, so the lip's curtain, the whitewater or the

@@ -544,7 +544,10 @@ const rider = createRider();
 resetRider(rider);
 let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
-let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = ''; // (burstAmt: how big the splash is, 1 = a wipeout's)
+let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
+const HINT_S = 5, NOTICE_S = 2.5;
+// A notice at the bottom (the user, 2026-11-29: what's coming, a section, down where the controls hint was).
+function notice(text, sub = '') { $('notice').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); noticeTimer = NOTICE_S; } // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
 let turnSigned = 0, snapSpray = 0, vSnapSpray = 0, lastMove = '', lastMoveTime = -9;
 const pose = createPose();
@@ -575,7 +578,7 @@ function startReplay(rec) {
   resetRider(rider);
   if (want.ridet && WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   player = createPlayer(rec); recording = null; sheetTimer = 0;
-  score = 0; rideTime = 0; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
+  score = 0; rideTime = 0; playT = 0; noticeTimer = 0; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
   state = 'play';
   for (const id of ['title', 'over', 'judge', 'results']) $(id).hidden = true;
   $('replay-badge').hidden = false;
@@ -926,7 +929,7 @@ function startOrRestart() {
   if (params.has('air')) { rider.xs = Number(params.get('air')) || 0.5; rider.t = 7.5; rider.phi = 1.35; rider.speed = 13; rider.pos = frameAt(rider.xs, rider.t).P; }
   // (testing a wave with a bar: ?ridet=<s> runs the wave on that long before you drop in, e.g. to see its closeout)
   if (params.has('ridet') && WAVE.bar) { for (let i = 0; i < Number(params.get('ridet')) * 120; i++) stepRide(1 / 120); resetRider(rider); }
-  score = 0; rideTime = 0; lastMove = ''; lastMoveTime = -9; // (each ride: its clock starts at 0, so the last ride's move would count as a repeat)
+  score = 0; rideTime = 0; playT = 0; noticeTimer = 0; lastMove = ''; lastMoveTime = -9; // (each ride: its clock starts at 0, so the last ride's move would count as a repeat)
   rideLog = createRideLog(); // (always: the recording keeps the judged score; the sheet shows with ?judge)
   player = null;
   recording = createRecording({ wave: WAVE.id, built: WAVE.id === 'built' ? WAVE.built : null, seed: SEA.seed, n: SEA.n, params: physicsParams(), styling: currentStyle(), surfer: currentBody(), stance: currentStance() || WAVE.stance || 'goofy' });
@@ -1459,7 +1462,7 @@ async function main() {
         handleEvents();
         logStep(rideLog, rider, STEP, PEEL_SPEED);
         for (const e of SEA.events) {
-          if (e.type === 'section') flash(e.kind === 'closeout' ? 'Section closing out ahead!' : "It's throwing ahead!", e.kind === 'closeout' ? 'pull in under it, or float over it' : 'get in there');
+          if (e.type === 'section') notice(e.kind === 'closeout' ? 'Section closing out ahead!' : "It's throwing ahead!", e.kind === 'closeout' ? 'pull in under it, or float over it' : 'get in there');
         }
         acc -= STEP;
         if (ended()) { acc = 0; break; } // (the ride ends on this step, not at the end of the frame: a replay ends on the same one)
@@ -1556,6 +1559,12 @@ async function main() {
       ? 'turn toward the wave to dive under · away to jump off' : 'go up and over the top to kick out'}</small>` : '';
     if (endText !== lastEndText) { $('ending').innerHTML = endText; $('ending').classList.toggle('on', !!endText); lastEndText = endText; }
     $('hint').hidden = state !== 'play' || !!player; // (not during a replay)
+    // (the controls hint for the ride's first HINT_S s, then it fades and the bottom is for notices: a section ahead, the
+    // end of the wave's countdown, which goes over a notice; the user, 2026-11-29)
+    if (state === 'play') playT += dt;
+    noticeTimer -= dt;
+    $('hint').classList.toggle('gone', playT > HINT_S || !!endText || noticeTimer > 0);
+    $('notice').classList.toggle('on', state === 'play' && noticeTimer > 0 && !endText);
     const walking = state === 'play' && WAVE.noseride && rider.mode === 'surf';
     $('walk-up').hidden = !walking || rider.footGoal >= 1; // (gone once you're all the way up on the nose ...)
     $('walk-back').hidden = !walking || rider.footGoal <= -1; // (... or all the way back on the tail)

@@ -15,6 +15,7 @@ import { applyBuilt } from '../src/waves/built.js';
 import * as W from '../src/wave.js';
 import * as R from '../src/rider.js';
 import * as S from '../src/sea.js';
+import * as Sf from '../src/surfer.js';
 
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
@@ -69,6 +70,16 @@ for (const [label, phi, want] of [['turned toward the wave', 0.9, 'dive'], ['tur
   if (want === 'dive') {
     for (let i = 0; i < 1.5 / dt; i++) { S.stepSea(dt); R.stepRider(r, {}, dt); }
     check(r.stepOff.splashT != null && r.pos[1] < r.stepOff.sea - 1, 'the dive goes in head first and under');
+  } else {
+    // (stepping or jumping off: all the way under, head and all, before you go from view; the user, 2026-11-29)
+    const so = r.stepOff;
+    for (let i = 0; i < 6 / dt && !so.under; i++) { S.stepSea(dt); R.stepRider(r, {}, dt); }
+    const hidesAt = so.time - so.splashT; so.under = false; // (the pose as you go from view)
+    const pose = Sf.createPose(); for (let k = 0; k < 60; k++) Sf.surferObjects(pose, r, { n: [0, 1, 0], e2: [1, 0, 0], turn: 0, pump: false }, 1 / 60);
+    // (the shoulders: the highest joints standing in the water, arms down; the head ~0.35 m above them)
+    const J = pose.J, sh = Math.max(J.shFront[1], J.shBack[1]), head = sh + 0.35;
+    console.log(`  ${want}: gone from view ${hidesAt.toFixed(2)} s after the splash, the head's top then ~${(head - so.sea).toFixed(2)} m from the water's surface`);
+    check(head < so.sea, `${label}: ${want}, all the way under before going from view`);
   }
 }
 
