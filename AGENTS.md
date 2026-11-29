@@ -687,8 +687,8 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
   pop-up, no wipeout), turning off its top is a re-entry, and hitting its top without turning knocks you off
   ("Knocked off by the whitewater!"). Heavy waves without floaters still go over the falls; rebounds stay.
   **Walking the board** (2026-11-17, the user's design; `WAVE.noseride`, rider.js `r.foot`/`r.footGoal`): three spots,
-  -1 the tail, 0 the middle (where you start), 1 the nose. WALK UP / WALK BACK buttons (`#walk-up`, `#walk-back`; each
-  hides at its end) move one spot per press, and so do **Up / Down** (and up / down swipes) on Queens (`walkKeys`, the
+  -1 the tail, 0 the middle (where you start), 1 the nose. **Up / Down** (and up / down swipes) move one spot per press
+  (the WALK UP / WALK BACK touch buttons were dropped, the user, 2026-11-29) on Queens (`walkKeys`, the
   user's trial 2026-11-17, this wave only: there only Left/Right turn; the hint changes to match); Space walks back -> middle -> front -> middle -> back (`walk: 'cycle'`,
   turning round at each end; otherwise Space drops in). Tail <-> middle takes `tailWalk` 0.6 s, middle -> nose
   `noseWalkUp` 1.1 s, back 0.8 s; the feet step along the board one at a time, lifting as they step (to the nose

@@ -328,7 +328,7 @@ function sectionThrough(strips, pts, j, d, tCurl) {
 function walkWave(strips, ip, R, grid, { step = 20, pe = null, sharp = false } = {}) {
   const out = { peak: { x: strips[ip][2], y: strips[ip][0], t: strips[ip][1] }, used: [] };
   for (const [side, d] of [['right', -1], ['left', 1]]) {
-    const pts = [strips[ip]], gaps = [], sections = []; let j = ip, gap = 0, end = 'reef';
+    const pts = [strips[ip]], gaps = [], sections = []; let j = ip, gap = 0, end = 'reaches the end of the reef'; // (the walk runs off the end of the strips: was 'reef', which read "no ride: it reef")
     while (j + d >= 0 && j + d < strips.length) {
       j += d; const q = strips[j];
       if (!isFinite(q[1])) { gap++; if (gap > RAYS.maxGap) { end = 'backs off'; break; } continue; }

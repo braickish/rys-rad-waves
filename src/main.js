@@ -508,8 +508,6 @@ initLobby(showStep, { inHeat: !!HEAT_END, joinStep: () => (doorsLocked ? 'join' 
 if (params.has('menu')) { const u = new URL(location.href); u.searchParams.delete('menu'); history.replaceState(null, '', u); }
 startAccountUI();
 // The walk buttons (longboard wave): walk up toward the nose / back toward the tail, one spot per press.
-$('walk-up').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); walkPress = 1; });
-$('walk-back').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); walkPress = -1; });
 canvas.addEventListener('pointerdown', (e) => {
   if (state === 'title' || state === 'over') { startOrRestart(); return; }
   stickId = e.pointerId; stickStart = [e.clientX, e.clientY]; swipeWalked = false;
@@ -1565,9 +1563,6 @@ async function main() {
     noticeTimer -= dt;
     $('hint').classList.toggle('gone', playT > HINT_S || !!endText || noticeTimer > 0);
     $('notice').classList.toggle('on', state === 'play' && noticeTimer > 0 && !endText);
-    const walking = state === 'play' && WAVE.noseride && rider.mode === 'surf';
-    $('walk-up').hidden = !walking || rider.footGoal >= 1; // (gone once you're all the way up on the nose ...)
-    $('walk-back').hidden = !walking || rider.footGoal <= -1; // (... or all the way back on the tail)
     $('hint-nose').hidden = !WAVE.noseride;
     for (const el of document.querySelectorAll('.hint-std')) el.hidden = !!WAVE.walkKeys;
     for (const el of document.querySelectorAll('.hint-walk')) el.hidden = !WAVE.walkKeys;

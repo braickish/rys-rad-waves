@@ -233,15 +233,13 @@
   #results [hidden] { display: none !important; }
   /* A recap (task 17): the broadcast graphics over the game; the game's own HUD and panels step aside */
   .recap-overlay { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-  body.recap .hud, body.recap #hint, body.recap #notice, body.recap #replay-badge, body.recap #board, body.recap .touchbtns, body.recap .walk-btn, body.recap #balance { display: none !important; }
+  body.recap .hud, body.recap #hint, body.recap #notice, body.recap #replay-badge, body.recap #board, body.recap .touchbtns, body.recap #balance { display: none !important; }
   .recap-bar { position: fixed; top: 10px; right: 10px; z-index: 6; display: flex; gap: 8px; align-items: center; background: rgba(11,26,36,.7); border-radius: 18px; padding: 6px 8px 6px 14px; font-size: 13px; }
   .recap-bar[hidden] { display: none; }
   .recap-bar button, .recap-bar a { font: 700 12px Rubik, sans-serif; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); border-radius: 14px; padding: 4px 10px; cursor: pointer; text-decoration: none; }
   .recap-bar button[hidden] { display: none; }
   .claim { margin: 4px 0 16px; } .claim .acct-msg { flex-basis: 100%; }
   #results.waiting .go { animation: none; background: rgba(11,26,36,.6); font-size: 15px; }
-  .walk-btn { position: fixed; right: 16px; width: 96px; height: 96px; border-radius: 48px; border: 3px solid #fff; font-family: Bungee, sans-serif; font-size: 15px; color: #fff; background: rgba(255,170,40,.85); box-shadow: 3px 3px 0 rgba(0,0,0,.3); touch-action: none; cursor: pointer; z-index: 5; padding: 0 10px; line-height: 1.1; }
-  #walk-up { bottom: 160px; } #walk-back { bottom: 56px; background: rgba(240,110,160,.85); }
   .tip { font-size: 12px; }
   .keys { margin: 14px auto 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; text-align: left; font-size: 14px; background: rgba(11,26,36,.5); padding: 14px 18px; border-radius: 12px; max-width: 400px; }
   .keys b { font-family: Bungee, sans-serif; font-weight: 400; color: var(--yellow); white-space: nowrap; }
@@ -277,8 +275,6 @@
 <div id="ending"></div>
 <div id="notice"></div>
 <div id="balance" hidden><div class="ends"><span>out</span><span>deeper ⟶ more points</span><span>pinch</span></div><div class="track"><div class="zone deep"></div><div class="zone r"></div><div class="safe"></div><div id="balance-needle"></div></div><small>drop from high to drive forward · stay off the roof · don't get pinched</small></div>
-<button id="walk-up" class="walk-btn" hidden>Walk up</button>
-<button id="walk-back" class="walk-btn" hidden>Walk back</button>
 <div id="hint"><span class="desk"><span class="hint-std">←/↑ toward the wave · →/↓ away (hold to lean harder)</span><span class="hint-walk" hidden>←/→ turn (hold to lean harder) · ↑/↓ <span class="hint-lb">walk up / back the board</span><span class="hint-sb">feet forward / back</span></span> · C camera<span id="hint-nose" hidden> · Space: walk the board (back, middle, nose)</span></span><span class="mob"><span class="hint-std">Swipe left/up to turn left · right/down to turn right</span><span class="hint-walk" hidden>Swipe left/right to turn · up/down to <span class="hint-lb">walk the board</span><span class="hint-sb">move your feet</span></span></span></div>
 
 <div id="err" hidden></div>
