@@ -41,6 +41,7 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
 const TWIST_WIND_BACK = 2.0; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const BACK_FRONT_KNEE = 0.18; // (backside bottom turn: m the front hip comes down toward the front foot, bending that knee)
 const HIP_SHARE_BACK = 0.3; // (backside: how far the hips turn with the shoulders)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
@@ -416,7 +417,10 @@ export function surferObjects(pose, rider, info, dt) {
   // Hips drop and slide back over the heels as the knees bend.
   // (deep in the barrel the hips sink further, and leaning onto the front foot moves them forward)
   const hipH = (0.92 - 0.44 * knee - 0.1 * deep - 0.08 * tt - 0.12 * dk - 0.15 * hdB) * (1 - 0.4 * tuck) * (1 - 0.22 * aTuck); // (an air's tuck: knees up toward the chest; a backside hand-drag stall squats lower)
-  const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall), v3.mul(bodyUp, hipH), v3.mul(chest, -0.12 * knee)); // (an air's reach: hips back over the tail, the front leg straightens)
+  // (a backside bottom turn: weight forward over a deeper-bent front knee, the hips eased forward and down toward the front
+  // foot through the wind-up; the user, 2026-11-28)
+  const bsKnee = fs < 0 && rider.mode === 'surf' ? windup * (1 - deep) * BACK_FRONT_KNEE : 0;
+  const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + bsKnee), v3.mul(bodyUp, hipH - 0.5 * bsKnee), v3.mul(chest, -0.12 * knee)); // (an air's reach: hips back over the tail, the front leg straightens)
   const hipAx = ten > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), ten)) : f; // (hips square to the nose in a hang ten)
   const hipBack = add(hip, v3.mul(hipAx, -0.12)), hipFront = add(hip, v3.mul(hipAx, 0.12));
   // (deep in the barrel the back knee drops in toward the deck, pointing at the front foot)

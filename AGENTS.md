@@ -153,7 +153,9 @@ board; then: more shoulder turn, less hip turn): the shoulders wind round by `TW
 surfer out to the beach) eases off through the wind-up (`bsLean`), and the body leans into turns `BACK_LEAN_K` 0.75 as
 far as frontside. The hips turn only `HIP_SHARE_BACK` 0.3 as far as the shoulders (`J.pelvisChest`: body.js faces the pelvis
 that way and turns the spine from it to the chest on the way up; frontside the pelvis faces the chest as before): through the
-turn the chest swings ~63 deg (-39 to +24 toward the wave), the hips ~22 (-42 to -20). `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
+turn the chest swings ~63 deg (-39 to +24 toward the wave), the hips ~22 (-42 to -20). Then (the user: more front knee bend)
+the hips ease forward and down toward the front foot through the wind-up (`BACK_FRONT_KNEE` 0.18 m forward, half that
+down): the front knee bends to 67-59 deg through the turn (was 86-68; frontside 84-64), the back knee about the same. `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
 the turn it comes from 0.27 m behind the hips to 0.19-0.40 ahead, 0.36-0.40 toward the wave (frontside 0.60).
 The Up = Left / Down = Right steering below still exists in the rider (`tilt`, tested) but no wave's keys use it now.
 Controls (before 2026-11-18; Queens was the exception: see `walkKeys` below): one control, from the surfer's point of view. Left (or Up) turns the board to the surfer's
