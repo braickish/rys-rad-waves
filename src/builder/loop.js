@@ -28,8 +28,13 @@ export function curlAt(curl, s) {
 // once (a sandbar's curved end: its first ~25 m go together); at least LOOP.edge / 2 in.
 // Any listed ride can be ridden (the user, 2026-11-22: DROP IN was off for every wave but A): a ride is 40 m (rays.js isRide),
 // so a full ride needs 40 m, not a loop's 60, and at least 20 m from its takeoff (the takeoff moves no further in than that).
-export function takeoffStart(side) {
-  const end = Math.floor(side.ride / LOOP.snap) * LOOP.snap;
+// With `whole` (a Fun wave; the user, 2026-11-29: Fun should let a right that closes out by peeling too fast be surfed its
+// whole length): where the ride ends only because the curl goes faster than anyone can surf (rays.js `closes out`), it runs
+// on to the end of the break line instead; Fun squeezes the curl's speed into a makeable band (fun.js step 4), and still ends
+// it where the inside breaks well ahead on its own (step 7).
+export function wholeEnd(side) { return side.end === 'closes out' && side.curl.length ? side.curl[side.curl.length - 1].s : side.ride; }
+export function takeoffStart(side, { whole = false } = {}) {
+  const end = Math.floor((whole ? wholeEnd(side) : side.ride) / LOOP.snap) * LOOP.snap;
   if (end < 40) return null;
   const I = loopInfo(side, 0, end, 2), lim = 1 / Math.sin(25 * Math.PI / 180), slow = 1 / Math.sin(BACKOFF * Math.PI / 180);
   // (and not where it barely peels: a spot slower than a back-off, where the curl along the crest is ~0, stalled the game's

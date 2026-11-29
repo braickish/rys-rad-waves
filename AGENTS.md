@@ -66,6 +66,13 @@ default) or Soft, under the coast. Sharp fades every reef piece in over a quarte
 median instead of 5; loop.js: the curl's speed over 20 m instead of 40, how it breaks over +-10 m instead of +-20); the payload
 says `sharp`, and Fun then lets the wave change faster (8 mph/s, the shape 1.5/s: a ledge still jacks up). Called without it
 (tests, survey, Dynamic's FUNWAVE checks) it's Soft, as before.
+**Fun rides past a too-fast closeout** (2026-11-29, the user: a right on an arm lined up with the swell read 200-odd ft when
+the break line ran ~2300 ft; Fun should let it be surfed its whole length). The builder's ride ends at its closeout rule (rays.js:
+more than 40 m in a row peeling under 25 deg); that stays the Real ride and the numbers in the results. With Fun, a full ride
+whose only end is that rule (`end === 'closes out'`) runs on to the end of the break line (loop.js `wholeEnd`,
+`takeoffStart(side, { whole })`, ui.js `rideStretch`); Fun's speed band makes it makeable (fun.js step 4) and the inside
+breaking well ahead on its own still ends it (step 7). The ride note says so. On that reef: 70 m -> 700 m, curl 18-30 mph,
+a racing and a mid-face bot ride all of it (67 s). test/closeouts.mjs checks it.
 
 **Built barrels: the almond and the ledge** (2026-11-24, the user). The built waves' barrel (shapes.js `KF_ALMOND_HEAD`, Real
 and Fun) is an almond: the lip throws out and curves down to land in front, the back wall rises concave, the opening leans

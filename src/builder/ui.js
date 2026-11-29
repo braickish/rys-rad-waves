@@ -7,7 +7,7 @@
 import { buildDepth, makeGrid, defaultCoast, extendCoast, fineDepthAt, BAY, BAY_DEEP_OFF } from './reef.js';
 import { traceRays, analyse, tooSlow, isRide } from './rays.js';
 import { runPE } from './pewave.js';
-import { LOOP, curlAt, defaultLoop, clampLoop, loopInfo, snapEnd, bestLoop, wavePayload, takeoffStart, ledgeK } from './loop.js';
+import { LOOP, curlAt, defaultLoop, clampLoop, loopInfo, snapEnd, bestLoop, wavePayload, takeoffStart, wholeEnd, ledgeK } from './loop.js';
 import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
@@ -612,7 +612,7 @@ function rideStretch() { // (what DROP IN rides: the loop, or the whole ride fro
   const L = state.loop, side = cur() && cur()[L.side];
   if (!side || tooSlow(side)) return null; // (nothing to ride: it barely peels)
   if (L.on) return L.info ? { a: L.a, b: L.b } : null;
-  return takeoffStart(side); // (from where the curl can be followed: past an at-once peak, loop.js)
+  return takeoffStart(side, { whole: state.fun }); // (from where the curl can be followed: past an at-once peak, loop.js; Fun: on past a too-fast closeout)
 }
 function ridePayload() { // (what DROP IN hands the game, or null: also saved with a cloud break, for index.html?break=)
   if (state.dirty) recompute();
@@ -635,7 +635,8 @@ function showRide() {
   const note = document.createElement('div'); note.className = 'note'; note.style.marginTop = '8px'; el.appendChild(note);
   const side = cur() && cur()[L.side];
   if (!L.on) {
-    note.textContent = side && rideStretch() ? `The whole ${L.side}, from the takeoff until it ends (${ft(side.ride)} ft). Or loop your favourite stretch to surf it forever, like Queens or Raglan.` : '';
+    const len = side && (state.fun ? wholeEnd(side) : side.ride);
+    note.textContent = side && rideStretch() ? `The whole ${L.side}, from the takeoff until it ends (${ft(len)} ft${state.fun && len > side.ride + 1 ? `: Fun keeps the curl makeable past where the real wave closes out at ${ft(side.ride)} ft` : ''}). Or loop your favourite stretch to surf it forever, like Queens or Raglan.` : '';
   } else {
     const I = L.info;
     if (!I) note.innerHTML = `<span class="bad">The ${L.side} is too short to loop (it needs ${ft(LOOP.min + 2 * LOOP.edge)} ft).</span>`;
@@ -650,7 +651,7 @@ function showRide() {
   }
   // Fun or Real (the surfable-waves plan, 2026-11-24): Real is the reef's wave exactly; Fun keeps its character and tames its
   // extremes (steps 3-8 of the plan). And the size: the swell drives the model, this scales the wave you ride.
-  const fr = row([btn('Fun', state.fun, () => { state.fun = true; save(); showRide(); }), btn('Real', !state.fun, () => { state.fun = false; save(); showRide(); })]);
+  const fr = row([btn('Fun', state.fun, () => { state.fun = true; save(); showRide(); draw(); }), btn('Real', !state.fun, () => { state.fun = false; save(); showRide(); draw(); })]);
   fr.insertBefore(Object.assign(document.createElement('span'), { textContent: 'Wave', style: 'font-size:13px;color:var(--dim);width:70px;align-self:center' }), fr.firstChild);
   { const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px'; n.textContent = state.fun ? 'Fun: your reef\'s wave, its extremes tamed so it\'s surfable (the dashed line beside the curl).' : 'Real: exactly the wave your reef makes.'; el.appendChild(n);
     const I = funInfo(); // (what Fun changes on this ride, step 9)

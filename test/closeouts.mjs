@@ -63,4 +63,29 @@ check(high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float
 const stall = built((r) => (r.tube ? { aim: [0.2, 0.98] } : line(0.45)(r)));
 console.log(`built barrel section, stalling in it: ${stall.how} at ${stall.t.toFixed(1)} s | ${stall.ev.join(' ') || '-'}`);
 check(stall.ev.includes('closeout:barrel') && !stall.ev.includes('barrelOut') && stall.r.mode === 'wipe', 'built: stalling up in the closeout barrel, it takes you');
+
+// --- the builder: a right that closes out only by peeling too fast (the user's reef, 2026-11-29: an arm lined up with the swell,
+// 17-23 deg from ~80 m on, so the Real ride is 80 m of a ~700 m line). Fun rides the whole line (loop.js takeoffStart `whole`).
+{
+  const { buildDepth, makeGrid, extendCoast, BAY, BAY_DEEP_OFF } = await import('../src/builder/reef.js');
+  const { traceRays, analyse } = await import('../src/builder/rays.js');
+  const { runPE } = await import('../src/builder/pewave.js');
+  const { reefComponents } = await import('../src/builder/blocks.js');
+  const { takeoffStart, wavePayload } = await import('../src/builder/loop.js');
+  const { funPayload } = await import('../src/builder/fun.js');
+  const blocks = [
+    { angle: 60, depth: 0.684, id: 4, length: 280, side: -1, size: 2.5, slope: '1:1', type: 'arm', x: 700, y: 490 },
+    { angleR: 60, depth: 0.4156, id: 5, size: 1.5, slope: '1:18', type: 'peak', x: 700, y: 490 },
+    { angle: 45, depth: 0.884, id: 6, length: 280, side: 1, size: 2.5, slope: '1:10', type: 'arm', x: 700, y: 490 }];
+  const coast = extendCoast({ deep: true, face: 6, pts: [[1250, -90], [1250, 40], [1210, 184], [1240, 368], [1230, 552], [1160, 736], [1250, 856], [1250, 1000], [1250, 1130]] });
+  const swell = { H: 2.9, T: 16, dir: -15 };
+  const grid = buildDepth(reefComponents(blocks, true, 'sharp'), makeGrid({ ...BAY, offDepth: BAY_DEEP_OFF, blend: 0 }), coast);
+  const pe = runPE(grid, swell), S = analyse(traceRays(grid, swell, { pe }), grid, { pe, sharp: true }).waves[0].right;
+  const real = takeoffStart(S), whole = takeoffStart(S, { whole: true });
+  const f = funPayload({ ...wavePayload(S, 'right', 'full', whole.a, whole.b, swell), fun: true });
+  const top = Math.max(...f.profile.map((p) => p.peel)) * 2.237;
+  console.log(`builder, a right that peels too fast: ${S.end} at ${S.ride} m (Real ${real.b - real.a} m); Fun ${f.length} m of a ${S.curl[S.curl.length - 1].s.toFixed(0)} m line, curl up to ${top.toFixed(0)} mph`);
+  check(S.end === 'closes out' && real.b <= S.ride, 'builder: Real stops where it closes out');
+  check(f.length > 4 * (real.b - real.a) && top < 40, 'builder: Fun rides the whole line, its curl makeable');
+}
 process.exit(fails ? 1 : 0);
