@@ -805,3 +805,16 @@ const thumb = () => new Promise((ok, no) => {
 breaks = startMyBreaks({ design: () => JSON.parse(JSON.stringify(designOf())), ride: ridePayload, thumb,
   apply: (j) => { if (!applyDesign(JSON.parse(JSON.stringify(j)))) throw new Error('bad design'); state.sel = null; syncSwell(); showCoast(); showSel(); recompute(); showRide(); draw(); } });
 window.__builder = state; window.__coastSpot = (k) => coastSpot(k); // (tests)
+
+// ---- Edit break / My breaks: tabs above the map switch what the panel shows (the user, 2026-11-29: the page got unwieldy);
+// the one you were on is remembered (this browser only) ----
+const TAB_KEY = 'rys-rad-waves-builder-tab';
+function showTab(which) {
+  for (const t of ['edit', 'breaks']) {
+    document.getElementById(`tab-${t}`).hidden = t !== which;
+    const b = document.getElementById(`tab-${t}-btn`); b.classList.toggle('on', t === which); b.setAttribute('aria-selected', String(t === which));
+  }
+  try { localStorage.setItem(TAB_KEY, which); } catch {}
+}
+for (const t of ['edit', 'breaks']) document.getElementById(`tab-${t}-btn`).onclick = () => showTab(t);
+{ let t = 'edit'; try { t = localStorage.getItem(TAB_KEY) === 'breaks' ? 'breaks' : 'edit'; } catch {} showTab(t); }

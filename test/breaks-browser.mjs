@@ -27,6 +27,7 @@ const items = `document.querySelectorAll('#breaks .bitem').length`;
 
 // 1. Signed out.
 await go(`${b.base}builder.html`);
+await evaluate(`document.getElementById('tab-breaks-btn').click()`); // (My Breaks is the second tab; remembered from here on)
 check(/Log in or sign up on the/.test(await waitFor(`/Log in/.test(${panel}) && ${panel}`, 15000) || ''), 'signed out: sign in to keep your breaks');
 
 // 2. Signed in, free.

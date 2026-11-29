@@ -350,6 +350,12 @@ First named Performance Peak (renamed 2026-11-21, the user).
 
 ## Build a Break: the wave builder prototype (`builder.html`, `src/builder/`)
 
+**Layout** (2026-11-29, the user: the page got unwieldy): two tabs right above the map, **Edit break** (Add a block, the
+selected block, Coast, Swell, The wave, Ride it) and **My breaks**, switch what the side panel shows (ui.js `showTab`, the
+tab remembered in localStorage). On wide screens The curl's legend and the Start from / Reset / Clear buttons sit under the
+map (grid area `extras`); on phones (<= 820 px) they come after the panel. test/breaks-browser.mjs opens My breaks first
+(its thumbnails load lazily, so not while hidden).
+
 2026-11-22, the user: long term, players build breaks from snap-together reef blocks and ride them; fun and forgiving
 (most builds should make a surfable wave) but real physics, so a closeout is still possible. The prototype is a live
 version of the reef "about" card (research/reef-generator/about_map.py, out/about/dynamic.png): a top-down map of the

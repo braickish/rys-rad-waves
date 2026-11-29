@@ -16,7 +16,15 @@
   html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Rubik, system-ui, sans-serif; }
   /* (no double-tap zoom on the page: tapping a zoom button or any control twice zoomed the whole screen on phones; pinch-zoom still works) */
   html, body, button, input, label, .panel { touch-action: manipulation; }
-  .app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; padding: 20px; min-height: 100vh; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto 1fr; grid-template-areas: "head panel" "map panel" "extras panel"; gap: 20px; padding: 20px; min-height: 100vh; }
+  /* (wide: the curl's legend and the start / reset buttons under the map, the panel beside them; the user, 2026-11-29) */
+  .head { grid-area: head; } .mapcol { grid-area: map; } .panel { grid-area: panel; } .extras { grid-area: extras; align-self: start; display: flex; flex-direction: column; gap: 12px; }
+  .head .sub { margin-bottom: 0; }
+  /* Edit break / My breaks: tabs right above the map, switching what the panel shows */
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { font-family: Bungee, sans-serif; font-weight: 400; font-size: 14px; padding: 7px 16px; }
+  .tab[hidden] { display: none; }
+  .tab { display: flex; flex-direction: column; gap: 16px; }
   h1 { font-family: Bungee, sans-serif; font-weight: 400; color: var(--yellow); font-size: 34px; margin: 0; line-height: 1; }
   /* ← Back to the title screen: the same link as the free surf and contest steps' back (index.html .acct-link) */
   .acct-link { display: inline-block; font: 700 13px Rubik, sans-serif; color: #fff; padding: 4px 6px; margin: -4px 0 6px -6px; text-decoration: underline; text-underline-offset: 3px; }
@@ -24,7 +32,7 @@
   .mapwrap { position: relative; }
   .mapctl { position: absolute; bottom: 6px; right: 12px; /* (in the row under the map, beside the scale bar: at the top it covered the swell label on phones, over the map the coastline's handles) */ background: rgba(11,26,36,.6); border-radius: 22px; padding: 4px; }
   .mapctl button { padding: 5px 11px; font-size: 12px; }
-  #map { width: 100%; height: calc(100vh - 168px); min-height: 420px; display: block; border-radius: 16px; background: var(--panel); touch-action: none; cursor: default; }
+  #map { width: 100%; height: calc(100vh - 212px); min-height: 420px; display: block; border-radius: 16px; background: var(--panel); touch-action: none; cursor: default; }
   .panel { background: var(--panel); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px; align-self: start; }
   h2 { font-family: Bungee, sans-serif; font-weight: 400; font-size: 15px; margin: 0 0 8px; letter-spacing: .02em; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -64,24 +72,60 @@
   .bmeta b { overflow-wrap: anywhere; }
   .bmeta button, .bmeta a.btn { padding: 4px 9px; font-size: 12px; }
   @media (max-width: 820px) {
-    .app { grid-template-columns: 1fr; padding: 16px; }
+    .app { grid-template-columns: 1fr; grid-template-rows: none; grid-template-areas: "head" "map" "panel" "extras"; padding: 16px; }
+    .extras { background: var(--panel); border-radius: 16px; padding: 16px; } /* (phones: after the panel, as it was) */
     #map { height: auto; aspect-ratio: 800 / 780; min-height: 0; } /* (the bay is ~800 m wide x 662 m deep, plus the swell and scale rows) */
   }
 </style>
 </head>
 <body>
 <div class="app">
-  <div>
+  <div class="head">
     <a href="./" class="acct-link">← Back</a>
     <h1>Build a Break</h1>
     <p class="sub">Drag the reef blocks (the round handles) around the bay and watch how the wave breaks. Scroll or pinch to zoom, drag the water to pan. Prototype: the curl comes from a fast wave-ray model and a refraction-diffraction height model, checked against FUNWAVE on the Dynamic reef.</p>
+  </div>
+  <div class="mapcol">
+    <div class="tabs" role="tablist"><button id="tab-edit-btn" role="tab" class="on">Edit break</button><button id="tab-breaks-btn" role="tab">My breaks</button></div>
     <div class="mapwrap"><canvas id="map"></canvas><div class="row mapctl" id="colorby"></div></div>
   </div>
+  <div class="extras">
+    <div>
+      <h2>The curl</h2>
+      <div class="legend" id="legend-break">
+      <div class="sw" style="background: #bdf5e6"></div><div>crumbly: spills down the face, soft and forgiving</div>
+      <div class="sw" style="background: #ffd426"></div><div>steep: stands up and plunges a little</div>
+      <div class="sw" style="background: #ff7a2f"></div><div>pitching: the lip throws, hollow</div>
+      <div class="sw" style="background: #c13bff"></div><div>barrelling: throws far enough to make a tube</div>
+      <div class="sw" style="background: #ff2d6f"></div><div>ledge: a wall up from deep water, like Teahupoo: a thick lip, a round tube breaking below sea level</div>
+      <div class="sw" style="background: #ffd426; height: 9px; box-shadow: 0 0 6px #fff"></div><div>thicker and glowing: a fast section, you'll need to pump</div>
+      <div class="sw" style="background: radial-gradient(circle, #fff 0 1.5px, transparent 2px) 0 50% / 8px 100% repeat-x, #c13bff; border-left: 3px solid #fff; border-right: 3px solid #fff"></div><div>white dots, bars at each end: a section that breaks ahead of the curl on its own, open at both ends; the curl runs through it</div>
+      <div class="sw" style="background: repeating-linear-gradient(90deg, #ff7a2f 0 7px, transparent 7px 12px)"></div><div>dashed: closes out, breaks all at once (in the colour of how it breaks)</div>
+      <div class="sw" style="background: rgba(255,255,255,.35)"></div><div>wave crests every 5 s (fainter: waves that broke, reformed and roll on to break again inside) · a short white upright line marks each takeoff, where it first breaks (just above a handle it would sit on), with its wave's letter when there's more than one</div>
+      <div class="note" style="grid-column: 1 / -1">How it breaks comes from the reef's slope under the wave against the swell's steepness (the surf-similarity number ξ). The split between steep, pitching and barrelling is provisional.</div>
+      </div>
+    </div>
+    <div>
+    <div class="row">
+      <button id="reset">Start from Dynamic</button>
+      <button id="beach">Start from a beach break</button>
+      <button id="pipeline">Start from Pipeline</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="reset-coast">Reset coast</button>
+      <button id="clear" class="danger">Clear the reef</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    </div>
+  </div>
   <div class="panel">
+  <div class="tab" id="tab-breaks" hidden>
     <div>
       <h2>My Breaks</h2>
       <div id="breaks"></div>
     </div>
+  </div>
+  <div class="tab" id="tab-edit">
     <div>
       <h2>Add a block</h2>
       <div class="row" id="palette"></div>
@@ -108,31 +152,7 @@
       <h2>Ride it</h2>
       <div id="ride"></div>
     </div>
-    <div>
-      <h2>The curl</h2>
-      <div class="legend" id="legend-break">
-      <div class="sw" style="background: #bdf5e6"></div><div>crumbly: spills down the face, soft and forgiving</div>
-      <div class="sw" style="background: #ffd426"></div><div>steep: stands up and plunges a little</div>
-      <div class="sw" style="background: #ff7a2f"></div><div>pitching: the lip throws, hollow</div>
-      <div class="sw" style="background: #c13bff"></div><div>barrelling: throws far enough to make a tube</div>
-      <div class="sw" style="background: #ff2d6f"></div><div>ledge: a wall up from deep water, like Teahupoo: a thick lip, a round tube breaking below sea level</div>
-      <div class="sw" style="background: #ffd426; height: 9px; box-shadow: 0 0 6px #fff"></div><div>thicker and glowing: a fast section, you'll need to pump</div>
-      <div class="sw" style="background: radial-gradient(circle, #fff 0 1.5px, transparent 2px) 0 50% / 8px 100% repeat-x, #c13bff; border-left: 3px solid #fff; border-right: 3px solid #fff"></div><div>white dots, bars at each end: a section that breaks ahead of the curl on its own, open at both ends; the curl runs through it</div>
-      <div class="sw" style="background: repeating-linear-gradient(90deg, #ff7a2f 0 7px, transparent 7px 12px)"></div><div>dashed: closes out, breaks all at once (in the colour of how it breaks)</div>
-      <div class="sw" style="background: rgba(255,255,255,.35)"></div><div>wave crests every 5 s (fainter: waves that broke, reformed and roll on to break again inside) · a short white upright line marks each takeoff, where it first breaks (just above a handle it would sit on), with its wave's letter when there's more than one</div>
-      <div class="note" style="grid-column: 1 / -1">How it breaks comes from the reef's slope under the wave against the swell's steepness (the surf-similarity number ξ). The split between steep, pitching and barrelling is provisional.</div>
-      </div>
-    </div>
-    <div class="row">
-      <button id="reset">Start from Dynamic</button>
-      <button id="beach">Start from a beach break</button>
-      <button id="pipeline">Start from Pipeline</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button id="reset-coast">Reset coast</button>
-      <button id="clear" class="danger">Clear the reef</button>
-    </div>
-    <div class="stats" id="stats"></div>
+  </div>
   </div>
 </div>
 <script type="module" src="src/builder/ui.js"></script>
