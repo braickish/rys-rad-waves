@@ -42,6 +42,7 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
 const TWIST_WIND_BACK = 1.7; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
 const BACK_FRONT_KNEE = 0.18; // (backside bottom turn: m the front hip comes down toward the front foot, bending that knee)
+const CHEST_MIN_BACK = 26 / 57.3; // (backside: the closest the chest turns to facing the nose, rad)
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
@@ -354,14 +355,20 @@ export function surferObjects(pose, rider, info, dt) {
   // the chest round toward the nose: it stays open to the beach, backside-1 and -2)
   const Tc = fs < 0 ? v3.norm(v3.rej(T, bodyUp)) : T;
   const chest0 = v3.norm(v3.rej(v3.add(v3.mul(Tc, Math.cos(open)), v3.mul(f, Math.sin(open))), bodyUp));
-  const chest = v3.norm(rotateAbout(chest0, bodyUp, twist));
+  const fB = v3.norm(v3.rej(f, bodyUp)), sB0 = v3.norm(v3.cross(bodyUp, fB)), sB = v3.dot(sB0, T) >= 0 ? sB0 : v3.mul(sB0, -1);
+  let chest = v3.norm(rotateAbout(chest0, bodyUp, twist));
+  // (backside the shoulders turn round no further than `CHEST_MIN_BACK` from the nose (the user, 2026-11-28: cap it, ~20 deg
+  // less than it reached: climbing out of a turn the chest came round to ~6 deg from the nose))
+  if (fs < 0 && rider.mode === 'surf') {
+    const cf = v3.norm(v3.rej(chest, bodyUp)), yaw = Math.acos(clamp(v3.dot(cf, fB), -1, 1));
+    if (yaw < CHEST_MIN_BACK) { const sd = v3.dot(cf, sB) >= 0 ? sB : v3.mul(sB, -1); chest = v3.norm(v3.add(v3.mul(fB, Math.cos(CHEST_MIN_BACK)), v3.mul(sd, Math.sin(CHEST_MIN_BACK)))); }
+  }
   // (backside the hips turn only `HIP_SHARE_BACK` as far as the shoulders: the shoulders rotate round over still hips, the user,
   // 2026-11-28; body.js turns the spine between them)
   // (... and they sit squarer to the rail than the chest: opened only `HIP_OPEN_BACK` toward the nose, not the chest's `open`;
   // the user, 2026-11-28: still turning too much)
   // (square to the board within the body's own plane: built from the toe side flattened onto the leaning body, the hips
   // swung round toward the nose as the board pitched up the face, ~40 deg climbing out)
-  const fB = v3.norm(v3.rej(f, bodyUp)), sB0 = v3.norm(v3.cross(bodyUp, fB)), sB = v3.dot(sB0, T) >= 0 ? sB0 : v3.mul(sB0, -1);
   const pelvis0 = fs < 0 ? v3.norm(v3.add(v3.mul(sB, Math.cos(HIP_OPEN_BACK)), v3.mul(fB, Math.sin(HIP_OPEN_BACK)))) : null;
   const pelvisChest = fs < 0 ? v3.norm(rotateAbout(pelvis0, bodyUp, twist * HIP_SHARE_BACK)) : null;
   const across = v3.mul(v3.norm(v3.cross(chest, bodyUp)), ss); // shoulder line, roughly toward the nose (front shoulder)
