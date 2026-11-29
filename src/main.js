@@ -1443,7 +1443,22 @@ async function main() {
   if (params.has('cam')) camMode = Number(params.get('cam')) || 0;
   if (params.has('recap')) startRecap(params.get('recap')).catch((err) => showError(`Recap: ${err.message}`));
   let last = performance.now(), acc = 0, frame = 0, time = 0, flow = 0;
+  // Drawn between physics steps (the user, 2026-11-29: smooth plugged in, not on battery, where the browser drops to 30-60 fps
+  // at uneven intervals). The physics runs in fixed STEP (1/120 s) steps, so a frame showed 3, then 5, then 4 steps' worth of
+  // motion: a stutter. The surfer (and the camera following them) is drawn at `blend` of the way from the step before the
+  // last to the last one, by how far the frame's time is into the next step (acc / STEP): even motion at any frame rate, at
+  // most one step (8 ms) behind. At 120 Hz (an iPhone) that's one step a frame, as before. Drawing only: before the next
+  // physics step the real position goes back (`drawn`), so the ride, its recording and replays are unchanged.
+  let stepFrom = null, drawn = null;
+  const blendDrawn = () => {
+    const a = rider.pos, b = stepFrom, k = Math.min(1, acc / STEP);
+    if (!b || b === a || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 2) return; // (a reset or a jump: as it is)
+    const pos = [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k, b[2] + (a[2] - b[2]) * k];
+    drawn = { pos, phys: a }; rider.pos = pos;
+  };
+  const restoreDrawn = () => { if (drawn && rider.pos === drawn.pos) rider.pos = drawn.phys; drawn = null; };
   function tick(now) {
+    restoreDrawn(); // (the physics' own position back, before anything steps it)
     const dt = vid ? 1 / VIDEO.fps : Math.min(0.05, (now - last) / 1000); // (making a video: one video frame of ride per frame drawn)
     last = now;
     time += dt;
@@ -1459,6 +1474,7 @@ async function main() {
         const inp = player ? (lastInput = playerStep(player, rider)) : input;
         if (recording) recordStep(recording, inp, rider);
         stepSea(STEP);
+        stepFrom = rider.pos;
         stepRider(rider, inp, STEP);
         if (!player) input.walk = 0; // (a press counts once, not once per physics step this frame)
         handleEvents();
@@ -1504,10 +1520,11 @@ async function main() {
     if (state === 'title') {
       // Attract mode: the autopilot surfs behind the title card.
       acc += dt;
-      while (acc >= STEP) { stepSea(STEP); lastInput = autopilot(); stepRider(rider, lastInput, STEP); acc -= STEP; }
+      while (acc >= STEP) { stepSea(STEP); lastInput = autopilot(); stepFrom = rider.pos; stepRider(rider, lastInput, STEP); acc -= STEP; }
       if (rider.mode === 'wipe' && rider.wipeTimer <= 0) { if (WAVE.bar) nextWave(); resetRider(rider); } // (Trestles: the demo starts again from the peak)
     }
 
+    if (state === 'play' || state === 'title') blendDrawn(); else stepFrom = null;
     // Turning direction (for lean and spray).
     const n = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : rider.stepOff?.phase === 'glide' ? rider.stepOff.n : [0, 1, 0];
     const turn = v3.dot(v3.cross(prevHeading, rider.heading), n) / Math.max(dt, 1e-3);

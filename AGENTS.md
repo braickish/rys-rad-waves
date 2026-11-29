@@ -677,6 +677,15 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
 
 ## How it works
 
+- **Drawn between physics steps** (2026-11-29, the user: smooth plugged in, not on a laptop on battery, where the browser
+  drops to 30-60 fps at uneven intervals). The physics runs in fixed 1/120 s steps; the surfer's position (and the camera
+  following it) is drawn blended from the step before the last to the last by how far the frame is into the next step
+  (main.js `blendDrawn`), then put back before the next step (`restoreDrawn`), so rides, recordings and replays are
+  unchanged (test/replay-browser.mjs: drift 0). At 120 Hz (iPhone) it's one step a frame, as before. With frames every
+  25-42 ms the surfer's per-frame velocity jumps went 1.28 -> 0.81 m/s. Only the position: the pose and heading show the
+  last step.
+- **Reverts** (same day, the user): riding backwards after an air reverse, the board spins back round with its nose
+  swinging down the face, never up it (rider.js syncPose `spinDir`); test/moves.mjs checks it.
 - Wave shape between keyframes is a smooth cubic (Catmull-Rom slopes) and the phase rate changes
   smoothly through the curl: piecewise easing left visible creases on the wave.
 - `src/waves/`: **wave definitions**, one file per wave (`point.js` Mellow Point, `reef.js` Reef Barrel;

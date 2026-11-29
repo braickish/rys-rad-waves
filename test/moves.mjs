@@ -1,7 +1,7 @@
 // Move audit: for each move, the peak acceleration (mph per second, over
 // 0.1s windows), speed before -> 1.5s later, and whether it leaves you in the
 // whitewater. Nothing should surge, and no move should dump you in the foam.
-import { createRider, stepRider, TUNE } from '../src/rider.js';
+import { createRider, stepRider, TUNE, frameAt } from '../src/rider.js';
 import { foamAt } from '../src/rider.js';
 const dt = 1 / 120, mph = (v) => v * 2.237;
 function audit(name, init, policy, secs = 1.5) {
@@ -78,14 +78,18 @@ for (const [label, dir, start] of [
 // Air reverse: land a 180 backwards, ride it backwards, then it spins back round.
 {
   const r = createRider(); Object.assign(r, { xs: 0.3, t: 7.5, phi: 1.3, speed: 14 }); r.events = []; stepRider(r, {}, 0);
-  let airT = 0, landed = null, backwards = false, revertAt = null;
+  let airT = 0, landed = null, backwards = false, revertAt = null, maxUp = null;
   for (let i = 0; i < 5 * 120; i++) {
     if (r.mode === 'air') airT += 1 / 120;
     stepRider(r, r.mode === 'air' && airT > 0.1 && Math.abs(r.airSpin) < Math.PI ? { turn: 1 } : {}, 1 / 120);
     for (const e of r.events) { if (e.type === 'land') { landed = i; backwards = !!e.backwards; } if (e.move === 'revert') revertAt = (i - landed) / 120; }
+    // (the nose's way up the face while it spins back round: it should swing down the face, the user, 2026-11-29)
+    if (r.fakie?.spin > 0.3 && r.fakie.spin < Math.PI - 0.3) { const f = frameAt(r.xs, r.t); const up = r.heading[0] * f.e2[0] + r.heading[1] * f.e2[1] + r.heading[2] * f.e2[2]; maxUp = Math.max(maxUp ?? -1, up); }
     if (r.mode === 'wipe') break;
   }
   const ok = backwards && revertAt > 0.6 && revertAt < 1.3 && r.heading[0] > 0 && r.mode === 'surf';
   console.log(`${ok ? 'ok  ' : 'FAIL'} air reverse: landed ${backwards ? 'backwards' : 'forwards'}, spun back round ${revertAt === null ? 'never' : revertAt.toFixed(2) + 's'} after landing, ${r.mode}`);
+  const down = maxUp !== null && maxUp < 0.2;
+  console.log(`${down ? 'ok  ' : 'FAIL'} ... the nose swings round down the face (most it pointed up the face: ${maxUp?.toFixed(2)})`);
 }
 console.log(`worst peak acceleration: +${worst.toFixed(0)} mph/s; moves leaving you in the foam: ${foamBad}`);

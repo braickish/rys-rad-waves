@@ -588,7 +588,10 @@ function syncPose(r, f) {
   // Riding backwards after a reverse landing: the board points the other way
   // from where you're going (until it spins back round).
   // In a slash the tail slides out, so the nose points further into the turn.
-  r.heading = r.fakie ? v3.norm(rotate(travel, f.n, Math.PI - r.fakie.spin))
+  // (the revert's spin always swings the nose down the face, never up it (the user, 2026-11-29): of the two ways round, the one
+  // whose halfway heading, n x travel turned a quarter, points down the face (-e2))
+  const spinDir = r.fakie ? (v3.dot(v3.cross(f.n, travel), f.e2) <= 0 ? 1 : -1) : 1;
+  r.heading = r.fakie ? v3.norm(rotate(travel, f.n, spinDir * (Math.PI - r.fakie.spin)))
     : r.slide ? v3.norm(rotate(travel, f.n, -r.slide)) : travel;
 }
 
