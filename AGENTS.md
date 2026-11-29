@@ -157,7 +157,12 @@ turn the chest swings ~63 deg (-39 to +24 toward the wave), the hips ~22 (-42 to
 the hips ease forward and down toward the front foot through the wind-up (`BACK_FRONT_KNEE` 0.18 m forward, half that
 down): the front knee bends to 67-59 deg through the turn (was 86-68; frontside 84-64), the back knee about the same. Then (the user:
 chest forward a bit more, shoulder rotation a bit less) the forward bend eases off only 0.25 through the wind-up (was
-0.6) and the twist is 1.7: the chest bends forward 19-30 deg (was 13-24; frontside 22-34) and turns to +15 toward the wave. `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
+0.6) and the twist is 1.7: the chest bends forward 19-30 deg (was 13-24; frontside 22-34) and turns to +15 toward the wave. Then (the
+user: hips still turning too much): the hips are built square to the board within the body's own plane (`pelvis0`; from
+the toe side flattened onto the leaning body they swung toward the nose as the board pitched up, to ~50 deg from the nose
+climbing out), opened only `HIP_OPEN_BACK` 0.15 rad, following the shoulders `HIP_SHARE_BACK` 0.06: 76-81 deg from the nose
+all through the turn (was 88 -> 48). (The chest is still built the old way and shows the same pull toward the nose
+climbing out, ~6 deg from the nose: left as tuned by eye.) `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
 the turn it comes from 0.27 m behind the hips to 0.19-0.40 ahead, 0.36-0.40 toward the wave (frontside 0.60).
 The Up = Left / Down = Right steering below still exists in the rider (`tilt`, tested) but no wave's keys use it now.
 Controls (before 2026-11-18; Queens was the exception: see `walkKeys` below): one control, from the surfer's point of view. Left (or Up) turns the board to the surfer's

@@ -42,7 +42,8 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
 const TWIST_WIND_BACK = 1.7; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
 const BACK_FRONT_KNEE = 0.18; // (backside bottom turn: m the front hip comes down toward the front foot, bending that knee)
-const HIP_SHARE_BACK = 0.3; // (backside: how far the hips turn with the shoulders)
+const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
+const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
@@ -356,7 +357,13 @@ export function surferObjects(pose, rider, info, dt) {
   const chest = v3.norm(rotateAbout(chest0, bodyUp, twist));
   // (backside the hips turn only `HIP_SHARE_BACK` as far as the shoulders: the shoulders rotate round over still hips, the user,
   // 2026-11-28; body.js turns the spine between them)
-  const pelvisChest = fs < 0 ? v3.norm(rotateAbout(chest0, bodyUp, twist * HIP_SHARE_BACK)) : null;
+  // (... and they sit squarer to the rail than the chest: opened only `HIP_OPEN_BACK` toward the nose, not the chest's `open`;
+  // the user, 2026-11-28: still turning too much)
+  // (square to the board within the body's own plane: built from the toe side flattened onto the leaning body, the hips
+  // swung round toward the nose as the board pitched up the face, ~40 deg climbing out)
+  const fB = v3.norm(v3.rej(f, bodyUp)), sB0 = v3.norm(v3.cross(bodyUp, fB)), sB = v3.dot(sB0, T) >= 0 ? sB0 : v3.mul(sB0, -1);
+  const pelvis0 = fs < 0 ? v3.norm(v3.add(v3.mul(sB, Math.cos(HIP_OPEN_BACK)), v3.mul(fB, Math.sin(HIP_OPEN_BACK)))) : null;
+  const pelvisChest = fs < 0 ? v3.norm(rotateAbout(pelvis0, bodyUp, twist * HIP_SHARE_BACK)) : null;
   const across = v3.mul(v3.norm(v3.cross(chest, bodyUp)), ss); // shoulder line, roughly toward the nose (front shoulder)
 
   // Stance toward the tail: back foot just ahead of the fin, front foot about
