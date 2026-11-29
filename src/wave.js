@@ -294,13 +294,22 @@ function passedAt(X, vRef) {
 // How far behind the curl the water at xs looks (m): the time since the curl passed it, at the wave's own pace (so a wave
 // peeling steadily at that pace looks just as it did by distance). Eased in over the 8 m behind the curl, so the change
 // of rate at the curl leaves no crease.
+// A built wave goes by the curl's schedule from its profile everywhere, ahead of the curl as well as behind it, with no
+// easing to distance near the curl (2026-11-28, the user: a section's whitewater went really quick, all of a sudden): the
+// frame follows the edge of the broken water, which crosses a section at up to CURL_MAX (25 m/s, ~3x the wave's pace), so by
+// distance the water around the curl ran through its stages ~2.5x as fast as it crossed one (a section went from just
+// breaking to spent foam in ~1.5 s instead of ~3.5). By time each spot throws and crumbles at the wave's own pace, in the
+// order it broke; at a steady peel time and distance agree, so the rest of the wave is unchanged, and with one rule on both
+// sides of the curl there's no change of rate there to crease.
 function behindDist(xs) {
-  if (xs >= 0 || !WAVE.ridges) return -xs;
+  if (!WAVE.ridges) return -xs;
   const vRef = WAVE.peelSpeed * Math.sqrt(SIZE);
   // (a built wave: by the curl's schedule from its profile, not where the frame went: the frame follows the edge of the broken
   // water, which jumps across a section, and the time since the schedule plus the spot's lead (earlyPhase) is the time since
   // it broke)
-  const tPass = WAVE.ridges.profile ? curlTime(RIDGE.c + xs) : passedAt(RIDGE.c + xs, vRef);
+  if (WAVE.ridges.profile) return (RIDE.time - curlTime(RIDGE.c + xs)) * vRef;
+  if (xs >= 0) return -xs;
+  const tPass = passedAt(RIDGE.c + xs, vRef);
   const d = (RIDE.time - tPass) * vRef, w = smooth(Math.min(1, -xs / 8));
   return -xs + (d + xs) * w;
 }

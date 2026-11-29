@@ -85,6 +85,11 @@ waves with ridges (Raglan+, built waves) the curl's speed varies, so the water b
 curl passed it (wave.js `PASSED` history, `behindDist`), at the wave's own pace (`peelSpeed`), as Trestles' bar does. A
 steady wave at that pace looks exactly as before; behind a fast section a long stretch is at nearly the same stage.
 `node test/phasetime.mjs`.
+A built wave (2026-11-28, the user: a section's whitewater went really quick, all of a sudden) goes by the time since its
+schedule (`curlTime`) everywhere, ahead of the curl too, with no easing back to distance in the 8 m behind it: the frame
+crosses a section at up to CURL_MAX (~3x the wave's pace), and by distance the water around the curl ran through its stages
+~2.5x as fast (a section went from just breaking to spent foam in ~1.5 s instead of ~3.5). Now every spot throws and
+crumbles at the wave's own pace, in the order it broke (a section peak first, then outward both ways).
 **Whitewater that lasts, tubes that collapse** (2026-11-23, same ask): shapes.js `withBore` replaces each wave's shapes after
 its last broken keyframe with a bore (`boreKF`: a rolling foam wall, its base and a foam apron ahead) that keeps FUNWAVE's
 heights (`BORE_DECAY`: 100% at 3 s, 96% 6 s, 84% 10 s, 67% 15 s, 53% 21 s, 37% 30 s), by each wave's own phase rate (`sOf`).
