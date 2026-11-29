@@ -432,7 +432,10 @@ export function surferObjects(pose, rider, info, dt) {
   const hipBack = add(hip, v3.mul(hipAx, -0.12)), hipFront = add(hip, v3.mul(hipAx, 0.12));
   // (deep in the barrel the back knee drops in toward the deck, pointing at the front foot)
   const kd = Math.max(deep, dk); // (barrel stance or dropknee: the back knee drops toward the deck)
-  const kneePole = (s) => add(chest, v3.mul(f, 0.15 * s + (s < 0 ? 0.55 * kd : 0)), v3.mul(bodyUp, 0.2 - (s < 0 ? 0.35 * kd : 0)));
+  // (the knees point the way the hips face: backside that is the pelvis, square to the rail, not the chest, which rotates
+  // round toward the nose through the turn and swung the knees, and with them the look of the hips, with it; the user, 2026-11-28)
+  const kneeFace = pelvisChest || chest;
+  const kneePole = (s) => add(kneeFace, v3.mul(f, 0.15 * s + (s < 0 ? 0.55 * kd : 0)), v3.mul(bodyUp, 0.2 - (s < 0 ? 0.35 * kd : 0)));
   if (tuck > 0) {
     // feet pulled in under the hips, in front, heels to the backside
     const tf = (sgn) => add(hip, v3.mul(bodyUp, -0.18), v3.mul(chest, 0.22), v3.mul(f, 0.1 * sgn));

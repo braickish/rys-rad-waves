@@ -162,7 +162,10 @@ user: hips still turning too much): the hips are built square to the board withi
 the toe side flattened onto the leaning body they swung toward the nose as the board pitched up, to ~50 deg from the nose
 climbing out), opened only `HIP_OPEN_BACK` 0.15 rad, following the shoulders `HIP_SHARE_BACK` 0.06: 76-81 deg from the nose
 all through the turn (was 88 -> 48). (The chest is still built the old way and shows the same pull toward the nose
-climbing out, ~6 deg from the nose: left as tuned by eye.) `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
+climbing out, ~6 deg from the nose: left as tuned by eye.) Then (the user: the hips still look like they turn a ton, frontside
+they stay aligned with the rail): it was the knees, aimed where the chest faces (`kneePole`), so backside, as the chest
+rotated round, the knees swung toward the nose (5-60 deg from it; frontside 70-105) and the legs read as turned hips. They
+now aim where the hips face (`kneeFace`: the pelvis backside): 65-73 deg front, 88-92 back, as frontside. `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
 the turn it comes from 0.27 m behind the hips to 0.19-0.40 ahead, 0.36-0.40 toward the wave (frontside 0.60).
 The Up = Left / Down = Right steering below still exists in the rider (`tilt`, tested) but no wave's keys use it now.
 Controls (before 2026-11-18; Queens was the exception: see `walkKeys` below): one control, from the surfer's point of view. Left (or Up) turns the board to the surfer's
