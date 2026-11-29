@@ -986,7 +986,7 @@ function handleEvents() {
     if (e.type === 'barrelEnter') flash('In the barrel!', 'drop from high to drive forward · stay off the roof');
     // (a closing section: pulled into its barrel or floating over it, it carries you through; rider.js stepCloseout)
     if (e.type === 'closeout' && e.how === 'barrel') flash('Pulled into the closeout!', 'stay off the roof · it spits you out the far end');
-    if (e.type === 'closeoutMade' && e.how === 'float') { score += 400; flash('Over the closeout!', 'back on the open face  +400'); }
+    if (e.type === 'closeoutMade' && e.how === 'float') { score += 400; flash('Over the section!', 'back on the open face  +400'); }
     if (e.type === 'barrelExit' && e.time > 0.4) {
       // Time in the tube, more the deeper you got.
       const avg = e.avgDepth || 0; // 0 at the exit .. 1 at the pinch
@@ -1024,7 +1024,7 @@ function handleEvents() {
       let [name, base, spray] = MOVES[e.move] || ['Nice', 100, 0];
       if (WAVE.moveNames && WAVE.moveNames[e.move]) name = WAVE.moveNames[e.move]; // (e.g. the longboard's dropknee turn)
       if (e.move === 'slash' && e.tube) { name = 'BARREL SLASH!'; base = 650; }
-      if (e.move === 'floater' && e.closeout) name = 'FLOATING THE CLOSEOUT!';
+      if (e.move === 'floater' && e.closeout) name = 'FLOATING THE SECTION!';
       // Repeating the same move back to back pays less; linking a bottom
       // turn into a move pays more.
       const repeat = !quiet && e.move === lastMove && rider.time - lastMoveTime < 1.2;

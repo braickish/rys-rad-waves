@@ -253,10 +253,10 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   lands (your spot's phase `tubeEnter`-`tubeCollapse`, not mid-move) decides it: on the face below `tubeFallHeight`, heading
   along or up it, where there's a tube big enough to fit in (`roomInTube`: built waves' barrel shapes; Trestles' 0.7 m tubes
   are too small) you're in its barrel (`r.closeout.how = 'barrel'`, `r.tube.closeout`: PULLED INTO THE CLOSEOUT!); else
-  high (above `floaterHeight`) heading along it you float up over it (`'float'`, FLOATING THE CLOSEOUT!). Either way the
+  high (above `floaterHeight`) heading along it you float up over it (`'float'`, FLOATING THE SECTION!). Either way the
   section carries you as a barrel does (`tubeCarry`'s rule, `tubeHold` x the curl's speed) but never past `maxSpeed` (39 mph;
   uncapped it reached 63) while you're behind the curl, and the whitewater, the curtain, the clip and the 25 m rule leave you
-  be, until you're back with the curl on the open face (THROUGH THE CLOSEOUT! / OVER THE CLOSEOUT! +400). In its barrel it
+  be, until you're back with the curl on the open face (THROUGH THE CLOSEOUT! / OVER THE SECTION! +400). In its barrel it
   doesn't pinch you, but too high takes you over the falls and too low the lip lands on you; if the section's done before
   you're out and the tube there has closed, "Closed out on!". Floating, the usual rules come back `foamLimit` s after the
   section's done. Low and flat in front of it, nothing changes (caught). Not the end of the wave: never in its countdown, or
