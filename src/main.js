@@ -1,6 +1,6 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt } from './rider.js';
-import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE, waveEnd } from './wave.js';
+import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
@@ -542,8 +542,8 @@ const rider = createRider();
 resetRider(rider);
 let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
-let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
-const HINT_S = 5, NOTICE_S = 2.5;
+let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0, secSaid = -Infinity, secAhead = null, secPan = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
+const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 6; // (SEC_PAN: m further down the line the camera looks with a section coming)
 // A notice at the bottom (the user, 2026-11-29: what's coming, a section, down where the controls hint was).
 function notice(text, sub = '') { $('notice').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); noticeTimer = NOTICE_S; } // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
@@ -576,7 +576,7 @@ function startReplay(rec) {
   resetRider(rider);
   if (want.ridet && WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   player = createPlayer(rec); recording = null; sheetTimer = 0;
-  score = 0; rideTime = 0; playT = 0; noticeTimer = 0; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
+  score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
   state = 'play';
   for (const id of ['title', 'over', 'judge', 'results']) $(id).hidden = true;
   $('replay-badge').hidden = false;
@@ -927,7 +927,7 @@ function startOrRestart() {
   if (params.has('air')) { rider.xs = Number(params.get('air')) || 0.5; rider.t = 7.5; rider.phi = 1.35; rider.speed = 13; rider.pos = frameAt(rider.xs, rider.t).P; }
   // (testing a wave with a bar: ?ridet=<s> runs the wave on that long before you drop in, e.g. to see its closeout)
   if (params.has('ridet') && WAVE.bar) { for (let i = 0; i < Number(params.get('ridet')) * 120; i++) stepRide(1 / 120); resetRider(rider); }
-  score = 0; rideTime = 0; playT = 0; noticeTimer = 0; lastMove = ''; lastMoveTime = -9; // (each ride: its clock starts at 0, so the last ride's move would count as a repeat)
+  score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; // (each ride: its clock starts at 0, so the last ride's move would count as a repeat)
   rideLog = createRideLog(); // (always: the recording keeps the judged score; the sheet shows with ?judge)
   player = null;
   recording = createRecording({ wave: WAVE.id, built: WAVE.id === 'built' ? WAVE.built : null, seed: SEA.seed, n: SEA.n, params: physicsParams(), styling: currentStyle(), surfer: currentBody(), stance: currentStance() || WAVE.stance || 'goofy' });
@@ -1196,9 +1196,13 @@ function updateCamera(dt) {
     const portrait = aspectNow < 1;
     const near = portrait ? 1.3 : 1;
     const g = WAVE.sizeK || 1; // (further out for a bigger wave: ?size)
-    want = [p[0] + 4.0 * near * g, 3.8 * g + p[1] * 0.35, p[2] + 14 * near * g];
+    // (a section coming up, wave.js sectionAhead: the camera slides down the line and looks further ahead, so you see more
+    // of the shoulder it's on; the user, 2026-11-29)
+    secPan += ((secAhead ? 1 : 0) - secPan) * (1 - Math.exp(-dt / (secAhead ? 0.7 : 1.5)));
+    const pan = secPan * SEC_PAN * near * g;
+    want = [p[0] + 4.0 * near * g + 0.5 * pan, 3.8 * g + p[1] * 0.35, p[2] + 14 * near * g];
     const ahead = portrait ? 2 : 0;
-    look = [p[0] + (-0.3 * near + ahead) * g, 1.0 * g + p[1] * 0.55, p[2] - 0.5];
+    look = [p[0] + (-0.3 * near + ahead) * g + pan, 1.0 * g + p[1] * 0.55, p[2] - 0.5];
   } else if (camMode === 4) {
     // Front-on close-up (testing, ?cam=4): ahead of the surfer down the line, a little toward the beach, looking back at them,
     // like a photo from inside the barrel (the stall references).
@@ -1560,6 +1564,14 @@ async function main() {
     // (the controls hint for the ride's first HINT_S s, then it fades and the bottom is for notices: a section ahead, the
     // end of the wave's countdown, which goes over a notice; the user, 2026-11-29)
     if (state === 'play') playT += dt;
+    // A section coming up on a built wave (wave.js sectionAhead, within 3 s of the curl): said once each, and the camera
+    // shows more of the shoulder until the curl gets there.
+    secAhead = state === 'play' && rider.mode === 'surf' && !rider.stepOff ? sectionAhead(3) : null;
+    if (secAhead && secAhead.x0 > secSaid) {
+      secSaid = secAhead.x1;
+      const S = { closing: ['Section closing out ahead!', 'pull in under it, or float over it'], ahead: ['Section breaking ahead!', 'pump to get there, then pull in'], fast: ['Fast section ahead!', 'pump to keep up'] }[secAhead.kind];
+      notice(...S);
+    }
     noticeTimer -= dt;
     $('hint').classList.toggle('gone', playT > HINT_S || !!endText || noticeTimer > 0);
     $('notice').classList.toggle('on', state === 'play' && noticeTimer > 0 && !endText);

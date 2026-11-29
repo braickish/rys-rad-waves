@@ -20,8 +20,9 @@ export const FUN = {
   size: 1.2, sizeRate: 0.12, // (step 6: the size along the ride within +-20% of its middle (a smooth squash), changing at most 12% of it a s of curl)
   tubeMin: 1.3, tubeK: 0.89, // (... and its tube is at least this tall, m: else the steep section; rider.js tubeMinHeight. tubeK: a built tube
   // is ~0.89x the breakers, the almond barrel: test/built.mjs, 2.66 m on 3 m)
-  pace: 8.3, // (m/s: the comfortable curl, Raglan's own on its ~3.5 m breakers; x sqrt(size))
-  band: [0.75, 1.6], // (the curl's speed within these x the comfortable pace ...)
+  pace: 7.6, // (m/s: the comfortable curl, Raglan's own on its ~3.5 m breakers (17 mph); x sqrt(size). Was 8.3 with Raglan's)
+  band: [0.75, 1.4], // (the curl's speed within these x the comfortable pace (up to ~24 mph on 3.5 m breakers; the user, 2026-11-29: was
+  // 1.6, ~30 mph, capped a bit further) ...)
   floor: 4.5, // (... and never under this, m/s: the rider's slowest trim, rider.js vLow, ~10 mph)
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)

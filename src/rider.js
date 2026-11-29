@@ -94,6 +94,9 @@ const RIDER_TUNE = {
   // count; on a longboard from the middle, twice as long). One rule for every wave (the user, 2026-11-26: 4 s; it was
   // 1 s on Raglan and the waves built on it, 1.4 s on Queens).
   foamLimit: 4.0,
+  // Further behind the curl than `behindLimit` m, the whitewater has you whatever you're doing (a section the curl ran through
+  // leaves you further back for a moment: x `sectionFoam`). The user, 2026-11-29: a bit more grace (was 25 m).
+  behindLimit: 35,
   // A free floater's speed (a wave rule, the user, 2026-11-26: the floater should get the bottom turn's speed model):
   // `floaterGain` x what the drop from where you got onto the foam is worth, sqrt(2 g height above the trough), eased in;
   // paid within the turn drive's limit (`driveCap`) and fading past the curl's speed (`driveOverCurl`), as a turn's
@@ -1902,7 +1905,7 @@ function checkHazards(r, dt) {
   if (!r.closeout && r.t > TUNE.tBottom - 0.3 && r.foam > 0.5 && !r.floater && !(r.boost > 0) && Math.sin(r.phi) < 0.4 && !sectionGrace(r.xs)) {
     return wipe(r, 'Caught by the whitewater! (it rolls out across the flats)');
   }
-  if (!r.closeout && r.xs < -25 * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
+  if (!r.closeout && r.xs < -TUNE.behindLimit * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
   if (!WAVE.tube) { r.inBarrel = false; return; }
   // (a built wave's barrel sections, plan step 7: the tube rules only where the shape under you has a tube; ride out of a
   // barrel section and the tube just ends, as coming out of the barrel)

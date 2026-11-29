@@ -371,6 +371,27 @@ function builderAt(t) {
 }
 const breaksAtBuilt = (X) => curlTime(X) - earlyLead(X);
 
+// A section coming up on a built wave (the user, 2026-11-29: say what's coming, and the camera shows more of the shoulder):
+// the next stretch ahead of the curl that the builder marks a section (`k`: the curl runs through it at once) or that breaks
+// ahead of the curl on its own (its lead `e`, at least SECTION_SEEN s), that the curl gets to within `within` s.
+// { kind: 'closing' (a lead over CLOSING_LEAD: Fun's closing sections, fun.js closeLead) | 'ahead' (breaking ahead) | 'fast',
+//   x0, x1 (where it starts and ends, in the wave's X: RIDGE.c is the curl), t (s until the curl gets there) }, or null.
+// For the HUD and the camera only: nothing in the ride reads it.
+export const SECTION_SEEN = 0.5, CLOSING_LEAD = 1.5;
+export function sectionAhead(within = 3) {
+  const R = WAVE.ridges; if (!R?.profile) return null;
+  const c = Math.max(0, RIDGE.c), t0 = curlTime(c), step = 2, end = R.loop ? Infinity : R.length;
+  const sec = (X) => { const e = profileAt('e', X); return e > CLOSING_LEAD ? 'closing' : e >= SECTION_SEEN ? 'ahead' : profileAt('k', X) >= 0.5 ? 'fast' : null; };
+  if (sec(c)) return null; // (already in it)
+  for (let X = c + step; X <= end && X - c < 400; X += step) {
+    if (curlTime(X) - t0 > within) return null;
+    const kind = sec(X); if (!kind) continue;
+    let x1 = X, worst = kind; for (; x1 + step <= end && sec(x1 + step); x1 += step) { const k2 = sec(x1 + step); if (k2 === 'closing' || (k2 === 'ahead' && worst === 'fast')) worst = k2; }
+    return { kind: worst, x0: X, x1, t: curlTime(X) - t0 };
+  }
+  return null;
+}
+
 // The speed the pocket holds you at when you trim (rider.js energy pocket): the curl's speed, except through a ridge's
 // faster section, where it stays the wave's own (the user, 2026-11-22: as a section speeds up you need to pump to keep
 // up; trimming holds the plain wall's pace, and the extra comes from working the steeper face).

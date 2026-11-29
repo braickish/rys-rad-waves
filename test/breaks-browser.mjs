@@ -21,8 +21,8 @@ const rows = async (uid) => (await fetch(`${API}/rest/v1/breaks?owner=eq.${uid}&
 
 const b = await openBrowser({ shots: process.argv[2] });
 const { check, evaluate, waitFor, shot, go, send } = b;
-const panel = `document.getElementById('breaks').innerText`;
-const click = (label, scope = '#breaks') => evaluate(`(() => { const x = [...document.querySelectorAll('${scope} button, ${scope} a.btn')].find((e) => e.textContent.trim() === ${JSON.stringify(label)} && !e.disabled); if (x) x.click(); return !!x; })()`);
+const panel = `(document.getElementById('this-break').innerText + '\\n' + document.getElementById('breaks').innerText)`; // (this break on Edit break, the list on My breaks)
+const click = (label, scopes = ['#this-break', '#breaks']) => evaluate(`(() => { const x = [...document.querySelectorAll('${scopes.map((sc) => `${sc} button, ${sc} a.btn`).join(', ')}')].find((e) => e.textContent.trim() === ${JSON.stringify(label)} && !e.disabled); if (x) x.click(); return !!x; })()`);
 const items = `document.querySelectorAll('#breaks .bitem').length`;
 
 // 1. Signed out.
@@ -37,13 +37,13 @@ await waitFor(`localStorage.getItem('rys-rad-waves-auth')`, 15000); await sleep(
 const uid = await evaluate(`JSON.parse(localStorage.getItem('rys-rad-waves-auth')).user.id`);
 await go(`${b.base}builder.html`);
 check(/comes with Pro/.test(await waitFor(`/Pro/.test(${panel}) && ${panel}`, 15000) || ''), 'free: saving comes with Pro');
-check(await evaluate(`[...document.querySelectorAll('#breaks button')].find((e) => /Save/.test(e.textContent))?.disabled`), '... and Save is off');
-check(!(await evaluate(`!!document.querySelector('#breaks .offer')`)), '... and no import offer');
+check(await evaluate(`[...document.querySelectorAll('#this-break button')].find((e) => /Save/.test(e.textContent))?.disabled`), '... and Save is off');
+check(!(await evaluate(`!!document.querySelector('#this-break .offer')`)), '... and no import offer');
 
 // 3. Pro: the import offer.
 await grant(uid);
 await send('Page.reload');
-check(!!(await waitFor(`!!document.querySelector('#breaks .offer')`, 15000)), 'Pro: offered to keep the break you\'ve been building');
+check(!!(await waitFor(`!!document.querySelector('#this-break .offer')`, 15000)), 'Pro: offered to keep the break you\'ve been building');
 await shot('1-offer');
 await click('Save it');
 await waitFor(`${items} === 1`, 20000);
@@ -52,7 +52,7 @@ check(R.length === 1 && R[0].name === 'My break' && !!R[0].thumb_path && !!R[0].
 check(!!(await waitFor(`document.querySelector('#breaks .bitem img')?.naturalWidth > 0`, 10000)), 'the thumbnail shows');
 await send('Page.reload');
 await waitFor(`${items} === 1`, 15000); await sleep(500);
-check(!(await evaluate(`!!document.querySelector('#breaks .offer')`)), 'offered once only');
+check(!(await evaluate(`!!document.querySelector('#this-break .offer')`)), 'offered once only');
 check(/All saved/.test(await evaluate(panel)), 'All saved');
 
 // 4. Rename, duplicate, unlisted, edit the copy, delete it.
@@ -67,7 +67,7 @@ await waitFor(`/anyone with the link/.test(${panel})`, 10000);
 R = await rows(uid);
 const [orig, copy] = R;
 check(orig.visibility === 'unlisted' && copy.name === 'Bombie Point (copy)' && copy.visibility === 'private', `unlisted, and the copy private: ${R.map((r) => `${r.name}/${r.visibility}`)}`);
-check(await evaluate(`[...document.querySelectorAll('#breaks button')].some((e) => e.textContent === 'Copy link')`), 'a link to copy');
+check(await evaluate(`[...document.querySelectorAll('#this-break button')].some((e) => e.textContent === 'Copy link')`), 'a link to copy');
 await shot('2-list');
 await click('Edit');
 await waitFor(`document.getElementById('break-name').value === 'Bombie Point (copy)'`, 10000);

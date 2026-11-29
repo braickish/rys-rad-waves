@@ -276,7 +276,13 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
 - **The bottom of the screen** (2026-11-29, the user): the controls hint (`#hint`) shows for the ride's first 5 s
   (main.js `HINT_S`) and fades; then the bottom is for what's coming: the end-of-wave countdown (`#ending`) and a section
   ahead (`#notice`, `notice()`, 2.5 s: "Section closing out ahead!", "It's throwing ahead!"; was a center flash). The
-  countdown goes over a notice. Centered; on a narrow touch screen the text wraps.
+  countdown goes over a notice. Centered; on a narrow touch screen the text wraps. **Sections ahead on built waves**
+  (same day, the user: the notices had stopped; only sea.js's random sections ever fired them, and no wave has those on):
+  wave.js `sectionAhead(3)` looks along the built profile for the next stretch the curl gets to within 3 s that the builder
+  marks a section (`k`) or that breaks ahead on its own (lead `e` >= SECTION_SEEN 0.5 s; over CLOSING_LEAD 1.5 s, Fun's
+  closing sections): "Section closing out ahead!" / "Section breaking ahead!" / "Fast section ahead!", once each. Until the
+  curl gets there the classic camera slides down the line and looks SEC_PAN (6 m) further ahead, eased, so more of the
+  shoulder shows. HUD and camera only, so replays are unchanged by it.
 - **Getting through a closing section** (2026-11-29, the user: barrel through the closeout, or ride up and over the
   whitewater; "skill, but forgiving"). Trestles' and built waves' sections (wave.js `sectionGrace`: the curl running across
   a stretch that broke at once, at up to 25 m/s) left everyone 25 m+ behind it, so the lip's curtain, the whitewater or the
@@ -286,7 +292,7 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   are too small) you're in its barrel (`r.closeout.how = 'barrel'`, `r.tube.closeout`: PULLED INTO THE CLOSEOUT!); else
   high (above `floaterHeight`) heading along it you float up over it (`'float'`, FLOATING THE SECTION!). Either way the
   section carries you as a barrel does (`tubeCarry`'s rule, `tubeHold` x the curl's speed) but never past `maxSpeed` (39 mph;
-  uncapped it reached 63) while you're behind the curl, and the whitewater, the curtain, the clip and the 25 m rule leave you
+  uncapped it reached 63) while you're behind the curl, and the whitewater, the curtain, the clip and the 35 m rule (`behindLimit`; was 25 m until 2026-11-29, the user: more grace) leave you
   be, until you're back with the curl on the open face (THROUGH THE CLOSEOUT! / OVER THE SECTION! +400). In its barrel it
   doesn't pinch you, but too high takes you over the falls and too low the lip lands on you; if the section's done before
   you're out and the tube there has closed, "Closed out on!". Floating, the usual rules come back `foamLimit` s after the
@@ -357,6 +363,8 @@ map (grid area `extras`); on phones (<= 820 px) they come after the panel. test/
 (its thumbnails load lazily, so not while hidden). My breaks (`.app.breaks`) hides the map, legend and buttons and shows just the list, full
 width: on phones the panel sat far below the map, so tapping the tab looked like it did nothing. The map moves off screen at
 its size (not display: none), so Save still takes a thumbnail from it. Edit on a break switches back to Edit break.
+The open break's name, Save / Save as new and who sees it are on Edit break ("This break", `#this-break`, my-breaks.js
+`renderTop`); My breaks is the list (`renderList`). The open tab is the page's dark colour, the other the panel's lighter one.
 
 2026-11-22, the user: long term, players build breaks from snap-together reef blocks and ride them; fun and forgiving
 (most builds should make a surfable wave) but real physics, so a closeout is still possible. The prototype is a live
@@ -811,8 +819,9 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     lift is free). Drag (`bleed`) pulls extra speed back to the peel. You drop in at 1.0x the peel (`dropInSpeed`; bar
     waves: the takeoff's average curl speed over its first 30 m). You drop in 3/4 of the way up the face on every wave (`dropInHeight`,
     default 0.75; was a fixed spot, mid-face on Raglan), so the drop's height gets you up to speed and pointing down
-    pays from the start (2026-11-22, the user). Raglan's peel is 8.3 m/s (~18.6 mph; was 6.0, 13 mph): the user found it
-    oddly slow, and Indicators/Manu Bay walls on a good swell are ~45-50 deg peels, ~17-21 mph. `node test/takeoff.mjs`.
+    pays from the start (2026-11-22, the user). Raglan's peel is 7.6 m/s (~17 mph; was 6.0, 13 mph: the user found it
+    oddly slow, and Indicators/Manu Bay walls on a good swell are ~45-50 deg peels, ~17-21 mph; then 8.3, 18.6 mph, slowed
+    slightly 2026-11-29, the user). Fun's comfortable pace is Raglan's (fun.js `pace`), its band 0.75-1.4x it (was 1.6x). `node test/takeoff.mjs`.
     Over the top 20% of the face the pocket's hold fades with the water's lift (rider.js `crestFade`; the user,
     forever-on-top.jpg: you could sit on the lip forever): a line up there bogs and drifts back to the curl; the highest
     line you can hold is ~0.8 of the face. Not in the tube. `node test/crest.mjs`.

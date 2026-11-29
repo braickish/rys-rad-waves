@@ -66,9 +66,13 @@ const left = (fun) => ({ v: 1, mode: 'full', side: 'left', length: 250, base: 11
 }
 // sharp reef edges (the payload's `sharp`): Fun lets the wave change faster (a ledge still jacks up quickly)
 {
-  const d = { v: 1, mode: 'full', side: 'left', length: 200, base: 8, H: 3, c: 6, fun: true, profile: Array.from({ length: 21 }, (_, i) => ({ s: i * 10, peel: i === 10 ? 16 : 8, k: 0, H: 3, c: 6, u: i >= 10 ? 4 : 3 })) };
-  const soft = funPayload(d), sharp = funPayload({ ...d, sharp: true });
-  const r0 = steepest(soft.profile, 'peel', MPH), r1 = steepest(sharp.profile, 'peel', MPH), u0 = steepest(soft.profile, 'u'), u1 = steepest(sharp.profile, 'u');
+  // (the curl: a slow wall, 5 m/s, into a 16 m/s spike: with the band's top at 1.4x the pace (2026-11-29) a spike off an 8 m/s
+  // wall is squashed so far that neither rate limit binds. The shape: on the 8 m/s wall, as it was: on a slower one each 10 m
+  // takes longer, and the profile's points bound how fast either can show)
+  const wall = (base) => ({ v: 1, mode: 'full', side: 'left', length: 200, base, H: 3, c: 6, fun: true, profile: Array.from({ length: 21 }, (_, i) => ({ s: i * 10, peel: i === 10 ? 16 : base, k: 0, H: 3, c: 6, u: i >= 10 ? 4 : 3 })) });
+  const slow = wall(5), mid = wall(8);
+  const r0 = steepest(funPayload(slow).profile, 'peel', MPH), r1 = steepest(funPayload({ ...slow, sharp: true }).profile, 'peel', MPH);
+  const u0 = steepest(funPayload(mid).profile, 'u'), u1 = steepest(funPayload({ ...mid, sharp: true }).profile, 'u');
   console.log(`sharp edges: steepest curl change ${r0.toFixed(1)} -> ${r1.toFixed(1)} mph/s, shape ${u0.toFixed(2)} -> ${u1.toFixed(2)}/s (barrel to ledge)`);
   check(r1 > r0 * 1.2 && u1 > u0 * 1.4, 'sharp edges: Fun lets the wave change faster (the profile, a point every 10 m, bounds how fast it can show)');
 }

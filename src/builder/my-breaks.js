@@ -14,7 +14,9 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'nul
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 export function startMyBreaks(B) {
-  const el = document.getElementById('breaks');
+  // (two places, the user, 2026-11-29: the open break's name and Save / Save as new on the Edit break tab (`top`), the list on
+  // My breaks (`el`))
+  const el = document.getElementById('breaks'), top = document.getElementById('this-break');
   let cur = read(CUR_KEY, { id: null, name: '', visibility: 'private', saved: null });
   let list = null, busy = false, msg = null, renaming = null, uid;
   const setCur = (c) => { cur = c; write(CUR_KEY, cur); };
@@ -41,7 +43,7 @@ export function startMyBreaks(B) {
 
   // ---- saving ----
   async function save(asNew) {
-    const name = (el.querySelector('#break-name')?.value || '').trim() || cur.name || 'My break';
+    const name = (document.getElementById('break-name')?.value || '').trim() || cur.name || 'My break';
     await act(async () => {
       const design = B.design(), ride = B.ride();
       const row = await saveBreak(asNew ? null : cur.id, asNew ? { name, design, ride, visibility: 'private' } : { name, design, ride });
@@ -67,22 +69,31 @@ export function startMyBreaks(B) {
     const u = currentUser(); if (!u || u.is_anonymous || !pro() || !list || list.length || cur.id) return;
     const done = read(IMPORT_KEY, []); if (done.includes(u.id)) return;
     write(IMPORT_KEY, [...done, u.id]);
-    el.prepend(h('div', { className: 'offer' },
+    top.prepend(h('div', { className: 'offer' },
       h('div', { className: 'note', textContent: 'Keep the break you\'ve been building in your account?' }),
       h('div', { className: 'row' }, button('Save it', () => save(true), 'on'), button('Not now', (e) => e.target.closest('.offer').remove()))));
   }
 
   // ---- the panel ----
   function render() {
-    el.innerHTML = '';
+    const offer = top.querySelector('.offer'); // (the first sign-in offer stays until it's answered)
+    el.innerHTML = ''; top.innerHTML = ''; if (offer) top.append(offer);
     const u = currentUser();
     if (!u || u.is_anonymous) {
-      el.append(h('div', { className: 'note' }, 'Log in or sign up on the ', h('a', { href: 'index.html', textContent: 'title screen' }), ' to keep your breaks in your account.'));
-      if (SALES_OPEN) el.append(h('div', { className: 'row', style: 'margin-top:6px' }, button('Go Pro · $3/mo', () => openPaywall({ want: 'pro', why: 'Saving your breaks comes with Pro.' }))));
+      for (const box of [top, el]) {
+        box.append(h('div', { className: 'note' }, 'Log in or sign up on the ', h('a', { href: 'index.html', textContent: 'title screen' }), ' to keep your breaks in your account.'));
+        if (SALES_OPEN) box.append(h('div', { className: 'row', style: 'margin-top:6px' }, button('Go Pro · $3/mo', () => openPaywall({ want: 'pro', why: 'Saving your breaks comes with Pro.' }))));
+      }
       return;
     }
     const canSave = pro();
-    // this break
+    renderTop(canSave);
+    if (msg) el.append(h('div', { className: `note ${msg.bad ? 'bad' : ''}`, style: 'margin-bottom:6px', textContent: msg.text }));
+    renderList(canSave);
+  }
+  // this break: its name, Save / Save as new, who sees it (the Edit break tab)
+  function renderTop(canSave) {
+    const el = top;
     const name = h('input', { id: 'break-name', type: 'text', maxLength: 40, placeholder: 'Name your break', autocomplete: 'off' });
     name.oninput = () => { cur.name = name.value; write(CUR_KEY, cur); };
     name.onblur = () => { if (cur.id && !name.value.trim()) { cur.name = savedName() || cur.name; write(CUR_KEY, cur); name.value = cur.name; } }; // (cleared and left: its name again)
@@ -109,9 +120,11 @@ export function startMyBreaks(B) {
       }
     }
     if (msg) el.append(h('div', { className: `note ${msg.bad ? 'bad' : ''}`, style: 'margin-top:6px', textContent: msg.text }));
-    // the list
+  }
+  // the list (My breaks)
+  function renderList(canSave) {
     if (!list) { el.append(h('div', { className: 'note', textContent: 'Loading your breaks…' })); return; }
-    if (!list.length) return;
+    if (!list.length) { el.append(h('div', { className: 'note', textContent: 'No saved breaks yet: name the one you\'re building and save it on the Edit break tab.' })); return; }
     const ul = h('div', { className: 'blist' });
     for (const b of list) {
       const img = thumbUrl(b) ? h('img', { src: thumbUrl(b), alt: '', loading: 'lazy' }) : h('div', { className: 'nothumb' });
@@ -145,6 +158,6 @@ export function startMyBreaks(B) {
     startPaywall({ why: () => 'Saving your breaks comes with Pro.' }).catch((e) => console.warn('paywall', e));
     const id = new URLSearchParams(location.search).get('break');
     if (id) { const u = new URL(location.href); u.searchParams.delete('break'); history.replaceState(null, '', u); await open(id, false); }
-  }).catch((e) => { console.warn('account', e); el.innerHTML = '<div class="note">Couldn\'t reach your account just now.</div>'; });
+  }).catch((e) => { console.warn('account', e); el.innerHTML = top.innerHTML = '<div class="note">Couldn\'t reach your account just now.</div>'; });
   return { link: buildLink };
 }

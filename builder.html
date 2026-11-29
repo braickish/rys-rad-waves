@@ -23,10 +23,11 @@
   /* Edit break / My breaks: tabs right above the map, switching what the panel shows */
   /* (folder tabs on a line, the open one in the panel's colour; the user, 2026-11-29: they looked like buttons) */
   .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 12px; }
-  .tabs button { font-family: Bungee, sans-serif; font-weight: 400; font-size: 14px; padding: 10px 18px 8px; margin-bottom: -2px;
-    background: transparent; color: var(--dim); border: 2px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; }
-  .tabs button:hover { color: var(--text); border-color: transparent; }
-  .tabs button.on { background: var(--panel); color: var(--yellow); border-color: var(--line); box-shadow: 0 2px 0 var(--panel); }
+  /* (the user, 2026-11-29: the open tab darker, the page's own colour, opening into what's under it; the other one lighter) */
+  .tabs button { font-family: Bungee, sans-serif; font-weight: 400; font-size: 14px; padding: 10px 18px 8px; margin-bottom: 0; /* (the line runs under the one behind) */
+    background: var(--panel); color: var(--dim); border: 2px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .tabs button:hover { color: var(--text); border-color: var(--line); background: #15384f; }
+  .tabs button.on { background: var(--bg); color: var(--yellow); border-color: var(--line); margin-bottom: -2px; padding-bottom: 10px; } /* (over the line: open into what's under it) */
   /* My breaks: no map, no legend, just the list, the full width (the user, 2026-11-29). The map stays laid out off screen at its
      size, so a save still takes its thumbnail from it. */
   .app.breaks { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "head" "map" "panel"; row-gap: 0; }
@@ -75,11 +76,11 @@
   .bad { color: var(--red); }
   .stats { font-size: 11px; color: var(--dim); }
   /* My Breaks (accounts plan task 7) */
-  #breaks input[type=text] { flex: 1; min-width: 0; font: 500 14px Rubik, sans-serif; color: var(--text); background: rgba(255,255,255,.07); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; }
-  #breaks a { color: var(--teal); }
-  #breaks a.btn { font-weight: 700; font-size: 13px; color: var(--text); text-decoration: none; background: rgba(255,255,255,.07); border: 2px solid var(--line); border-radius: 18px; padding: 6px 12px; }
-  #breaks button:disabled { opacity: .4; cursor: default; }
-  #breaks .offer { background: rgba(0,194,199,.12); border: 2px solid var(--teal); border-radius: 12px; padding: 10px; margin-bottom: 10px; display: grid; gap: 8px; }
+  #breaks input[type=text], #this-break input[type=text] { flex: 1; min-width: 0; font: 500 14px Rubik, sans-serif; color: var(--text); background: rgba(255,255,255,.07); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+  #breaks a, #this-break a { color: var(--teal); }
+  #breaks a.btn, #this-break a.btn { font-weight: 700; font-size: 13px; color: var(--text); text-decoration: none; background: rgba(255,255,255,.07); border: 2px solid var(--line); border-radius: 18px; padding: 6px 12px; }
+  #breaks button:disabled, #this-break button:disabled { opacity: .4; cursor: default; }
+  #this-break .offer { background: rgba(0,194,199,.12); border: 2px solid var(--teal); border-radius: 12px; padding: 10px; margin-bottom: 10px; display: grid; gap: 8px; }
   .blist { display: grid; gap: 10px; margin-top: 6px; }
   .bitem { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; }
   .bitem img, .bitem .nothumb { width: 72px; height: 70px; object-fit: cover; border-radius: 8px; background: #136486; }
@@ -141,6 +142,10 @@
     </div>
   </div>
   <div class="tab" id="tab-edit">
+    <div>
+      <h2>This break</h2>
+      <div id="this-break"></div>
+    </div>
     <div>
       <h2>Add a block</h2>
       <div class="row" id="palette"></div>
