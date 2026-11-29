@@ -40,7 +40,8 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
-const TWIST_WIND_BACK = 0.9; // (rad, ~50 deg: 2026-11-28, the user: the shoulders should turn toward the face more, with the range frontside has; was 0.35)
+const TWIST_WIND_BACK = 1.6; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -313,6 +314,7 @@ export function surferObjects(pose, rider, info, dt) {
   if (rh > 0.01 && Math.abs(info.turn) > 0.3) leanT = Math.sign(leanT) * Math.max(Math.abs(leanT), 0.5 + 0.35 * rh); // deeper into the roundhouse
   leanT *= 1 - 0.5 * pv; // (pivoting: standing over the tail, not laid over on a rail)
   leanT *= 1 - 0.6 * ten; // (hang ten: feet side by side, she stays upright over them rather than leaning out)
+  if (fs < 0 && rider.mode === 'surf') leanT *= BACK_LEAN_K; // (backside: the body leans into the turn a little less, the shoulders rotating round instead; the user, 2026-11-28)
   if (so >= 0) leanT = 0;
   pose.lean += (leanT - pose.lean) * (1 - Math.exp(-dt * 8));
   const knee = pose.knee, lean = pose.lean;
@@ -435,11 +437,10 @@ export function surferObjects(pose, rider, info, dt) {
   const legF = ik(hipFront, frontFoot, THIGH, SHIN, kneePole(1));
 
   // Torso leans forward (toward the chest side) as you crouch.
-  // (a backside bottom turn, 2026-11-28, the user: lean into it as frontside does. Bending forward over the toes leans a
-  // backside surfer out toward the beach, away from the turn, so through the wind-up the bend over the toes eases off and the
-  // upper body leans back over the heel rail, toward the wave, instead)
+  // (a backside bottom turn, 2026-11-28, the user: bending forward over the toes leans a backside surfer out toward the beach,
+  // so through the wind-up that bend eases off; the shoulders rotating round (TWIST_WIND_BACK) do the rest)
   const bsLean = fs < 0 && rider.mode === 'surf' ? windup * (1 - deep) : 0;
-  const torsoDir0 = v3.norm(add(bodyUp, v3.mul(chest, ((0.1 + 0.6 * knee) * (1 - 0.45 * upr) + 0.35 * inB + 0.45 * deep + 0.2 * tt) * (1 - 0.6 * bsLean)), v3.mul(W, 0.75 * bsLean), v3.mul(f, 0.1 * deep + 0.22 * fl))); // leaning into the tube (and onto the front foot)
+  const torsoDir0 = v3.norm(add(bodyUp, v3.mul(chest, ((0.1 + 0.6 * knee) * (1 - 0.45 * upr) + 0.35 * inB + 0.45 * deep + 0.2 * tt) * (1 - 0.6 * bsLean)), v3.mul(f, 0.1 * deep + 0.22 * fl))); // leaning into the tube (and onto the front foot)
   const torsoDir1 = v3.norm(add(lerp3(torsoDir0, v3.norm(add(v3.mul(bodyUp, 0.45), chest)), 0.65 * aTuck), v3.mul(f, -0.15 * aReach))); // (an air: folded over the knees at the top, upright and back over the tail coming down)
   const torsoDir2 = v3.norm(lerp3(torsoDir1, v3.norm(add(v3.mul(bodyUp, 0.45), chest)), tuck)); // (folded over the knees in a tuck)
   const torsoDir = hd > 0.01 ? v3.norm(lerp3(torsoDir2, v3.norm(add(bodyUp, v3.mul(chest, 0.95 * hdF - 0.12 * hdB), v3.mul(f, -0.12 * hdB))), 0.85 * hd)) : torsoDir2; // (a hand-drag stall: frontside leaning out over the toe rail toward the wave, backside upright and open, back toward the tail)

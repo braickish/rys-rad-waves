@@ -31,8 +31,9 @@ for (const stance of ['regular', 'goofy']) { // (Raglan is a left: goofy is fron
       const hipUp = (J.hip[1] - J.backFoot[1]).toFixed(2);
       const hand = (a) => `${v3.dot(v3.sub(a.end, J.hip), J.f).toFixed(2)} fwd ${v3.dot(v3.sub(a.end, J.hip), side).toFixed(2)} waveward ${(a.end[1] - J.backFoot[1]).toFixed(2)} up ${v3.dot(v3.sub(a.end, J.hip), J.chest).toFixed(2)} in front`;
       const tl = deg(Math.asin(Math.max(-1, Math.min(1, v3.dot(J.torsoDir, side))))); // (+ the upper body leaning over toward the wave)
+      const bsh = `back shoulder ${v3.dot(v3.sub(J.shBack, J.hip), J.f).toFixed(2)} fwd ${v3.dot(v3.sub(J.shBack, J.hip), side).toFixed(2)} waveward`; // (where the back shoulder is over the board, from the hips)
       shots.push({ J, label: `${stance === 'regular' ? 'BACKSIDE' : 'frontside'}: ${marks[mi][1]} (nose ${deg(r.phi)}°)` });
-      rows.push(`${stance === 'regular' ? 'backside ' : 'frontside'} ${marks[mi][1].padEnd(18)} nose ${String(deg(r.phi)).padStart(4)}°  chest ${String(facing(J.chest)).padStart(4)}°  torso lean ${String(tl).padStart(4)}°  hips ${String(facing(hipN)).padStart(4)}° toward the wave | front hand ${hand(J.armF)} | back hand ${hand(J.armB)} (hip ${hipUp} up)`);
+      rows.push(`${stance === 'regular' ? 'backside ' : 'frontside'} ${marks[mi][1].padEnd(18)} nose ${String(deg(r.phi)).padStart(4)}°  chest ${String(facing(J.chest)).padStart(4)}°  torso lean ${String(tl).padStart(4)}°  ${bsh}  hips ${String(facing(hipN)).padStart(4)}° toward the wave | front hand ${hand(J.armF)} | back hand ${hand(J.armB)} (hip ${hipUp} up)`);
       mi++;
     }
   }
