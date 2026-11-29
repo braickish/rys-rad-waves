@@ -30,8 +30,9 @@ for (const stance of ['regular', 'goofy']) { // (Raglan is a left: goofy is fron
       const hipN = v3.dot(hipFacing, J.chest) < 0 ? v3.mul(hipFacing, -1) : hipFacing; // (the hips' front, the chest's side)
       const hipUp = (J.hip[1] - J.backFoot[1]).toFixed(2);
       const hand = (a) => `${v3.dot(v3.sub(a.end, J.hip), J.f).toFixed(2)} fwd ${v3.dot(v3.sub(a.end, J.hip), side).toFixed(2)} waveward ${(a.end[1] - J.backFoot[1]).toFixed(2)} up ${v3.dot(v3.sub(a.end, J.hip), J.chest).toFixed(2)} in front`;
+      const tl = deg(Math.asin(Math.max(-1, Math.min(1, v3.dot(J.torsoDir, side))))); // (+ the upper body leaning over toward the wave)
       shots.push({ J, label: `${stance === 'regular' ? 'BACKSIDE' : 'frontside'}: ${marks[mi][1]} (nose ${deg(r.phi)}°)` });
-      rows.push(`${stance === 'regular' ? 'backside ' : 'frontside'} ${marks[mi][1].padEnd(18)} nose ${String(deg(r.phi)).padStart(4)}°  chest ${String(facing(J.chest)).padStart(4)}°  hips ${String(facing(hipN)).padStart(4)}° toward the wave | front hand ${hand(J.armF)} | back hand ${hand(J.armB)} (hip ${hipUp} up)`);
+      rows.push(`${stance === 'regular' ? 'backside ' : 'frontside'} ${marks[mi][1].padEnd(18)} nose ${String(deg(r.phi)).padStart(4)}°  chest ${String(facing(J.chest)).padStart(4)}°  torso lean ${String(tl).padStart(4)}°  hips ${String(facing(hipN)).padStart(4)}° toward the wave | front hand ${hand(J.armF)} | back hand ${hand(J.armB)} (hip ${hipUp} up)`);
       mi++;
     }
   }
@@ -39,7 +40,7 @@ for (const stance of ['regular', 'goofy']) { // (Raglan is a left: goofy is fron
   // Stick figures from the beach (looking up the face at the wave), four across.
   let svg = '';
   shots.forEach((g, k) => {
-    const J = g.J, up = [0, 1, 0], view = [0, 0, -1]; // (the beach looks out to sea: -z)
+    const J = g.J, up = [0, 1, 0], view = process.env.VIEW === 'line' ? [1, 0, 0] : [0, 0, -1]; // (the beach looks out to sea: -z; VIEW=line looks along the wave, the wave on the right)
     const right = v3.norm(v3.cross(up, view)), vup = up, o = J.hip;
     const P = (p) => { const d = v3.sub(p, o); return [200 + k * 400 + v3.dot(d, right) * 150, 260 - v3.dot(d, vup) * 150]; };
     const L = (a, b, c = '#000', w = 5) => { const A = P(a), B = P(b); svg += `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };

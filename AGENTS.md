@@ -145,6 +145,13 @@ over the toe rail and the front hand is low by the front knee; backside a deeper
 forward at shoulder height down the line. White where the hand cuts the water: a short streak trailing behind it (shaders.js,
 `F.hand` from surfer.js `pose.handTouch`). `node test/stallpose.mjs` draws both poses (test/out/stallpose.png) and checks the
 hand meets the water. Same scrub. `?cam=4` (testing): a front-on close-up.
+**Backside bottom turn** (surfer.js; backside-1..3 refs; 2026-11-26 the user had it turn to the face less and later, then
+2026-11-28: "feels off", the shoulders should turn toward the face more, with the range and lean frontside has): the
+shoulders wind round toward the face by `TWIST_WIND_BACK` 0.9 rad (was 0.35; frontside 0.7) from the nose ~65 deg down
+(`bsDeep`, was ~35 deg down to ~45 up), the squat is shallower (0.72 of the wind-up, was 0.9), and the upper body leans back
+over the heel rail toward the wave (`bsLean`): bending forward over the toes leans a backside surfer out to the beach, away
+from the turn, so that bend eases off through the wind-up. `node test/backsidepose.mjs` (VIEW=line: looking along the wave,
+where the lean shows): torso lean toward the wave 50-71 deg through the turn (was 23-34; frontside 65-88).
 The Up = Left / Down = Right steering below still exists in the rider (`tilt`, tested) but no wave's keys use it now.
 Controls (before 2026-11-18; Queens was the exception: see `walkKeys` below): one control, from the surfer's point of view. Left (or Up) turns the board to the surfer's
 left, Right (or Down) to their right; Up is exactly Left and Down exactly Right in every situation
