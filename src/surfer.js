@@ -136,7 +136,7 @@ export function surferObjects(pose, rider, info, dt) {
   // stay in view the whole way down).
   pose.J = null; // (set below once the pose is worked out; stays null while the figure is hidden)
   if (rider.mode === 'wipe' && !rider.falls && !rider.stepOff && rider.wipeAge > 0.3) return [];
-  if (rider.stepOff && rider.stepOff.splashT != null && rider.stepOff.time - rider.stepOff.splashT > STEP_OFF.hide) return []; // (stepped off: a moment after you've dropped in, you and the board go from view, the user)
+  if (rider.stepOff && rider.stepOff.splashT != null && rider.stepOff.time - rider.stepOff.splashT > (rider.stepOff.kind === 'dive' ? STEP_OFF.diveHide : STEP_OFF.hide)) return []; // (stepped off: a moment after you've dropped in, you and the board go from view, the user)
   const p = rider.pos;
   let f = rider.heading;
   const k = 1 - Math.exp(-dt * 12);
@@ -305,7 +305,7 @@ export function surferObjects(pose, rider, info, dt) {
   if (tl > 0.01) kneeT = kneeT * (1 - 0.6 * tl) + 0.3 * 0.6 * tl; // (on the tail: fairly upright, knees softly bent)
   // Stepping off at the end of the wave (closeout-exit-1..4): standing up tall as you glide, knees nearly straight to step.
   const so = rider.stepOff ? rider.stepOff.time : -1;
-  if (so >= 0) kneeT = rider.stepOff.phase === 'glide' ? 0.22 : 0.1;
+  if (so >= 0) kneeT = rider.stepOff.phase === 'glide' ? 0.22 : rider.stepOff.kind === 'dive' ? 0.05 : 0.1;
   pose.knee += (clamp(kneeT, 0, 1) - pose.knee) * (1 - Math.exp(-dt * (flying || aLand > 0.01 ? 16 : 9))); // (quicker through an air and its landing)
   const maxLean = 0.85 + 0.35 * fast; // (~49 deg, up to ~69 deg fast)
   let leanT = clamp(info.turn * 0.2 * clamp(speed / 4, 0.8, 1.25) * (1 + 0.3 * committed) * (1 + 0.45 * fast), -maxLean, maxLean); // + = toward L (the rider's left, whatever the stance)
@@ -657,6 +657,11 @@ export function surferObjects(pose, rider, info, dt) {
       const t = rotateAbout([m[12] - c[0], m[13] - c[1], m[14] - c[2]], axis, spin);
       m[12] = c[0] + t[0]; m[13] = c[1] + t[1]; m[14] = c[2] + t[2];
     }
+  }
+  // Diving under the whitewater at the end of the wave: the whole figure tips head first toward the wave.
+  if (rider.stepOff?.kind === 'dive' && pose.J) {
+    const dd = toWorld(rider.stepOff.diveDir), axis = v3.norm(v3.cross([0, 1, 0], dd));
+    pose.J.tumble = { axis, spin: rider.stepOff.pitch, c: add(p, [0, 0.9, 0]) };
   }
   // The board you came off, on its own in the water.
   const fb = rider.fallsBoard;

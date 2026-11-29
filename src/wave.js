@@ -462,6 +462,23 @@ export function stepRide(dt) {
   PEEL_SPEED = v;
   applyBar();
 }
+// How this wave's ride ends, and when (the user, 2026-11-28: a countdown, saying whether it's a closeout or a weak
+// shoulder): { kind: 'closeout' | 'shoulder', at: RIDE.time when the ride is over }, or null (a wave that peels on).
+//  - a bar wave whose inside closes out (Trestles): the curl meets the inside where it closes out, at the time that spot
+//    breaks, and the whitewater reaches you ~1.3 units of phase later (rider.js checkHazards);
+//  - a bar map whose right just stops breaking (the Peak, `end`): the curl gets there, then `fadeEnd` s;
+//  - a built full ride: the curl gets to the end of the stretch, then 3 s.
+// At `at` the ride ends however you're riding (rider.js endChoice: dive under, jump off, or step off).
+export const BUILT_END_AFTER = 3; // (s after the curl reaches the end of a built full ride)
+export function waveEnd() {
+  if (WAVE.bar && RIDE.map) {
+    if (Number.isFinite(RIDE.closeAt)) return { kind: 'closeout', at: (RIDE.closed ? RIDE.closed.time : breaksAt(RIDE.closeAt)) + 1.3 * WAVE.phaseTime };
+    if (RIDE.map.end != null) return { kind: 'shoulder', at: (RIDE.done ? RIDE.done.time : breaksAt(RIDE.map.end)) + (WAVE.bar.fadeEnd ?? WAVE.bar.end) };
+    return null;
+  }
+  if (WAVE.ridges?.profile && !WAVE.ridges.loop) return { kind: 'shoulder', at: (RIDE.done ? RIDE.done.time : curlTime(WAVE.ridges.length)) + BUILT_END_AFTER };
+  return null;
+}
 // (the time since the spot `xs` m ahead of the frame broke, in units of phase)
 function barPhase(xs) { return (RIDE.time - breaksAt(RIDE.c + xs)) / WAVE.phaseTime; }
 

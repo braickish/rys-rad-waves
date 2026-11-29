@@ -1,6 +1,6 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt } from './rider.js';
-import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE } from './wave.js';
+import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE, waveEnd } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
@@ -403,6 +403,7 @@ function autopilot() {
 // right. Touch: swipes do exactly the same (swipe left or up = Left, swipe
 // right or down = Right), harder the further you swipe.
 function readInput() {
+  if (window.__aim) return { aim: window.__aim }; // (tests: hold the board at an angle on the face, [along, up], e.g. to choose how the wave ends)
   if (params.has('auto') && !window.__manual) { const walk = walkPress; walkPress = 0; return { ...autopilot(), walk }; } // (tests set __manual to take over; Space still walks the board)
   const k = (...c) => c.some((x) => keys.has(x));
   const turn = (k('ArrowLeft', 'KeyA') ? 1 : 0) - (k('ArrowRight', 'KeyD') ? 1 : 0);
@@ -543,7 +544,7 @@ const rider = createRider();
 resetRider(rider);
 let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
-let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0; // (burstAmt: how big the splash is, 1 = a wipeout's)
+let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = ''; // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
 let turnSigned = 0, snapSpray = 0, vSnapSpray = 0, lastMove = '', lastMoveTime = -9;
 const pose = createPose();
@@ -1544,6 +1545,12 @@ async function main() {
     // HUD.
     msgTimer -= dt;
     if (msgTimer <= 0) $('msg').classList.remove('pop');
+    // The end of the wave coming (the user, 2026-11-28): a countdown over its last 3 s, saying whether it's a closeout or a
+    // weak shoulder and how to get out of it (rider.js endChoice / backingOff).
+    const end = state === 'play' && rider.mode !== 'wipe' ? waveEnd() : null, left = end ? end.at - RIDE.time : 0;
+    const endText = end && left > 0 && left <= 3.5 ? `${end.kind === 'closeout' ? 'CLOSEOUT' : 'SHOULDER BACKING OFF'} ${Math.min(3, Math.ceil(left))}<small>${end.kind === 'closeout'
+      ? 'turn toward the wave to dive under · away to jump off' : 'go up and over the top to kick out'}</small>` : '';
+    if (endText !== lastEndText) { $('ending').innerHTML = endText; $('ending').classList.toggle('on', !!endText); lastEndText = endText; }
     $('hint').hidden = state !== 'play' || !!player; // (not during a replay)
     const walking = state === 'play' && WAVE.noseride && rider.mode === 'surf';
     $('walk-up').hidden = !walking || rider.footGoal >= 1; // (gone once you're all the way up on the nose ...)

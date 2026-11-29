@@ -202,6 +202,17 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   reaches the end, `KICK_LEAD`), going up and over the top without the speed for an air (or landing on the back) kicks you
   out: KICKED OUT!, the ride ending cleanly through a short step-off behind the wave (`kick`). Anywhere else it's still
   "Went over the back!". `node test/endings.mjs` checks both endings.
+- **A countdown, and three ways out** (2026-11-28, the user): wave.js `waveEnd()` says how and when the ride ends
+  ({ kind: 'closeout' | 'shoulder', at }: Trestles' curl meeting the closed-out inside, +1.3 units of phase for its
+  whitewater to reach you; the Peak's `fadeEnd` s after its curl stops; a built full ride `BUILT_END_AFTER` 3 s after the
+  curl reaches the end). Over the last 3 s a banner (`#ending`) counts down: CLOSEOUT 3·2·1 ("turn toward the wave to dive
+  under · away to jump off") or SHOULDER BACKING OFF 3·2·1 ("go up and over the top to kick out"). When it runs out
+  (rider.js `endChoice`), the turn you're making picks (`turningTo`: a turn swinging the nose up the face is toward the
+  wave; at the top the board's held level whatever you press, so the turn counts before the heading): toward the wave =
+  `dive` (off toward the whitewater, head first under it, the board left to it), away = `jump` (a short glide, then a hop
+  off to the side), neither = `step` (the glide and step-off above). On Trestles the closed-out whitewater reaching you
+  before then ends it the same way, and up high it still gets you unless you're turned into it (then you dive under:
+  also for any other wipeout once it's closed). `window.__aim = [along, up]` holds the board at an angle (tests).
   Fixes: the lower face behind the curl got its own keyframe point (it was a straight ramp ~0.4 m proud of the sim's
   concave face: a bump pushing into the flats); the whitewater's height follows FUNWAVE's broken-wave decay (~100% for
   6 s, ~80% at 12 s, ~50% at 21 s; was a generic mound at ~25% by 8 s); the lip's aqua glow narrowed and dimmed; the
