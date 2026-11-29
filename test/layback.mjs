@@ -1,13 +1,13 @@
-// The gouge (steep-slash-1..6): the slash started a little higher, in the pocket. Out of a real bottom turn, a Right
-// turn started at the very bottom is a slash, mid-face in the pocket a gouge, at the lip a snap; out on the shoulder
-// mid-face it's just a turn, and without a bottom turn there's no gouge. Reports what each gives, the speed it costs,
+// The layback snap (steep-slash-1..6): the slash started a little higher, in the pocket. Out of a real bottom turn, a Right
+// turn started at the very bottom is a slash, mid-face in the pocket a layback, at the lip a snap; out on the shoulder
+// mid-face it's just a turn, and without a bottom turn there's no layback. Reports what each gives, the speed it costs,
 // how far the board slides and how much it turns.
 import { createRider, resetRider, stepRider, useWave, TUNE } from '../src/rider.js';
 
 const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(0), deg = (a) => (a * 57.3).toFixed(0);
 let fails = 0;
 const expect = (ok, what) => { if (!ok) { fails++; console.log(`FAIL ${what}`); } };
-const MOVES = ['slash', 'gouge', 'snap', 'verticalSnap', 'check', 'topTurn'];
+const MOVES = ['slash', 'layback', 'snap', 'verticalSnap', 'check', 'topTurn'];
 // Drop, bottom turn (Left) to ~40 deg up the face, then Right once you're at least `switchH` up it.
 function run(label, switchH, setup = () => {}, hold = 0.5) {
   const r = createRider(); resetRider(r); setup(r);
@@ -35,28 +35,28 @@ for (const wave of ['point', 'reef']) { // (as test/slash.mjs: Trestles' pocket 
   console.log(`${wave}:`);
   expect(run('Right at the bottom', 0.1).move === 'slash', `${wave}: at the bottom it's a slash`);
   const mid = [0.3, 0.4, 0.5].map((h) => run(`Right at ${h} up, in the pocket`, h));
-  expect(mid.some((m) => m.move === 'gouge'), `${wave}: mid-face in the pocket it's a gouge`);
+  expect(mid.some((m) => m.move === 'layback'), `${wave}: mid-face in the pocket it's a layback`);
   expect(!mid.some((m) => m.move === 'slash'), `${wave}: mid-face is never a slash`);
   // ... and it happens there, below the lip (steep-slash-1..6), not carried on up into a snap
-  if (wave === 'point') for (const m of mid) if (m.move === 'gouge' && m.h0 < 0.45) expect(m.maxH < 0.85, `${wave}: a gouge from ${m.h0.toFixed(2)} stays below the lip (got to ${m.maxH.toFixed(2)})`);
+  if (wave === 'point') for (const m of mid) if (m.move === 'layback' && m.h0 < 0.45) expect(m.maxH < 0.85, `${wave}: a layback from ${m.h0.toFixed(2)} stays below the lip (got to ${m.maxH.toFixed(2)})`);
   // Out on the shoulder: start further along the wave, where the pocket has no power.
   const out = run('Right at 0.4 up, on the shoulder', 0.4, (r) => { r.xs += 25; });
-  expect(out.move !== 'gouge', `${wave}: out on the shoulder it isn't a gouge`);
+  expect(out.move !== 'layback', `${wave}: out on the shoulder it isn't a layback`);
 }
-// No bottom turn: little S-turns mid-face in the pocket never gouge.
+// No bottom turn: little S-turns mid-face in the pocket never layback.
 useWave('point');
 {
   const r = createRider(); resetRider(r); r.xs = 2; r.t = 10; r.phi = 0.2; r.speed = 12;
   let n = 0;
   for (let i = 0; i < 120 * 4 && r.mode === 'surf'; i++) {
     stepRider(r, Math.floor(i * dt / 0.25) % 2 === 0 ? { turn: -1 } : { turn: 1 }, dt);
-    if (r.events.some((e) => e.move === 'gouge')) n++;
+    if (r.events.some((e) => e.move === 'layback')) n++;
   }
-  console.log(`point pocket S-turns mid-face: ${n} gouges`);
-  expect(n === 0, 'S-turns without a bottom turn should not gouge');
+  console.log(`point pocket S-turns mid-face: ${n} laybacks`);
+  expect(n === 0, 'S-turns without a bottom turn should not layback');
 }
 // Not on a longboard.
 useWave('queens');
-expect(run('queens Right at 0.4 up', 0.4).move !== 'gouge', 'no gouge on the longboard');
-console.log(TUNE.gougeLow !== undefined && !fails ? 'all ok' : `${fails} failed`);
+expect(run('queens Right at 0.4 up', 0.4).move !== 'layback', 'no layback on the longboard');
+console.log(TUNE.laybackLow !== undefined && !fails ? 'all ok' : `${fails} failed`);
 process.exitCode = fails ? 1 : 0;

@@ -152,17 +152,18 @@ const RIDER_TUNE = {
     // easier to start in the barrel (2026-11-17, the user): a smaller, shallower drop counts, from
     // higher up, with longer to start the Right turn and less nose-up needed (turning's damped in there)
     slashClimb: 0.15, slashLow: 0.45, slashDropLow: 0.45, slashDropAngle: 0.35, slashDropRecent: 1.6, slashWindow: 0.2 }, // (scrub: up-front speed cost in the barrel; lift: the water lifts you only this much while the board is sideways, it digs in)
-  // Gouge (steep-slash-1..6 in the user's reference images, 2026-11-29): the slash a little higher, in the pocket. Out of
-  // the same real bottom turn, start the Right turn mid-face (from `gougeLow` up to the snap zone, where it's a snap)
-  // in the pocket (pocket power over `gougePocket`, so it scales with each wave's curl): the fins release on the
+  // Layback snap (steep-slash-1..6 in the user's reference images, 2026-11-29; first built as a "gouge", the user: it's a
+  // layback snap): the slash a little higher, in the pocket. Out of the same real bottom turn, start the Right turn mid-face
+  // (from `laybackLow` up to the snap zone, where it's a snap) in the pocket (pocket power over `laybackPocket`, so it
+  // scales with each wave's curl): the fins hold for longer than a slash's (`laybackHold`), then release on the
   // steep part of the wave and the board swings round harder and further than a slash, throwing a big fan, then grips and
   // you come down the face. Not on a longboard, not in the barrel (that's the barrel slash).
-  gougeLow: 0.22, gougePocket: 0.35, gougeDropRecent: 1.6,
-  // (a rule, not its own numbers: the gouge is the wave's own slash scaled by these, so a wave with a tamer slash, Pipe,
-  // gets a tamer gouge; Raglan: swings 6.5 rad/s up to ~75 deg, about what a snap costs in speed; `gougeScrub` x the
-  // slash's up-front scrub)
-  gouge: { slashSpin: 1.3, slashSlideMax: 1.3, slashTime: 1.1, slashEnd: 1.1, slashFollow: 1, slashCarve: 0.7, slashDrag: 0.56, lift: 0.35 },
-  gougeScrub: 0.67,
+  laybackLow: 0.22, laybackPocket: 0.35, laybackDropRecent: 1.6, laybackHold: 0.26,
+  // (a rule, not its own numbers: the layback is the wave's own slash scaled by these, so a wave with a tamer slash, Pipe,
+  // gets a tamer one; it swings round no faster than a slash (the user: a little slower while still hard, the fins holding
+  // first) but further and for longer; about what a snap costs in speed; `laybackScrub` x the slash's up-front scrub)
+  layback: { slashSpin: 1, slashSlideMax: 1.3, slashTime: 1.5, slashEnd: 1.5, slashFollow: 1, slashCarve: 0.7, slashDrag: 0.56, lift: 0.35 },
+  laybackScrub: 0.67,
   // Snap / off the lip / re-entry (turning away from the whitewater at the
   // lip): you stay on the lip, your line running along it, while the fins
   // release and the board swings round in place, scrubbing speed; then the
@@ -529,7 +530,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, overTheBack: false,
-    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, gougeT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -859,20 +860,20 @@ export function stepRider(r, input, dt) {
       // so carving through it keeps its flow; it still scrubs a little)
       // (and none after a free floater, `floaterSteer`: speed builds straight away, the drop back down off the foam paying at
       // once; the user, 2026-11-22)
-      if (e.move !== 'slash' && e.move !== 'gouge' && e.move !== 'roundhouse' && !(e.move === 'floater' && TUNE.floaterSteer)) r.calm = TUNE.moveCalm; // (a roundhouse flows into the rebound)
+      if (e.move !== 'slash' && e.move !== 'layback' && e.move !== 'roundhouse' && !(e.move === 'floater' && TUNE.floaterSteer)) r.calm = TUNE.moveCalm; // (a roundhouse flows into the rebound)
       // A move costs a little speed (the board scrubs as it pivots), and any
       // drive still banked from the bottom turn is spent.
-      r.speed *= 1 - (e.move === 'slash' && e.tube ? TUNE.slashTube.scrub : e.move === 'gouge' ? TUNE.gougeScrub * (TUNE.moveScrub.slash || 0) : (TUNE.moveScrub[e.move || 'land'] || 0));
+      r.speed *= 1 - (e.move === 'slash' && e.tube ? TUNE.slashTube.scrub : e.move === 'layback' ? TUNE.laybackScrub * (TUNE.moveScrub.slash || 0) : (TUNE.moveScrub[e.move || 'land'] || 0));
       r.postMove = true;
       r.driveBank = 0;
     }
   }
   // A turn off the lip springs the body open (for the surfer's pose).
   r.unload = Math.max(0, (r.unload || 0) - dt);
-  if (r.events.some((e) => e.type === 'move' && ['snap', 'verticalSnap', 'reentry', 'topTurn', 'lip180', 'slash', 'gouge'].includes(e.move))) r.unload = 0.45;
+  if (r.events.some((e) => e.type === 'move' && ['snap', 'verticalSnap', 'reentry', 'topTurn', 'lip180', 'slash'].includes(e.move))) r.unload = 0.45;
   // (a vertical snap's pose plays out over ~0.9 s: up over the lip, round, and the compress coming back down)
   if (r.vSnap != null) { r.vSnap += dt; if (r.vSnap > 0.9 || r.mode !== 'surf') r.vSnap = null; }
-  if (r.gougeT != null) { r.gougeT += dt; if (r.gougeT > 1.0 || r.mode !== 'surf') r.gougeT = null; }
+  if (r.laybackT != null) { r.laybackT += dt; if (r.laybackT > 1.0 || r.mode !== 'surf') r.laybackT = null; }
 }
 
 // Snap / off the lip / re-entry: the board swings round on the face just
@@ -1121,14 +1122,14 @@ function stepSurf(r, input, dt) {
     // Armed: the fins hold for a moment (an ordinary carve), then release.
     r.slash = { time: 0, released: false, tube: !!inTube };
   }
-  // --- gouge: the same, started higher, in the pocket ---
+  // --- layback snap: the same, started higher, in the pocket ---
   if (!r.slash && !r.slide && !r.lipSnap && !inTube && !T.pivotRate && steer < 0 && r.rightHeld <= T.slashWindow && r.moveCooldown === 0
     && !r.assist && !r.floater && !r.fakie && r.speed > T.slashMinSpeed
-    && height >= T.gougeLow && r.t > snapZoneT(r.xs, top) // (higher up, at the lip, it's a snap)
-    && r.time - (r.steepDropTime ?? -9) < T.gougeDropRecent // (out of a real bottom turn)
+    && height >= T.laybackLow && r.t > snapZoneT(r.xs, top) // (higher up, at the lip, it's a snap)
+    && r.time - (r.steepDropTime ?? -9) < T.laybackDropRecent // (out of a real bottom turn)
     && Math.sin(r.phi) > T.slashClimb && Math.cos(r.phi) > -0.5
-    && pk > T.gougePocket && foam < 0.3) {
-    r.slash = { time: 0, released: false, tube: false, gouge: true };
+    && pk > T.laybackPocket && foam < 0.3) {
+    r.slash = { time: 0, released: false, tube: false, layback: true };
   }
   let gripD = 0;
   // Snap on the lip: the board swings round in place while your line runs
@@ -1149,15 +1150,15 @@ function stepSurf(r, input, dt) {
   }
   if (r.slash) {
     const sl = r.slash;
-    const S = (k) => (sl.tube && T.slashTube[k] !== undefined ? T.slashTube[k] : sl.gouge && T.gouge[k] !== undefined ? T[k] * T.gouge[k] : T[k]); // barrel settings in the tube, scaled for a gouge
+    const S = (k) => (sl.tube && T.slashTube[k] !== undefined ? T.slashTube[k] : sl.layback && T.layback[k] !== undefined ? T[k] * T.layback[k] : T[k]); // barrel settings in the tube, scaled for a layback
     sl.time += dt;
     if (!sl.released) {
       if (steer >= 0 || r.assist || r.floater) r.slash = null; // let go before the fins released: just a turn
-      else if (sl.time >= T.slashHold) {
+      else if (sl.time >= (sl.layback ? T.laybackHold : T.slashHold)) {
         sl.released = true; sl.time = 0;
         r.moveCooldown = T.moveGap;
-        r.events.push({ type: 'move', move: sl.gouge ? 'gouge' : 'slash', speed: r.speed, xs: r.xs, tube: sl.tube, combo: r.time - (r.lastBottomTurn ?? -9) < T.comboWindow });
-        if (sl.gouge) r.gougeT = 0; // (time since the fins let go: the surfer's pose)
+        r.events.push({ type: 'move', move: sl.layback ? 'layback' : 'slash', speed: r.speed, xs: r.xs, tube: sl.tube, combo: r.time - (r.lastBottomTurn ?? -9) < T.comboWindow });
+        if (sl.layback) r.laybackT = 0; // (time since the fins let go: the surfer's pose)
       }
     } else if (steer >= 0 || sl.time > S('slashTime') || r.assist || r.floater || r.phi - r.slide < -S('slashEnd')) {
       r.slash = null;
@@ -1517,7 +1518,7 @@ function stepSurf(r, input, dt) {
   // (not while the board first stands up: just while it spins round and grips)
   if ((r.lipSnap && !r.lipSnap.standing) || r.snapGrip) r.speed = Math.min(r.speed, speedAtStart) * (1 - T.lipSnapDrag * ((r.lipSnap ? r.lipSnap.vertical : r.gripVertical) ? T.vertSnapDrag : 1) * dt);
   // Sliding sideways in a slash scrubs speed, and nothing builds it meanwhile.
-  else if (r.slide > 0) r.speed = Math.min(r.speed, speedAtStart) * (1 - (r.tube ? T.slashTube.slashDrag : r.gougeT != null ? T.slashDrag * T.gouge.slashDrag : T.slashDrag) * Math.sin(Math.min(r.slide, Math.PI / 2)) * dt);
+  else if (r.slide > 0) r.speed = Math.min(r.speed, speedAtStart) * (1 - (r.tube ? T.slashTube.slashDrag : r.laybackT != null ? T.slashDrag * T.layback.slashDrag : T.slashDrag) * Math.sin(Math.min(r.slide, Math.PI / 2)) * dt);
   if (sBack > 0) r.speed *= 1 - T.backScrub * sBack * r.turnRate * dt; // (back foot: turning scrubs a little speed)
   if (r.stallK > 0.01) r.speed -= T.stallScrub * r.stallK * dt; // (the stall: pushing hard on the tail)
   if (idleNow) r.speed -= Math.min(T.idleDecayMax ?? Infinity, T.idleDecay + (T.idleRamp || 0) * (r.idle - T.idleDelay)) * dt; // (idle decay, above: grows by `idleRamp` each idle second, up to `idleDecayMax`)
@@ -1558,7 +1559,7 @@ function stepSurf(r, input, dt) {
   // trimming level drifts you up, so you hold your line pointing a little down.
   let faceLift = faceFlow() * steep * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's)
   if (r.tube && (r.slide > 0 || (r.slash && r.slash.released))) faceLift *= T.slashTube.lift; // a barrel slash digs in against the water rushing up
-  else if (r.gougeT != null && r.slide > 0) faceLift *= T.gouge.lift; // (so does a gouge: it stays down on the face, under the lip)
+  else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
   let rise = r.speed * sinp + faceLift;
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.

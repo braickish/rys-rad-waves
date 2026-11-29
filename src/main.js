@@ -1018,7 +1018,7 @@ function handleEvents() {
         rebound: ['REBOUND!', 500, 0.4],
         rebound180: ['REBOUND 180!', 750, 0.45],
         slash: ['SLASH!', 400, 0.6],
-        gouge: ['GOUGE!', 600, 0.6],
+        layback: ['LAYBACK SNAP!', 600, 0.6],
         roundhouse: ['ROUNDHOUSE!', 450, 0.5],
       };
       // Bottom and top turns aren't called out as moves: they just add points.
@@ -1035,7 +1035,7 @@ function handleEvents() {
       score += pts;
       snapSpray = Math.max(snapSpray, spray);
       if (e.move === 'verticalSnap') vSnapSpray = 0.4; // (the big fan off the tail as it comes round: vertical-snap-4)
-      if (e.move === 'gouge') vSnapSpray = 0.45; // (a gouge throws the same big fan up the face behind it: steep-slash-3..5)
+      if (e.move === 'layback') vSnapSpray = 0.45; // (a layback snap throws the same big fan up the face behind it: steep-slash-3..5)
       if (!quiet) flash(e.combo ? `${name}` : name, `${e.combo ? 'bottom turn combo  ' : ''}+${pts}`);
     }
     if (e.type === 'fallsLand') { burst = 0.3; burstAmt = 1; } // the lip lands with you in it
