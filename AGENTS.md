@@ -276,7 +276,7 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
 - **The bottom of the screen** (2026-11-29, the user): the controls hint (`#hint`) shows for the ride's first 5 s
   (main.js `HINT_S`) and fades; then the bottom is for what's coming: the end-of-wave countdown (`#ending`) and a section
   ahead (`#notice`, `notice()`, 2.5 s: "Section closing out ahead!", "It's throwing ahead!"; was a center flash). The
-  countdown goes over a notice. On touch screens they wrap to the left of the touch buttons.
+  countdown goes over a notice. Centered; on a narrow touch screen the text wraps.
 - **Getting through a closing section** (2026-11-29, the user: barrel through the closeout, or ride up and over the
   whitewater; "skill, but forgiving"). Trestles' and built waves' sections (wave.js `sectionGrace`: the curl running across
   a stretch that broke at once, at up to 25 m/s) left everyone 25 m+ behind it, so the lip's curtain, the whitewater or the
