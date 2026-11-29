@@ -1012,7 +1012,9 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     crouch right before it lays back): crouched right down while the fins hold; then the body leans onto the heel side
     (`LAYBACK_LEAN`) with the torso laid back further, no shoulder twist or chest opened toward the nose, the hips forward so
     the back leg is the straighter one, the back hand in the water an arm's length from the shoulder (pose.handTouch) and
-    the front arm out and up leading the turn; crouched again coming out of it (`lco`). `node test/layback.mjs` (bottom slash /
+    the front arm out and up leading the turn; the layback goes by where the board points (the user: the board needs to come back
+    under the rider as it starts to turn back toward the whitewater): fully laid back as it swings round to straight down,
+    back up over the board between ~-100 and ~-140 deg (heading back toward the curl), into a crouch (`lco`). `node test/layback.mjs` (bottom slash /
     mid-face layback / lip snap, below the lip, ends heading back toward the curl, then Left takes you back to the shoulder,
     not backside, not on the shoulder, not from S-turns, not on Queens); `node test/laybackpose.mjs` (the pose's checks and stick
     figures, test/out/laybackpose.png).

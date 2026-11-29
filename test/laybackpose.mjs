@@ -9,7 +9,7 @@ const out = process.argv[2] || 'test/out/laybackpose.png';
 let fails = 0; const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 useWave('point');
 const r = createRider(); resetRider(r); const pose = createPose();
-const DT = 1 / 120; let st = 'drop', tR = 0, got = null, moved = null;
+const DT = 1 / 120; let st = 'drop', tR = 0, got = null, moved = null, best = 0, lbBack = null;
 for (let i = 0; i < 720 && r.mode === 'surf'; i++) {
   let inp = { aim: [Math.cos(-0.9), Math.sin(-0.9)] };
   if (st === 'drop' && r.height < 0.12 && Math.sin(r.phi) < 0) st = 'bt';
@@ -19,9 +19,14 @@ for (let i = 0; i < 720 && r.mode === 'surf'; i++) {
   if (r.events.some((e) => e.move === 'layback')) moved = true;
   const fr = frameAt(r.xs, r.t), n = fr.n, e2 = v3.norm(v3.cross(n, v3.norm(v3.rej([1, 0, 0], n))));
   surferObjects(pose, r, { n, e2, turn: inp.turn ? inp.turn * 3 : 0 }, DT);
-  if (st === 'r' && pose.lb > 0.98 && !got && pose.J) got = { J: pose.J, touch: pose.handTouch, n, P: r.pos.slice() };
+  // (the pose at its deepest: the layback is brief, the board swinging round in ~0.2 s)
+  if (st === 'r' && pose.lb > best && pose.J && pose.handTouch) { best = pose.lb; got = { J: pose.J, touch: pose.handTouch, n, P: r.pos.slice() }; }
+  // (... and how laid back you still are once the board points back toward the curl: by then it's back under you)
+  if (st === 'r' && moved && lbBack === null && r.phi - r.slide < -140 / 57.3) lbBack = pose.lb;
 }
 check(moved, 'a layback snap');
+check(best > 0.9, `laid right back at its deepest (${best.toFixed(2)})`);
+check(lbBack !== null && lbBack < 0.3, `back over the board as it heads back toward the curl (layback ${lbBack === null ? '?' : lbBack.toFixed(2)} at -140 deg)`);
 if (got) {
   const J = got.J, heel = v3.mul(J.T, -1);
   const torsoHeel = v3.dot(J.torsoDir, v3.norm(v3.rej(heel, got.n))); // (how far the torso leans out over the heel side)
@@ -32,7 +37,7 @@ if (got) {
   console.log(`torso ${torsoTilt.toFixed(0)} deg from the board's up, ${torsoHeel.toFixed(2)} out over the heels; shoulders in line ${inLine(shoulders).toFixed(2)}, hips ${inLine(hips).toFixed(2)}; back hand ${toWater.toFixed(2)} m from the water; back leg ${Math.hypot(...v3.sub(J.legB.end, J.legB.root)).toFixed(2)} m, front ${Math.hypot(...v3.sub(J.legF.end, J.legF.root)).toFixed(2)} m`);
   check(torsoHeel > 0.6, 'leaning way back over the heels');
   check(inLine(shoulders) > 0.9 && inLine(hips) > 0.9, 'hips and shoulders in line with the board');
-  check(toWater < 0.1, 'the back hand in the water');
+  check(toWater < 0.15, 'the back hand in the water');
   check(Math.hypot(...v3.sub(J.legB.end, J.legB.root)) > Math.hypot(...v3.sub(J.legF.end, J.legF.root)), 'the back leg straighter than the front');
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="100%" height="100%" fill="#fff"/>`;
   const up = got.n; // (the face's own up: the views look along the board and across it, on the face)

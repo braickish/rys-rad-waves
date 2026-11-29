@@ -165,12 +165,17 @@ export function surferObjects(pose, rider, info, dt) {
   const lcT = lbArmed ? 1 : lt >= 0 ? 1 - sstepS(0, 0.1, lt) : 0;
   pose.lc = (pose.lc || 0) + (lcT - (pose.lc || 0)) * (1 - Math.exp(-dt * 20));
   const lc = pose.lc;
-  const lbT = lt >= 0 ? sstepS(0.02, 0.14, lt) - sstepS(0.5, 0.85, lt) : 0;
-  pose.lb = (pose.lb || 0) + (Math.max(0, lbT) - (pose.lb || 0)) * (1 - Math.exp(-dt * 14));
+  // (... and back over the board as it turns back toward the whitewater (the user, 2026-11-29): laid back while the board comes
+  // round to straight down, back up over it by the time it's heading back toward the curl, by where the board points (rider.js
+  // phi - slide: -90 deg down, -180 back along the wave), not on a timer)
+  const lbBoard = rider.mode === 'surf' ? -((rider.phi || 0) - (rider.slide || 0)) : 0;
+  const lbBack = lt >= 0 ? sstepS(1.75, 2.45, lbBoard) : 0;
+  const lbT = lt >= 0 ? (sstepS(0, 0.06, lt) - sstepS(0.6, 0.9, lt)) * (1 - lbBack) : 0;
+  pose.lb = (pose.lb || 0) + (Math.max(0, lbT) - (pose.lb || 0)) * (1 - Math.exp(-dt * 28));
   const lb = pose.lb;
   // (... and coming out of it, crouched again as you come down off the face heading back toward the curl, ready to turn for
   // the shoulder: the user's series, frames 5-6)
-  const lco = lt >= 0 ? sstepS(0.45, 0.65, lt) * (1 - sstepS(0.85, 1.0, lt)) : 0;
+  const lco = lt >= 0 ? Math.max(lbBack, sstepS(0.6, 0.8, lt)) * (1 - sstepS(0.85, 1.0, lt)) : 0;
   // ... and while it's up, the board and surfer stand up vertical (the user, 2026-11-25: up under the lip the crest rounds
   // over nearly flat, so following the water there laid the board on top of the wave, its whole deck to the sky). The
   // face's frame tips forward about the line along the wave until the face is vertical: the board stands straight up
