@@ -21,7 +21,7 @@
 //  - Turning back into the whitewater, high, turning as you hit: rebound.
 //    Sit in the foam too long and it takes you.
 
-import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt } from './wave.js';
+import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -606,56 +606,109 @@ function wipe(r, reason, ended = false) { // (ended: the ride ended without a fa
   if (r.washing && reason.startsWith('Over the falls')) startFalls(r);
 }
 
-// Stepping off as the inside closes out (Trestles; the user, 2026-11-19, references closeout-exit-1..4): down in the face
-// when it closes out, you stand tall, lift the front foot and step off the side of the board, forward and toward the
-// beach, and drop in feet first, upright, to your chest, with a splash. The board carries on beside you, slows and
-// drifts (drawn on its own, like going over the falls: r.fallsBoard). The ride ends there, without a wipeout.
-const STEP_OFF = { stand: 0.22, step: 0.35 }; // s: standing tall and lifting the front foot; stepping off; then the drop
-function startStepOff(r, reason) {
-  const fr = frameAt(r.xs, r.t);
-  const along = v3.norm([r.heading[0], 0, r.heading[2]]);
-  r.stepOff = { time: 0, P: r.pos.slice(), dir: v3.norm(v3.add(v3.mul(along, 0.55), [0, 0, 0.85])), vy: 0, splashed: false };
-  r.fallsBoard = {
-    xs: r.xs, t: r.t, vxs: r.speed * Math.cos(r.phi), vt: 0,
-    yaw: Math.atan2(v3.dot(r.heading, fr.e2), v3.dot(r.heading, fr.e1)), flip: 0, stall: true,
-  };
+// Stepping off at the end of the wave (Trestles' closeout first; the user, 2026-11-19, references closeout-exit-1..4; reworked
+// 2026-11-28, the user: it looked janky): you straighten out toward the beach and glide on, standing up tall, slowing as
+// the whitewater comes up behind you (no sudden stop: you carry the speed you had and it bleeds off), then lift the front
+// foot and step off the side of the board, toward the beach, and drop in feet first to your chest with a small splash. The
+// board glides on beside you, slowing and turning a little (r.stepOff.board). The ride ends there, without a wipeout.
+// Kicking out over the back of a backing-off shoulder (`kick`) ends the same way from where you land behind the wave.
+// Everything moves in the wave's frame over water that, left to itself, stays put on the seabed: in the frame it runs at
+// [-PEEL_SPEED, 0, -WAVE_SPEED] (rider.js groundSpeed), and the board's own speed is through that water.
+export const STEP_OFF = { glide: 0.9, kickGlide: 0.3, step: 0.35, slow: 1.6, boardSlow: 1.1, turn: 2.2, hide: 1.4 }; // (s, 1/s, rad/s)
+const stillWater = () => [-PEEL_SPEED, 0, -WAVE_SPEED];
+// (the water's height under a spot: the highest surface facing up, else the flat sea)
+function waterY(x, z) {
+  const ys = verticalHits(slice(x), z).filter((h) => h.ny > 0).map((h) => h.y);
+  return ys.length ? Math.max(...ys) : 0;
+}
+function waterNormal(x, z) {
+  const d = 0.3, gx = (waterY(x + d, z) - waterY(x - d, z)) / (2 * d), gz = (waterY(x, z + d) - waterY(x, z - d)) / (2 * d);
+  return v3.norm([-gx, 1, -gz]);
+}
+function startStepOff(r, reason, kick = false) {
+  const w = stillWater(), rel = [r.vel[0] - w[0], 0, r.vel[2] - w[2]];
+  const s = Math.hypot(rel[0], rel[2]);
+  const dir = s > 0.1 ? v3.mul(rel, 1 / s) : v3.norm([r.heading[0], 0, r.heading[2]]);
+  r.stepOff = { time: 0, phase: 'glide', glide: kick ? STEP_OFF.kickGlide : STEP_OFF.glide, kick, s: kick ? Math.min(s, 3) : s, dir, vy: 0, splashT: null, board: null, n: [0, 1, 0] };
   r.crouch = false;
-  const board = r.fallsBoard;
   wipe(r, reason, true);
-  r.fallsBoard = board; // (wipe() clears it)
-  r.wipeTimer = 2.8;
+  if (kick) r.events[r.events.length - 1].kick = true;
+  r.wipeTimer = r.stepOff.glide + STEP_OFF.step + 2.2;
 }
 function stepStepOff(r, dt) {
-  const so = r.stepOff, b = r.fallsBoard;
+  const so = r.stepOff, w = stillWater();
   so.time += dt;
-  // the board: on along the wave, slowing, drifting round a little and slipping down the face
-  if (b) { b.vxs *= Math.exp(-dt * 1.3); b.xs += (b.vxs - PEEL_SPEED) * dt; b.vt += 0.6 * dt; b.t = Math.min(NP - 2.2, b.t + b.vt * dt); b.yaw += dt * 0.5; }
   const prev = r.pos;
-  if (so.time < STEP_OFF.stand) {
-    // still on it, standing up tall as it glides on
-    const fr = frameAt(b.xs, b.t);
-    r.pos = fr.P.slice(); so.P = r.pos.slice();
-  } else if (so.time < STEP_OFF.stand + STEP_OFF.step) {
-    // the step: forward and toward the beach, a little up and over
-    const u = (so.time - STEP_OFF.stand) / STEP_OFF.step;
-    r.pos = v3.add(so.P, v3.add(v3.mul(so.dir, 0.75 * u), [0, 0.18 * Math.sin(Math.PI * u), 0]));
-    so.P1 = r.pos.slice();
+  if (so.phase === 'glide') {
+    // Straightening out: the board turns toward the beach (and a little on down the line) and slows through the water.
+    const along = so.dir[0] >= 0 ? 1 : -1;
+    const want = so.kick ? so.dir : v3.norm([along * 0.45, 0, 1]);
+    const ang = Math.atan2(so.dir[2], so.dir[0]), wantA = Math.atan2(want[2], want[0]);
+    let da = wantA - ang; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const a = ang + clamp(da, -STEP_OFF.turn * dt, STEP_OFF.turn * dt);
+    so.dir = [Math.cos(a), 0, Math.sin(a)];
+    // (slowing, but straightened out in front of the whitewater it pushes you on: never slower than keeps you just ahead of
+    // it, a little over the wave's own speed toward the beach)
+    const sMin = so.kick ? 0 : 1.1 * WAVE_SPEED / Math.max(0.5, so.dir[2]);
+    so.s = Math.max(Math.min(so.s, sMin), sMin + (so.s - sMin) * Math.exp(-dt * STEP_OFF.slow));
+    const x = r.pos[0] + (w[0] + so.dir[0] * so.s) * dt, z = r.pos[2] + (w[2] + so.dir[2] * so.s) * dt;
+    r.pos = [x, waterY(x, z), z];
+    so.n = waterNormal(x, z);
+    r.heading = v3.norm(v3.rej(so.dir, so.n));
+    if (so.time >= so.glide) {
+      // the step: off the beach side of the board, a little forward
+      const side = v3.norm(v3.cross([0, 1, 0], so.dir)), toBeach = side[2] >= 0 ? side : v3.mul(side, -1);
+      so.phase = 'step'; so.t0 = so.time; so.P0 = r.pos.slice();
+      so.stepDir = v3.norm(v3.add(v3.mul(toBeach, 0.9), v3.mul(so.dir, 0.35)));
+      so.board = { P: r.pos.slice(), dir: so.dir.slice(), s: so.s, n: so.n };
+    }
+  } else if (so.phase === 'step') {
+    // Stepping off: up and over the rail and out, carried along a little by the board's speed.
+    const u = Math.min(1, (so.time - so.t0) / STEP_OFF.step);
+    const carry = v3.mul(v3.add(w, v3.mul(so.dir, so.s * 0.6)), so.time - so.t0);
+    const P = v3.add(so.P0, v3.add(carry, v3.mul(so.stepDir, 0.7 * u)));
+    r.pos = [P[0], P[1] + 0.22 * Math.sin(Math.PI * u), P[2]];
+    if (u >= 1) { so.phase = 'drop'; so.vy = -0.5; }
   } else {
-    // the drop: straight down, feet first, to chest deep (slowing hard once in the water)
-    const sl = slice(r.xs);
-    const hits = verticalHits(sl, r.pos[2]);
-    const water = hits.length ? Math.max(...hits.filter((h) => h.ny > 0).map((h) => h.y), -9) : 0;
+    // The drop: feet first, to chest deep, slowing hard once in; then you go along with the water as the whitewater comes.
+    // (Once in, you stay at that depth: the whitewater rolls up over you rather than lifting you onto it.)
+    const water = so.splashT == null ? waterY(r.pos[0], r.pos[2]) : so.sea;
     const inWater = r.pos[1] < water;
     so.vy += (inWater ? 0 : -9.8) * dt;
     if (inWater) {
-      so.vy *= Math.exp(-dt * 6);
-      if (!so.splashed) { so.splashed = true; r.events.push({ type: 'fallsLand' }); } // (the splash)
+      so.vy += (-1.6 - so.vy) * (1 - Math.exp(-dt * 6)); // (sinking in to the chest, slowed by the water)
+      if (so.splashT == null) { so.splashT = so.time; so.sea = water; r.events.push({ type: 'stepSplash' }); }
     }
-    const floor = water - 1.15;
-    r.pos = v3.add(r.pos, [so.dir[0] * 0.4 * dt, so.vy * dt, so.dir[2] * 0.4 * dt]);
-    if (r.pos[1] < floor) { r.pos[1] = floor; so.vy = 0; }
+    r.pos = v3.add(r.pos, [w[0] * dt, so.vy * dt, w[2] * dt]);
+    if (r.pos[1] < water - 1.15) { r.pos[1] = water - 1.15; so.vy = 0; }
   }
+  // The board on its own: gliding on, slowing, swinging round a little.
+  const b = so.board;
+  if (b) {
+    b.s *= Math.exp(-dt * STEP_OFF.boardSlow);
+    const a = Math.atan2(b.dir[2], b.dir[0]) + dt * 0.4 * (b.dir[0] >= 0 ? 1 : -1);
+    b.dir = [Math.cos(a), 0, Math.sin(a)];
+    const x = b.P[0] + (w[0] + b.dir[0] * b.s) * dt, z = b.P[2] + (w[2] + b.dir[2] * b.s) * dt;
+    // (floating on the flats; the whitewater coming up behind rolls over it rather than standing it up on its face)
+    b.sea ??= b.P[1];
+    const y = waterY(x, z);
+    if (y > b.sea + 0.25) b.P = [x, b.sea + 0.25, z];
+    else { b.P = [x, y, z]; b.n = waterNormal(x, z); }
+  }
+  r.xs = r.pos[0];
   r.vel = v3.mul(v3.sub(r.pos, prev), 1 / Math.max(dt, 1e-3));
+}
+// Is the wave backing off at its end (the shoulder fading out: the Peak's maps with an `end`, a built full ride)? Then
+// going up over the top kicks you out over the back, cleanly (the user, 2026-11-28). From `KICK_LEAD` m before the curl gets
+// to the end (the shoulder ahead is already the weak, fading part) until the ride ends.
+const KICK_LEAD = 25;
+export function backingOff() {
+  if (WAVE.bar) {
+    const end = RIDE.map?.end;
+    return end != null && !RIDE.closed && (!!RIDE.done || RIDE.front >= end - KICK_LEAD);
+  }
+  if (!(WAVE.ridges?.profile && !WAVE.ridges.loop)) return false;
+  return !!RIDE.done || RIDGE.c >= WAVE.ridges.length - KICK_LEAD;
 }
 
 // Over the falls: sucked up the face, round under the roof and out to the
@@ -1720,6 +1773,8 @@ function stepAir(r, input, dt) {
     r.mode = 'surf';
     r.lastY = undefined; r.vy = 0; // (rising speed starts over on landing)
     r.t = clamp(hit.t, TUNE.tTop, TUNE.tBottom);
+    // (the wave backing off at its end: going over the back is how you kick out, the ride ending cleanly)
+    if ((hit.nz < -0.05 || r.overTheBack) && backingOff()) return startStepOff(r, 'Kicked out over the back of the wave', true);
     if (hit.nz < -0.05 || r.overTheBack) return wipe(r, r.overTheBack ? 'Went over the back! (turn at the lip)' : 'Landed over the back!');
     const fl = frameAt(r.xs, r.t);
     // Pointing down the wave always lands (`airLandDown` = [deg back toward the whitewater, deg out toward the

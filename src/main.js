@@ -543,7 +543,7 @@ const rider = createRider();
 resetRider(rider);
 let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
-let burst = 0, msgTimer = 0, rideTime = 0;
+let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0; // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
 let turnSigned = 0, snapSpray = 0, vSnapSpray = 0, lastMove = '', lastMoveTime = -9;
 const pose = createPose();
@@ -1030,10 +1030,11 @@ function handleEvents() {
       if (e.move === 'verticalSnap') vSnapSpray = 0.4; // (the big fan off the tail as it comes round: vertical-snap-4)
       if (!quiet) flash(e.combo ? `${name}` : name, `${e.combo ? 'bottom turn combo  ' : ''}+${pts}`);
     }
-    if (e.type === 'fallsLand') burst = 0.3; // the lip lands with you in it
+    if (e.type === 'fallsLand') { burst = 0.3; burstAmt = 1; } // the lip lands with you in it
+    if (e.type === 'stepSplash') { burst = 0.2; burstAmt = 0.3; } // (stepping off: a small splash as you drop in)
     if (e.type === 'wipe') {
-      burst = 0.3;
-      flash(e.ended ? 'END OF THE WAVE!' : 'WIPEOUT!', e.reason);
+      if (!e.ended) { burst = 0.3; burstAmt = 1; } // (the end of the wave isn't a fall: no wipeout splash)
+      flash(e.kick ? 'KICKED OUT!' : e.ended ? 'END OF THE WAVE!' : 'WIPEOUT!', e.reason);
     }
   }
 }
@@ -1499,7 +1500,7 @@ async function main() {
     }
 
     // Turning direction (for lean and spray).
-    const n = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : [0, 1, 0];
+    const n = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : rider.stepOff?.phase === 'glide' ? rider.stepOff.n : [0, 1, 0];
     const turn = v3.dot(v3.cross(prevHeading, rider.heading), n) / Math.max(dt, 1e-3);
     turnSigned += (turn - turnSigned) * Math.min(1, dt * 10);
     prevHeading = rider.heading.slice();
@@ -1535,7 +1536,7 @@ async function main() {
       viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowDev: PEEL_SPEED - camPeel,
       rider: rider.pos, spray: sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
       hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toWorld(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
-      burst: burst > 0 ? 1 : 0, camRight, camUp,
+      burst: burst > 0 ? burstAmt : 0, camRight, camUp,
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
 
     frameMs = frameMs * 0.95 + (dt * 1000) * 0.05; // smoothed frame time

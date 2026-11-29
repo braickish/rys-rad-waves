@@ -184,6 +184,19 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   surfer steps off (closeout-exit-1..4: stands tall, lifts the front foot, steps off forward toward the beach, drops in
   feet first to the chest; the board carries on and drifts: rider.js `startStepOff`, surfer.js `so`), ending the ride
   without a wipeout; up high it's "The inside closed out!". `?ridet=<s>` runs the wave on before you drop in (testing).
+  **Reworked 2026-11-28 (the user: the step-off looked janky):** it used to stop dead from full speed and set off the
+  wipeout splash, hiding the surfer. Now (`STEP_OFF`, `stepStepOff`, phases `glide` / `step` / `drop`) you straighten out
+  toward the beach (and a little down the line) and glide on standing up tall, the speed bleeding off but never below
+  what keeps you just ahead of the whitewater (1.1 c toward the beach), then step off the beach side of the board and drop
+  in feet first to the chest with a small splash (`stepSplash`, a third of a wipeout's); you stay at that depth as the
+  whitewater rolls over you (not lifted onto it), and go from view `hide` 1.4 s after the splash. The board glides on by
+  itself (`stepOff.board`, on the water, slowing; the whitewater covers it). Everything moves over still water, which in
+  the wave's frame runs at [-PEEL_SPEED, 0, -WAVE_SPEED]. The end of the wave flashes END OF THE WAVE! with no splash.
+- **Kicking out** (2026-11-28, the user: a weak shoulder you pull off the back of): where the wave backs off at its end
+  (rider.js `backingOff`: a bar map with an `end`, the Peak/Dynamic, or a built full ride; from 25 m before the curl
+  reaches the end, `KICK_LEAD`), going up and over the top without the speed for an air (or landing on the back) kicks you
+  out: KICKED OUT!, the ride ending cleanly through a short step-off behind the wave (`kick`). Anywhere else it's still
+  "Went over the back!". `node test/endings.mjs` checks both endings.
   Fixes: the lower face behind the curl got its own keyframe point (it was a straight ramp ~0.4 m proud of the sim's
   concave face: a bump pushing into the flats); the whitewater's height follows FUNWAVE's broken-wave decay (~100% for
   6 s, ~80% at 12 s, ~50% at 21 s; was a generic mound at ~25% by 8 s); the lip's aqua glow narrowed and dimmed; the
@@ -1211,6 +1224,7 @@ node test/shuffle.mjs  # shortboard feet: back / middle / forward, turn and spee
 node test/crest.mjs    # holding a line near the crest: the curl catches you above ~0.8 of the face, not mid-face
 node test/idle.mjs     # idle decay: no loss for 2 s, then ~0.5 mph/s growing, none with a key held; Queens untouched
 node test/built.mjs    # DROP IN: a builder loop peels forever with no jump at the seam, a full ride ends at the end of the wave
+node test/endings.mjs  # the end of the wave: kicking out over the back of a backing-off shoulder; stepping off in front of a closeout (glides, no sudden stop)
 node test/judging.mjs  # competition judging: each criterion, the scale, a real ride judged
 node test/builder.mjs  # Build a Break's fast break model on Dynamic's reef vs the Python model / FUNWAVE, and its speed
 node test/sections.mjs # Raglan+: trimming vs pumping through the random faster sections (WAVE=point to compare)
