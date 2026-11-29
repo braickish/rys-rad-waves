@@ -148,10 +148,12 @@ hand meets the water. Same scrub. `?cam=4` (testing): a front-on close-up.
 **Backside bottom turn** (surfer.js; backside-1..3 refs; 2026-11-26 the user had it turn to the face less and later; then
 2026-11-28: "feels off", more of frontside's range; then, after a lean toward the wave was tried: the body and back
 shoulder leaned toward the wave too much, the shoulders should rotate, the back shoulder coming over and forward on the
-board): the shoulders wind round by `TWIST_WIND_BACK` 1.6 rad (was 0.35; frontside 0.7) from the nose ~65 deg down
+board; then: more shoulder turn, less hip turn): the shoulders wind round by `TWIST_WIND_BACK` 2.0 rad (was 0.35; frontside 0.7) from the nose ~65 deg down
 (`bsDeep`), the squat is shallower (0.72 of the wind-up, was 0.9), the bend forward over the toes (which leans a backside
 surfer out to the beach) eases off through the wind-up (`bsLean`), and the body leans into turns `BACK_LEAN_K` 0.75 as
-far as frontside. `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
+far as frontside. The hips turn only `HIP_SHARE_BACK` 0.3 as far as the shoulders (`J.pelvisChest`: body.js faces the pelvis
+that way and turns the spine from it to the chest on the way up; frontside the pelvis faces the chest as before): through the
+turn the chest swings ~63 deg (-39 to +24 toward the wave), the hips ~22 (-42 to -20). `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
 the turn it comes from 0.27 m behind the hips to 0.19-0.40 ahead, 0.36-0.40 toward the wave (frontside 0.60).
 The Up = Left / Down = Right steering below still exists in the rider (`tilt`, tested) but no wave's keys use it now.
 Controls (before 2026-11-18; Queens was the exception: see `walkKeys` below): one control, from the surfer's point of view. Left (or Up) turns the board to the surfer's

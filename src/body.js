@@ -70,7 +70,10 @@ export function createBody(model) {
       shFront: add(J.shFront, drop), shBack: add(J.shBack, drop),
       legF: { ...J.legF, root: add(J.legF.root, drop) }, legB: { ...J.legB, root: add(J.legB.root, drop) } };
     // torso: pelvis and spine bend from the body's up toward the torso's lean
-    const torsoAt = (k) => bodyFrame(lerp(J.bodyUp, J.torsoDir, k), J.chest);
+    // (the pelvis faces J.pelvisChest when the pose gives one (backside: the hips turn less than the shoulders, the user,
+    // 2026-11-28), and the spine turns from it to the chest on the way up)
+    const faceAt = (k) => (J.pelvisChest ? norm(lerp(J.pelvisChest, J.chest, Math.min(1, Math.max(0, (k - 0.35) / 0.65)))) : J.chest);
+    const torsoAt = (k) => bodyFrame(lerp(J.bodyUp, J.torsoDir, k), faceAt(k));
     const Rp = mulRT(torsoAt(0.35), REST);
     put('pelvis', Rp, add(J.hip, mul(J.torsoDir, 0.04)));
     put('Root', Rp, at('pelvis', H('Root')));

@@ -40,7 +40,8 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
-const TWIST_WIND_BACK = 1.6; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const TWIST_WIND_BACK = 2.0; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const HIP_SHARE_BACK = 0.3; // (backside: how far the hips turn with the shoulders)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
@@ -352,6 +353,9 @@ export function surferObjects(pose, rider, info, dt) {
   const Tc = fs < 0 ? v3.norm(v3.rej(T, bodyUp)) : T;
   const chest0 = v3.norm(v3.rej(v3.add(v3.mul(Tc, Math.cos(open)), v3.mul(f, Math.sin(open))), bodyUp));
   const chest = v3.norm(rotateAbout(chest0, bodyUp, twist));
+  // (backside the hips turn only `HIP_SHARE_BACK` as far as the shoulders: the shoulders rotate round over still hips, the user,
+  // 2026-11-28; body.js turns the spine between them)
+  const pelvisChest = fs < 0 ? v3.norm(rotateAbout(chest0, bodyUp, twist * HIP_SHARE_BACK)) : null;
   const across = v3.mul(v3.norm(v3.cross(chest, bodyUp)), ss); // shoulder line, roughly toward the nose (front shoulder)
 
   // Stance toward the tail: back foot just ahead of the fin, front foot about
@@ -632,7 +636,7 @@ export function surferObjects(pose, rider, info, dt) {
 
   // The joints, for the skinned body (body.js), which is posed from them.
   pose.J = { ss, ten, bodyUp, torsoDir, chest, hip, headDir, hChest, ub, f, T,
-    legF: { root: hipFront, ...legF }, legB: { root: hipBack, ...legB }, frontFoot, backFoot,
+    pelvisChest, legF: { root: hipFront, ...legF }, legB: { root: hipBack, ...legB }, frontFoot, backFoot,
     armF, armB, shFront, shBack: shBackArm, poleF: elbowOut(1), poleB: elbowOut(-1), dt, tumble: null,
     lookDown: WAVE.noseride && rider.mode === 'surf' ? 0.55 : 0 }; // (the longboarder watches her feet and the nose: the references)
 
