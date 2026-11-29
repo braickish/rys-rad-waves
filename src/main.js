@@ -984,12 +984,15 @@ function handleEvents() {
     }
     if (e.type === 'stall') flash('Stall', 'scrubbing speed off the tail');
     if (e.type === 'barrelEnter') flash('In the barrel!', 'drop from high to drive forward · stay off the roof');
+    // (a closing section: pulled into its barrel or floating over it, it carries you through; rider.js stepCloseout)
+    if (e.type === 'closeout' && e.how === 'barrel') flash('Pulled into the closeout!', 'stay off the roof · it spits you out the far end');
+    if (e.type === 'closeoutMade' && e.how === 'float') { score += 400; flash('Over the closeout!', 'back on the open face  +400'); }
     if (e.type === 'barrelExit' && e.time > 0.4) {
       // Time in the tube, more the deeper you got.
       const avg = e.avgDepth || 0; // 0 at the exit .. 1 at the pinch
       const pts = Math.round(e.time * 600 * (1 + avg * 3));
       score += pts;
-      flash(avg > 0.5 ? 'DEEP BARREL!' : 'Tubed!', `${e.time.toFixed(1)}s, ${Math.round(avg * 100)}% deep  +${pts}`);
+      flash(e.closeout ? 'THROUGH THE CLOSEOUT!' : avg > 0.5 ? 'DEEP BARREL!' : 'Tubed!', `${e.time.toFixed(1)}s, ${Math.round(avg * 100)}% deep  +${pts}`);
     }
     if (e.type === 'land') {
       const table = { 0: ['Air!', 300], 180: ['Air reverse!', 600], 360: ['Air 360!', 1200], 540: ['Air 540!!', 2000], 720: ['Air 720!!!', 3200] };
@@ -1021,6 +1024,7 @@ function handleEvents() {
       let [name, base, spray] = MOVES[e.move] || ['Nice', 100, 0];
       if (WAVE.moveNames && WAVE.moveNames[e.move]) name = WAVE.moveNames[e.move]; // (e.g. the longboard's dropknee turn)
       if (e.move === 'slash' && e.tube) { name = 'BARREL SLASH!'; base = 650; }
+      if (e.move === 'floater' && e.closeout) name = 'FLOATING THE CLOSEOUT!';
       // Repeating the same move back to back pays less; linking a bottom
       // turn into a move pays more.
       const repeat = !quiet && e.move === lastMove && rider.time - lastMoveTime < 1.2;
@@ -1455,7 +1459,7 @@ async function main() {
         handleEvents();
         logStep(rideLog, rider, STEP, PEEL_SPEED);
         for (const e of SEA.events) {
-          if (e.type === 'section') flash(e.kind === 'closeout' ? 'Section closing out ahead!' : "It's throwing ahead!", e.kind === 'closeout' ? 'race it, or float over it' : 'get in there');
+          if (e.type === 'section') flash(e.kind === 'closeout' ? 'Section closing out ahead!' : "It's throwing ahead!", e.kind === 'closeout' ? 'pull in under it, or float over it' : 'get in there');
         }
         acc -= STEP;
         if (ended()) { acc = 0; break; } // (the ride ends on this step, not at the end of the frame: a replay ends on the same one)

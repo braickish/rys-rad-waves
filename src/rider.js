@@ -516,6 +516,7 @@ export function createRider() {
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, overTheBack: false,
     rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
     time: 0,
@@ -597,6 +598,7 @@ function wipe(r, reason, ended = false) { // (ended: the ride ended without a fa
   if (WAVE.bar && RIDE.closed && !ended && r.mode === 'surf' && !r.tube && intoWave(r)) return endChoice(r, 'closeout');
   if (WAVE.bar && RIDE.closed && !ended) reason = 'The inside closed out! (end of the wave)';
   r.mode = 'wipe';
+  r.closeout = null;
   r.wipeReason = reason;
   r.wipeTimer = 2.2;
   r.wipeAge = 0;
@@ -1500,8 +1502,14 @@ function stepSurf(r, input, dt) {
   // (this step's carry: the caps above let it be, next step. Out of the tube it fades at `tubeCarryFade` m/s^2 rather than
   // stopping at once: spat out of a barrel you keep its speed a moment, not bled from 46 to 30 mph in half a second)
   r.carry = r.mode === 'surf' ? Math.max(0, (r.carry || 0) - (T.tubeCarryFade ?? 4) * dt) : 0;
-  if (r.tube && T.tubeCarry && Math.cos(r.phi) > 0.3 && r.mode === 'surf') {
-    const carry = T.tubeCarry * tubeHoldAt(tdep) * PEEL_SPEED * (1 + ((T.tubeBackSpeed ?? 1) - 1) * sBack) * (1 + ((T.tubeLeanSpeed ?? 1) - 1) * r.frontLean) * (1 - (1 - T.stallHold) * (r.stallK || 0));
+  // (a closing section carries you the same way, on any wave, while you're getting through it (r.closeout, checkHazards): in
+  // its barrel, or up over it and on down its whitewater; the user, 2026-11-28: barrel through the closeout, or ride up and
+  // over it. The curl running across the section at up to CURL_MAX left everyone 25 m+ behind.) No faster than the wave's hard
+  // cap, `maxSpeed` (~39 mph; a built wave's ~49): the curl crossing at 25 m/s took you to 63 mph.
+  const coCarry = !!r.closeout && r.xs < T.curlZone[0];
+  if ((r.tube && T.tubeCarry || coCarry) && Math.cos(r.phi) > 0.3 && r.mode === 'surf') {
+    let carry = (T.tubeCarry ?? 1) * tubeHoldAt(r.tube ? tdep : 0) * PEEL_SPEED * (1 + ((T.tubeBackSpeed ?? 1) - 1) * sBack) * (1 + ((T.tubeLeanSpeed ?? 1) - 1) * r.frontLean) * (1 - (1 - T.stallHold) * (r.stallK || 0));
+    if (coCarry) carry = Math.min(carry, T.maxSpeed);
     if (r.speed < carry) r.speed = Math.min(carry, r.speed + (T.tubeCarryAccel ?? 8) * dt);
     r.carry = Math.max(r.carry, carry);
   }
@@ -1556,7 +1564,7 @@ function stepSurf(r, input, dt) {
       const fs = frameAt(r.xs, r.t);
       r.t += (T.floaterSinkSpeed * Math.min(1, (fl.time - T.floaterSink) / 0.3) * dt) / Math.max(0.3, Math.hypot(fs.Pt[1], fs.Pt[2]));
     }
-    const cleared = r.xs > T.curlZone[0] + 0.3 && foamAt(r.xs, top + 0.6) < 0.2;
+    const cleared = !r.closeout && r.xs > T.curlZone[0] + 0.3 && foamAt(r.xs, top + 0.6) < 0.2;
     const down = waveHeightFrac(frameAt(r.xs, r.t).P[1]) < fl.h0 - T.floaterDrop;
     const back = Math.cos(r.phi) < -0.3;
     if (cleared || down || back || fl.time > T.floaterMax) {
@@ -1568,7 +1576,7 @@ function stepSurf(r, input, dt) {
     r.floater.time += dt;
     r.t = r.floater.t; // ride along at the height you got onto the foam
     if (!r.assist) r.phi += clampTurn(wrap((r.rideDir >= 0 ? 0.05 : Math.PI - 0.05) - r.phi), 4 * dt); // flat along the top of the foam
-    const cleared = r.xs > T.curlZone[0] + 0.3 && foamAt(r.xs, top + 0.6) < 0.2;
+    const cleared = !r.closeout && r.xs > T.curlZone[0] + 0.3 && foamAt(r.xs, top + 0.6) < 0.2;
     if (cleared || r.floater.time > T.floaterMax) {
       r.floater = null;
       r.assist = downFromLip(T.snapRate * 0.7, T.foamExit); // drop back down off the foam
@@ -1879,8 +1887,10 @@ function checkHazards(r, dt) {
     const end = waveEnd();
     if (end && RIDE.time >= end.at) return endChoice(r, end.kind);
   }
+  if (sectionRules() && stepCloseout(r, ph, dt)) return;
   // The foam only takes you if you sit in it.
-  if (r.foam > 0.6 && !r.floater && !(r.boost > 0) && !climbingFoam(r)) r.foamTime += dt; // floating on it, carrying out of a move, or climbing it doesn't count
+  if (r.closeout) r.foamTime = 0; // (getting through a closing section: it carries you, it doesn't take you)
+  else if (r.foam > 0.6 && !r.floater && !(r.boost > 0) && !climbingFoam(r)) r.foamTime += dt; // floating on it, carrying out of a move, or climbing it doesn't count
   else r.foamTime = Math.max(0, r.foamTime - dt * 2);
   const midFoam = TUNE.foamPush ? 1 - Math.min(1, Math.abs(r.foot)) : 0; // (riding the whitewater from the middle of a longboard: it takes twice as long to catch you)
   const secFoam = sectionGrace(r.xs) ? sectionRules().sectionFoam || 1 : 1; // (a section's whitewater takes longer to catch you)
@@ -1888,25 +1898,25 @@ function checkHazards(r, dt) {
   // The whitewater rolling out across the flats knocks you off at once if you
   // ride into it down there (climbing up into it, nose well up, is a floater
   // from the flats; just out of a move you're carried through).
-  if (r.t > TUNE.tBottom - 0.3 && r.foam > 0.5 && !r.floater && !(r.boost > 0) && Math.sin(r.phi) < 0.4 && !sectionGrace(r.xs)) {
+  if (!r.closeout && r.t > TUNE.tBottom - 0.3 && r.foam > 0.5 && !r.floater && !(r.boost > 0) && Math.sin(r.phi) < 0.4 && !sectionGrace(r.xs)) {
     return wipe(r, 'Caught by the whitewater! (it rolls out across the flats)');
   }
-  if (r.xs < -25 * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
+  if (!r.closeout && r.xs < -25 * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
   if (!WAVE.tube) { r.inBarrel = false; return; }
   // (a built wave's barrel sections, plan step 7: the tube rules only where the shape under you has a tube; ride out of a
   // barrel section and the tube just ends, as coming out of the barrel)
   if (WAVE.tubeScale) {
     const here = tubeAt(r.xs);
-    if (r.tube && here < 0.3) {
+    if (r.tube && here < 0.3 && !r.tube.closeout) {
       r.events.push({ type: 'barrelExit', time: r.tube.time, depth: r.tube.depth, avgDepth: r.tube.depthSum / Math.max(r.tube.time, 1e-3) });
       r.tube = null; r.inBarrel = false; r.barrelTime = 0; return;
     }
-    if (!r.tube && here < 0.5) { r.inBarrel = false; return; }
+    if (!r.tube && here < 0.5) { r.inBarrel = false; r.curtainSide = null; return; }
   }
   // (through the lip's curtain: crossing it, either way, is a wipeout; above)
   const side = curtainSide(r), was = r.curtainSide;
   r.curtainSide = side;
-  if (side && was && side !== was && r.mode === 'surf') { const why = side === 'out' ? 'Hit by the lip! (you rode out through the curtain)' : 'Hit by the lip! (you rode in through the curtain)'; r.tube = null; return wipe(r, why); }
+  if (side && was && side !== was && r.mode === 'surf' && !r.closeout) { const why = side === 'out' ? 'Hit by the lip! (you rode out through the curtain)' : 'Hit by the lip! (you rode in through the curtain)'; r.tube = null; return wipe(r, why); }
   // The barrel: once the curl has passed you, you're in the tube, surfing
   // the face inside it as normal. Too deep = pinched; up into the lip = over
   // the falls; way down past the bottom = the lip lands on you; forward out
@@ -1917,12 +1927,13 @@ function checkHazards(r, dt) {
   // above where it lands, means it hits you; low on the face ahead of where it lands, or out ahead, you're clear.)
   if (!r.tube && WAVE.tubeMinHeight && tubeHeight(WAVE.tubeScale ? r.xs : undefined) < WAVE.tubeMinHeight) {
     if (ph > T.tubeEnter + 0.2 && ph < T.tubeCollapse && (!WAVE.tubeFloor || r.t < WAVE.tubeFloor.t) && r.t > topOfFace(r.xs) - 0.5
-      && r.pos[2] <= lipTipZ(r.xs) - (WAVE.tubeReal ? WAVE.tubeReal.enterIn : 0) && !sectionGrace(r.xs)) { // (a built wave has no tubeReal: under the lip's tip at all)
+      && r.pos[2] <= lipTipZ(r.xs) - (WAVE.tubeReal ? WAVE.tubeReal.enterIn : 0) && !sectionGrace(r.xs) && !r.closeout) { // (a built wave has no tubeReal: under the lip's tip at all)
       return wipe(r, 'Clipped by the lip! (the tube was too small to fit in: go around it)');
     }
     return;
   }
   if (!r.tube) {
+    if (r.closeout) return; // (floating over a closing section: not the barrel's entry rules)
     // Only once you're up on the face (at or above its base), not out on the flats.
     // ... and only once you've come round to face along or up the face, not
     // while you're still pointing down mid bottom turn.
@@ -1944,19 +1955,19 @@ function checkHazards(r, dt) {
   const depth = tubeDepth(r);
   tb.depth = Math.max(tb.depth, depth);
   tb.depthSum += depth * dt;
-  if (ph > T.tubeCollapse) { wipe(r, 'Pinched! (too deep: drop down and drive forward)'); r.tube = null; return; }
+  if (ph > T.tubeCollapse && !tb.closeout) { wipe(r, 'Pinched! (too deep: drop down and drive forward)'); r.tube = null; return; }
   // Up in the top of the barrel the lip grabs you and throws you over.
-  const tooHigh = WAVE.tubeReal ? r.t < tubeLineT(ph, WAVE.tubeReal.fall) : r.height > T.tubeFallHeight;
+  const tooHigh = WAVE.tubeReal && !tb.closeout ? r.t < tubeLineT(ph, WAVE.tubeReal.fall) : r.height > T.tubeFallHeight;
   if (tooHigh) { wipe(r, 'Over the falls! (too high in the barrel)'); r.tube = null; return; }
   if (r.t > T.tBottom + T.tubeLow) { wipe(r, 'The lip landed on you! (too low)'); r.tube = null; return; }
   // (`tubeFloor` waves, Trestles: the lip lands half way down the face, so once it has, below where it lands it lands on you)
-  if (WAVE.tubeFloor && ph > WAVE.tubeFloor.from && r.t > WAVE.tubeFloor.t) { wipe(r, 'The lip landed on you! (too low)'); r.tube = null; return; }
+  if (WAVE.tubeFloor && !tb.closeout && ph > WAVE.tubeFloor.from && r.t > WAVE.tubeFloor.t) { wipe(r, 'The lip landed on you! (too low)'); r.tube = null; return; }
   // (`tubeReal` waves: near the opening, you're out once you're less than `exitIn` m in under the
   // lip: 0.2 m nearer the lip than where you come in (`enterIn`), so it can't flick in and out right
   // at one spot. Deeper in, a low turn out in front of the curtain doesn't end the barrel.)
-  const outFromUnder = WAVE.tubeReal && ph < WAVE.tubeReal.outBefore && r.pos[2] > lipTipZ(r.xs) - WAVE.tubeReal.exitIn;
+  const outFromUnder = WAVE.tubeReal && !tb.closeout && ph < WAVE.tubeReal.outBefore && r.pos[2] > lipTipZ(r.xs) - WAVE.tubeReal.exitIn;
   if (ph < T.tubeExit || outFromUnder) {
-    r.events.push({ type: 'barrelExit', time: tb.time, depth: tb.depth, avgDepth: tb.depthSum / Math.max(tb.time, 1e-3) });
+    r.events.push({ type: 'barrelExit', time: tb.time, depth: tb.depth, avgDepth: tb.depthSum / Math.max(tb.time, 1e-3), closeout: !!tb.closeout });
     r.tube = null; r.inBarrel = false; r.barrelTime = 0;
   }
 }
@@ -1981,6 +1992,72 @@ function curtainSide(r) {
   for (let t = 8; t <= 11 + 1e-9; t += 0.04) { crPoint(_cc, t, _co); if (py != null && (py - y) * (_co[1] - y) <= 0 && py !== _co[1]) { inn = pz + (_co[0] - pz) * (y - py) / (_co[1] - py); break; } pz = _co[0]; py = _co[1]; }
   if (out == null || inn == null) return null;
   return r.pos[2] > (out + inn) / 2 ? 'out' : 'in';
+}
+
+// Closing sections (the user, 2026-11-28: barrel through the closeout, or ride up and over the whitewater; "skill, but
+// forgiving"). While a section goes (wave.js sectionGrace: the curl running across a stretch that broke at once, and
+// `sectionGrace` s after), how you are while its lip throws over where you are and lands (your spot's phase from `tubeEnter` to
+// `tubeCollapse`; not in the middle of a move) decides it:
+//  - on the face below where the barrel's lip grabs you (`tubeFallHeight`), heading along or up it, where there's a tube big
+//    enough to fit in (the barrel rules'): you're in its barrel, a closeout barrel;
+//  - else high on the face (above `floaterHeight`), heading along it: you float up over it, on top of the section as it breaks;
+//  - low and flat in front of it, or pointing down: no help, the usual whitewater rules.
+// Either way it carries you (stepRider's tube carry: the section's own pace, `tubeHold` x the curl's speed) until you're back
+// up with the curl past it, out on the open face: made it. In the barrel it doesn't pinch you, but up in the lip it still takes
+// you over the falls and down past the bottom the lip still lands on you; if the section's done (the grace is up) before you're
+// out and the tube there has closed, it's closed out on you. Floating over, once the grace is up the usual rules take over.
+// (The curl crossing a section at up to CURL_MAX left everyone 25 m+ behind it: caught by its whitewater or by the lip's
+// curtain whatever they did.) Returns true if it ended the ride.
+function stepCloseout(r, ph, dt) {
+  const T = TUNE, going = sectionGrace(r.xs);
+  const co = r.closeout;
+  if (co) {
+    co.time += dt;
+    const out = r.xs >= T.curlZone[0] && ph < T.tubeExit;
+    if (co.how === 'barrel' && !r.tube) {
+      r.closeout = null; // (out of its barrel: made it, or the barrel rules ended the ride)
+      if (out && r.mode === 'surf') r.events.push({ type: 'closeoutMade', how: co.how, time: co.time });
+      return false;
+    }
+    if (co.how === 'float' && !r.floater && out) { r.closeout = null; r.events.push({ type: 'closeoutMade', how: co.how, time: co.time }); return false; }
+    if (!going) co.after = (co.after || 0) + dt;
+    // (floating over: until you're out, or the whitewater's usual time to catch you, `foamLimit` s, after the section's done)
+    if (co.how === 'float' && co.after > T.foamLimit) r.closeout = null;
+    if (co.how === 'barrel' && !going) {
+      // (in its barrel when the section's done: shut on you, unless the barrel you're in is still open there)
+      r.closeout = null;
+      if (ph > T.tubeCollapse || !roomInTube(r)) { wipe(r, 'Closed out on! (the section shut before you got out)'); r.tube = null; return true; }
+      r.tube.closeout = false; // (the usual barrel from here)
+    }
+    return false;
+  }
+  // (not the end of the wave: once its countdown is on (3.5 s, main.js), or on Trestles in the inside itself, past where it
+  // closes out (wave.js RIDE.closeAt), that closeout is the end)
+  const end = waveEnd();
+  if (RIDE.closed || (WAVE.bar && RIDE.c + r.xs > RIDE.closeAt) || (end && RIDE.time > end.at - 3.5)) return false;
+  if (!going || r.mode !== 'surf' || r.assist || r.lipSnap || r.slash || !(ph > T.tubeEnter && ph < T.tubeCollapse)) return false;
+  const sinp = Math.sin(r.phi), cosp = Math.cos(r.phi);
+  if (r.tube) { r.tube.closeout = true; r.closeout = { how: 'barrel', time: 0 }; }
+  else if (WAVE.tube && cosp > 0 && sinp > -0.35 && r.t <= T.tBottom + T.tubeEnterLow && r.height <= T.tubeFallHeight && roomInTube(r)) {
+    r.floater = null;
+    enterTube(r);
+    r.tube.closeout = true;
+    r.closeout = { how: 'barrel', time: 0 };
+  } else if (T.floaters && cosp > 0 && sinp > -0.5 && waveHeightFrac(r.pos[1]) > T.floaterHeight) {
+    if (!r.floater) {
+      r.floater = { time: 0, t: r.t };
+      r.events.push({ type: 'move', move: 'floater', speed: r.speed, combo: r.time - (r.lastBottomTurn ?? -9) < T.comboWindow, xs: r.xs, closeout: true });
+      r.moveCooldown = T.moveGap;
+    }
+    r.closeout = { how: 'float', time: 0 };
+  }
+  if (r.closeout) r.events.push({ type: 'closeout', how: r.closeout.how });
+  return false;
+}
+// Is there a barrel here big enough to fit in (built waves: where the shape has one; `tubeMinHeight` waves: tall enough)?
+function roomInTube(r) {
+  if (WAVE.tubeScale && tubeAt(r.xs) < 0.5) return false;
+  return !WAVE.tubeMinHeight || tubeHeight(WAVE.tubeScale ? r.xs : undefined) >= WAVE.tubeMinHeight;
 }
 
 function enterTube(r) {

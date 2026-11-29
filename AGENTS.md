@@ -246,6 +246,23 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   off to the side), neither = `step` (the glide and step-off above). On Trestles the closed-out whitewater reaching you
   before then ends it the same way, and up high it still gets you unless you're turned into it (then you dive under:
   also for any other wipeout once it's closed). `window.__aim = [along, up]` holds the board at an angle (tests).
+- **Getting through a closing section** (2026-11-29, the user: barrel through the closeout, or ride up and over the
+  whitewater; "skill, but forgiving"). Trestles' and built waves' sections (wave.js `sectionGrace`: the curl running across
+  a stretch that broke at once, at up to 25 m/s) left everyone 25 m+ behind it, so the lip's curtain, the whitewater or the
+  25 m rule took nearly every rider on Trestles. Now (rider.js `stepCloseout`) how you are while its lip throws over you and
+  lands (your spot's phase `tubeEnter`-`tubeCollapse`, not mid-move) decides it: on the face below `tubeFallHeight`, heading
+  along or up it, where there's a tube big enough to fit in (`roomInTube`: built waves' barrel shapes; Trestles' 0.7 m tubes
+  are too small) you're in its barrel (`r.closeout.how = 'barrel'`, `r.tube.closeout`: PULLED INTO THE CLOSEOUT!); else
+  high (above `floaterHeight`) heading along it you float up over it (`'float'`, FLOATING THE CLOSEOUT!). Either way the
+  section carries you as a barrel does (`tubeCarry`'s rule, `tubeHold` x the curl's speed) but never past `maxSpeed` (39 mph;
+  uncapped it reached 63) while you're behind the curl, and the whitewater, the curtain, the clip and the 25 m rule leave you
+  be, until you're back with the curl on the open face (THROUGH THE CLOSEOUT! / OVER THE CLOSEOUT! +400). In its barrel it
+  doesn't pinch you, but too high takes you over the falls and too low the lip lands on you; if the section's done before
+  you're out and the tube there has closed, "Closed out on!". Floating, the usual rules come back `foamLimit` s after the
+  section's done. Low and flat in front of it, nothing changes (caught). Not the end of the wave: never in its countdown, or
+  in Trestles' inside past `closeAt`. `node test/closeouts.mjs`: the Trestles racer rides all three waves to the end (it
+  died in the first section before), low and flat is caught, and on a built barrel section mid-face pulls in and comes out,
+  high floats over, stalling in the barrel goes over the falls.
   Fixes: the lower face behind the curl got its own keyframe point (it was a straight ramp ~0.4 m proud of the sim's
   concave face: a bump pushing into the flats); the whitewater's height follows FUNWAVE's broken-wave decay (~100% for
   6 s, ~80% at 12 s, ~50% at 21 s; was a generic mound at ~25% by 8 s); the lip's aqua glow narrowed and dimmed; the
@@ -1273,6 +1290,7 @@ node test/shuffle.mjs  # shortboard feet: back / middle / forward, turn and spee
 node test/crest.mjs    # holding a line near the crest: the curl catches you above ~0.8 of the face, not mid-face
 node test/idle.mjs     # idle decay: no loss for 2 s, then ~0.5 mph/s growing, none with a key held; Queens untouched
 node test/built.mjs    # DROP IN: a builder loop peels forever with no jump at the seam, a full ride ends at the end of the wave
+node test/closeouts.mjs # closing sections: into the closeout barrel or floating over it and carried through; low and flat caught
 node test/endings.mjs  # the end of the wave: kicking out over the back of a backing-off shoulder; stepping off in front of a closeout (glides, no sudden stop)
 node test/judging.mjs  # competition judging: each criterion, the scale, a real ride judged
 node test/builder.mjs  # Build a Break's fast break model on Dynamic's reef vs the Python model / FUNWAVE, and its speed
