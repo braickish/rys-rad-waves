@@ -171,7 +171,10 @@ deg to facing the nose (it reached ~6 climbing out of the turn) and the wind-up 
 turn the chest goes 69 -> 45 deg from the nose (was 67 -> 6). Then (the user: the back arm swings forward too much): through the
 wind-up the back hand is placed by the board, low and trailing `BACK_HAND_TRAIL` 0.5 m behind its shoulder toward the tail
 (kept at its usual spot by the shoulders, it swung ~0.66 m ahead of the hips coming up out of the turn, the upper body
-bending forward with the chest turned toward the nose): now -0.49 to +0.05 m from the hips (frontside about -0.35). `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
+bending forward with the chest turned toward the nose): now -0.49 to -0.31 m from the hips (frontside about -0.35). (A jerk of
+the back hand forward as the nose came level, the user: the shoulder turn carried the chest on past the nose to the other
+side, the cap held it there and the shoulders swapped, the hand jumping ~0.7 m in a frame. The cap keeps the chest on its
+own side, the toe side.) `node test/backsidepose.mjs` (VIEW=line looks along the wave) prints where the back shoulder is: through
 the turn it comes from 0.27 m behind the hips to 0.19-0.40 ahead, 0.36-0.40 toward the wave (frontside 0.60).
 The Up = Left / Down = Right steering below still exists in the rider (`tilt`, tested) but no wave's keys use it now.
 Controls (before 2026-11-18; Queens was the exception: see `walkKeys` below): one control, from the surfer's point of view. Left (or Up) turns the board to the surfer's

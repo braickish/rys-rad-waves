@@ -362,7 +362,9 @@ export function surferObjects(pose, rider, info, dt) {
   // less than it reached: climbing out of a turn the chest came round to ~6 deg from the nose))
   if (fs < 0 && rider.mode === 'surf') {
     const cf = v3.norm(v3.rej(chest, bodyUp)), yaw = Math.acos(clamp(v3.dot(cf, fB), -1, 1));
-    if (yaw < CHEST_MIN_BACK) { const sd = v3.dot(cf, sB) >= 0 ? sB : v3.mul(sB, -1); chest = v3.norm(v3.add(v3.mul(fB, Math.cos(CHEST_MIN_BACK)), v3.mul(sd, Math.sin(CHEST_MIN_BACK)))); }
+    // (always on its own side, the toe side: turned on past the nose the chest crossed to the other side, the cap held it there
+    // and the shoulders swapped, the back hand jumping ~0.7 m forward in a frame as the nose came level)
+    if (yaw < CHEST_MIN_BACK || v3.dot(cf, sB) < 0) chest = v3.norm(v3.add(v3.mul(fB, Math.cos(CHEST_MIN_BACK)), v3.mul(sB, Math.sin(CHEST_MIN_BACK))));
   }
   // (backside the hips turn only `HIP_SHARE_BACK` as far as the shoulders: the shoulders rotate round over still hips, the user,
   // 2026-11-28; body.js turns the spine between them)
