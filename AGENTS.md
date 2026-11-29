@@ -908,6 +908,11 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
       speed would give one where you are. No separate next-to-the-whitewater boost. (Before: 24 mph on the open face
       and ~13 near the curl, where every air was big, so near the curl was the only place airs happened in play.)
       `test/lipspeed.mjs`: bottom turn up into the lip at different spots, speed at the top and what you get.
+    Airs launch as the nose clears the lip (2026-11-29, the user: a slight delay going for an air): heading up without
+    turning, rising, fast enough and on the open face, you leave once the nose (`noseAhead` 0.9 m ahead of the middle) is
+    above the lip, from where you are, not ~0.17 s later when the board's middle reaches the top line (the climb slowing as
+    the crest rounds over, costing 1-2 mph). Turns at the lip still wait for the top. Not on `bar` waves (they leave from
+    the crest itself).
     On Raglan airs also reach `airIntoCurl` (0.6 m) into the breaking curl: heading up without turning,
     fast enough, that's an air rather than the automatic snap or a floater (2026-11-18, the user). In the air the
     surfer plays a pose sequence after air-1..7.jpg (surfer.js: stretch, tuck, nose-down reach, landing absorb, timed by
@@ -989,20 +994,27 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     with them are NOT for this, they're for a later wave with a more dynamic pocket, breaking pieces running ahead): out of
     the same real bottom turn (`steepDropTime` within `laybackDropRecent`), start the Right turn mid-face, from `laybackLow` up
     to the snap zone (above it it's a snap), in the pocket (`laybackPocket`), nose up the face, not in the foam. Not in the
-    barrel (that's the barrel slash), not on a longboard (`pivotRate`). It runs as a slash (`r.slash.layback`): the fins hold
+    barrel (that's the barrel slash), not on a longboard (`pivotRate`), and frontside only (the user, 2026-11-29: backside
+    it's just a turn; rider.js `setBacksideSource`, set by main.js from the stance being ridden and by ride-check.js from the
+    recording's `stance`, read live). It runs as a slash (`r.slash.layback`): the fins hold
     longer (`laybackHold` 0.26 s, the slash's 0.15; the user: a little slower while still hard, the fins holding first, then
     releasing), then the wave's own slash settings scaled by `TUNE.layback` (a rule: Pipe's tamer slash gives a tamer one):
-    it swings at the slash's rate, for longer and on round until the board points straight down the face, scrubs
+    it swings at the slash's rate, and once the fins let go it has the board (like the snap: steering ignored, it carries on
+    whether you hold Right or not) and swings on round past straight down until the board points back toward the curl
+    (`slashEnd` x2.4, ~-145 deg; the user's layback series: up into the lip heading for the shoulder, the board round past
+    down, laid back heading back toward the curl, then down and crouched, turning back for the shoulder, which is your own
+    Left turn after it), scrubs
     `laybackScrub` x the slash's up-front scrub, and while the board is sideways the face lifts you only `layback.lift` as
-    much (as the barrel slash), so it stays under the lip. Raglan from ~0.4 up: ~21 -> 17 mph, turns ~150 deg, ~35 deg of
-    slide, peaks ~0.6 up the face; Pipe ~26 -> 19. Scores `layback` 3.4 (judging.js; power), "LAYBACK SNAP!" 600 in the
+    much (as the barrel slash), so it stays under the lip. Raglan from ~0.4 up: ~21 -> 15 mph, turns ~185 deg, ~70 deg of
+    slide, peaks ~0.6 up the face; Pipe ~26 -> 15 (its tamer slash slides ~45 deg). Scores `layback` 3.4 (judging.js; power), "LAYBACK SNAP!" 600 in the
     HUD, and throws the vertical snap's big fan. Pose (surfer.js `lc` then `lb`, from `r.slash` and `r.laybackT`; the user:
     leaning way back, the back hand in the wave, the front hand turning, hips and shoulders in line with the board, and a
     crouch right before it lays back): crouched right down while the fins hold; then the body leans onto the heel side
     (`LAYBACK_LEAN`) with the torso laid back further, no shoulder twist or chest opened toward the nose, the hips forward so
     the back leg is the straighter one, the back hand in the water an arm's length from the shoulder (pose.handTouch) and
-    the front arm out and up leading the turn. `node test/layback.mjs` (bottom slash / mid-face layback / lip snap, below the
-    lip, not on the shoulder, not from S-turns, not on Queens); `node test/laybackpose.mjs` (the pose's checks and stick
+    the front arm out and up leading the turn; crouched again coming out of it (`lco`). `node test/layback.mjs` (bottom slash /
+    mid-face layback / lip snap, below the lip, ends heading back toward the curl, then Left takes you back to the shoulder,
+    not backside, not on the shoulder, not from S-turns, not on Queens); `node test/laybackpose.mjs` (the pose's checks and stick
     figures, test/out/laybackpose.png).
   - **Steering lock** (`r.lock`, `lockInput`): while a move has the board (snap, rebound, 180,
     floater exit, roof deflection) your steering is ignored; as soon as the move is done whatever

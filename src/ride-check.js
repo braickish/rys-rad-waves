@@ -29,6 +29,7 @@ export const SCORE_OK = 0.05;  // (scores are to 0.01; room for another engine j
 export function rerunRide(rec, { maxSecs = 300 } = {}) {
   if (rec.built) applyBuilt(rec.built);
   R.useWave(rec.wave); S.seedSea(rec.seed); S.goToWave(rec.n);
+  R.setBacksideSource(() => (rec.stance || W.WAVE.stance || 'goofy') !== (W.WAVE.stance || 'goofy')); // (the ride's own stance: frontside-only moves)
   const r = R.createRider(); R.resetRider(r);
   const want = rec.params || {};
   if (want.ridet && W.WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) W.stepRide(1 / 120); R.resetRider(r); }

@@ -2,7 +2,7 @@
 // turn started at the very bottom is a slash, mid-face in the pocket a layback, at the lip a snap; out on the shoulder
 // mid-face it's just a turn, and without a bottom turn there's no layback. Reports what each gives, the speed it costs,
 // how far the board slides and how much it turns.
-import { createRider, resetRider, stepRider, useWave, TUNE } from '../src/rider.js';
+import { createRider, resetRider, stepRider, useWave, TUNE, setBacksideSource } from '../src/rider.js';
 
 const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(0), deg = (a) => (a * 57.3).toFixed(0);
 let fails = 0;
@@ -27,8 +27,8 @@ function run(label, switchH, setup = () => {}, hold = 0.5) {
     stepRider(r, inp, dt);
     if (stage === 'right' && !move) { const e = r.events.find((e) => MOVES.includes(e.move)); if (e) move = e.move; }
   }
-  console.log(`${label.padEnd(30)} ${stage === 'right' ? '' : '(never got there) '}${(move || 'turn').padEnd(12)} h ${h0.toFixed(2)}->${maxH.toFixed(2)} pocket ${pk0.toFixed(2)}  ${mph(v0)}->${mph(vMin)} mph  slide ${deg(maxSlide).padStart(2)}deg  turned ${phiEnd === null ? '?' : deg(phi0 - phiEnd)}deg  ${r.mode === 'wipe' ? 'WIPE ' + r.wipeReason : ''}`);
-  return { move, maxH, h0 };
+  console.log(`${label.padEnd(30)} ${stage === 'right' ? '' : '(never got there) '}${(move || 'turn').padEnd(12)} h ${h0.toFixed(2)}->${maxH.toFixed(2)} pocket ${pk0.toFixed(2)}  ${mph(v0)}->${mph(vMin)} mph  slide ${deg(maxSlide).padStart(2)}deg  turned ${phiEnd === null ? '?' : deg(phi0 - phiEnd)}deg (ends ${phiEnd === null ? '?' : deg(phiEnd)}deg: 0 along to the shoulder, -90 down, -180 back to the curl)  ${r.mode === 'wipe' ? 'WIPE ' + r.wipeReason : ''}`);
+  return { move, maxH, h0, phiEnd };
 }
 for (const wave of ['point', 'reef']) { // (as test/slash.mjs: Trestles' pocket has no power where this starts)
   useWave(wave);
@@ -38,11 +38,34 @@ for (const wave of ['point', 'reef']) { // (as test/slash.mjs: Trestles' pocket 
   expect(mid.some((m) => m.move === 'layback'), `${wave}: mid-face in the pocket it's a layback`);
   expect(!mid.some((m) => m.move === 'slash'), `${wave}: mid-face is never a slash`);
   // ... and it happens there, below the lip (steep-slash-1..6), not carried on up into a snap
+  // ... it carries the board round past straight down to point back toward the curl (the user's reference series)
+  for (const m of mid) if (m.move === 'layback' && m.h0 >= 0.35) expect(m.phiEnd < -2.1, `${wave}: a layback from ${m.h0.toFixed(2)} ends heading back toward the curl (${(m.phiEnd * 57.3).toFixed(0)} deg)`);
   if (wave === 'point') for (const m of mid) if (m.move === 'layback' && m.h0 < 0.45) expect(m.maxH < 0.85, `${wave}: a layback from ${m.h0.toFixed(2)} stays below the lip (got to ${m.maxH.toFixed(2)})`);
   // Out on the shoulder: start further along the wave, where the pocket has no power.
   const out = run('Right at 0.4 up, on the shoulder', 0.4, (r) => { r.xs += 25; });
   expect(out.move !== 'layback', `${wave}: out on the shoulder it isn't a layback`);
 }
+// ... and then you turn back for the shoulder: Left after it, you come round and ride on along the wave.
+useWave('point');
+{
+  const r = createRider(); resetRider(r);
+  let st = 'drop', tR = 0, lb = false, back = null;
+  for (let i = 0; i < 120 * 8 && r.mode === 'surf'; i++) {
+    let inp = { aim: [Math.cos(-0.9), Math.sin(-0.9)] };
+    if (st === 'drop' && r.height < 0.12 && Math.sin(r.phi) < 0) st = 'bt';
+    if (st === 'bt') { inp = r.phi < 0.7 ? { turn: 1 } : { aim: [Math.cos(0.7), Math.sin(0.7)] }; if (r.height >= 0.4) st = 'r'; }
+    if (st === 'r') { tR += dt; inp = tR < 0.3 ? { turn: -1 } : !r.slash ? { turn: 1 } : {}; if (!r.slash && tR > 0.5 && Math.cos(r.phi) > 0.5) { back = tR; break; } }
+    stepRider(r, inp, dt);
+    if (r.events.some((e) => e.move === 'layback')) lb = true;
+  }
+  console.log(`point layback then Left: ${lb ? 'layback' : 'no layback'}, back along the wave toward the shoulder ${back ? `at ${back.toFixed(2)} s` : 'never'} ${r.mode === 'wipe' ? 'WIPE ' + r.wipeReason : ''}`);
+  expect(lb && back && r.mode === 'surf', 'after the layback you can turn back for the shoulder');
+}
+// Frontside only: the same ride backside is never a layback.
+setBacksideSource(() => true);
+useWave('point');
+{ const m = run('point backside, Right at 0.4 up', 0.4); expect(m.move !== 'layback', 'no layback backside'); }
+setBacksideSource(null);
 // No bottom turn: little S-turns mid-face in the pocket never layback.
 useWave('point');
 {

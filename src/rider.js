@@ -116,6 +116,7 @@ const RIDER_TUNE = {
   // upward motion there's no way you would): rising at least `airMinRise` m/s (measured, not where the nose points), and
   // at least `airMoveGap` s since you were last in a move (floater, snap, slash...). Otherwise you stay on the top.
   airMinRise: 1.0, airMoveGap: 0.5,
+  noseAhead: 0.9, // (the nose is about this far ahead of the board's middle, m: an air launches once it's over the lip)
   airPop: 5.0, // upward speed off the lip for an air (m/s)
   airDrift: -1.5, // in the air the wave carries you along: you never drift back faster than this (m/s)
   softMax: 14.5, // above this (~32 mph) extra speed bleeds off quickly ...
@@ -162,7 +163,7 @@ const RIDER_TUNE = {
   // (a rule, not its own numbers: the layback is the wave's own slash scaled by these, so a wave with a tamer slash, Pipe,
   // gets a tamer one; it swings round no faster than a slash (the user: a little slower while still hard, the fins holding
   // first) but further and for longer; about what a snap costs in speed; `laybackScrub` x the slash's up-front scrub)
-  layback: { slashSpin: 1, slashSlideMax: 1.3, slashTime: 1.5, slashEnd: 1.5, slashFollow: 1, slashCarve: 0.7, slashDrag: 0.56, lift: 0.35 },
+  layback: { slashSpin: 1, slashSlideMax: 1.3, slashTime: 3, slashEnd: 2.4, slashFollow: 2.5, slashCarve: 0.7, slashDrag: 0.4, lift: 0.35 },
   laybackScrub: 0.67,
   // Snap / off the lip / re-entry (turning away from the whitewater at the
   // lip): you stay on the lip, your line running along it, while the fins
@@ -207,6 +208,10 @@ const RIDER_TUNE = {
   crouchH: 1.1,
 };
 export const TUNE = {};
+// Riding backside (the player chose the other foot forward from the wave's own stance)? Some moves are frontside only (the
+// layback snap). The game and the server's re-run (ride-check.js) say, from the stance being ridden (a replay's own).
+let isBackside = () => false;
+export function setBacksideSource(fn) { isBackside = fn || (() => false); }
 let waveRef = null; // cached trough/crest heights for waveHeightFrac
 
 // Make a wave active for riding: its shape (wave.js) and its settings.
@@ -1123,7 +1128,7 @@ function stepSurf(r, input, dt) {
     r.slash = { time: 0, released: false, tube: !!inTube };
   }
   // --- layback snap: the same, started higher, in the pocket ---
-  if (!r.slash && !r.slide && !r.lipSnap && !inTube && !T.pivotRate && steer < 0 && r.rightHeld <= T.slashWindow && r.moveCooldown === 0
+  if (!r.slash && !r.slide && !r.lipSnap && !inTube && !T.pivotRate && steer < 0 && !isBackside() // (frontside only) && r.rightHeld <= T.slashWindow && r.moveCooldown === 0
     && !r.assist && !r.floater && !r.fakie && r.speed > T.slashMinSpeed
     && height >= T.laybackLow && r.t > snapZoneT(r.xs, top) // (higher up, at the lip, it's a snap)
     && r.time - (r.steepDropTime ?? -9) < T.laybackDropRecent // (out of a real bottom turn)
@@ -1160,13 +1165,16 @@ function stepSurf(r, input, dt) {
         r.events.push({ type: 'move', move: sl.layback ? 'layback' : 'slash', speed: r.speed, xs: r.xs, tube: sl.tube, combo: r.time - (r.lastBottomTurn ?? -9) < T.comboWindow });
         if (sl.layback) r.laybackT = 0; // (time since the fins let go: the surfer's pose)
       }
-    } else if (steer >= 0 || sl.time > S('slashTime') || r.assist || r.floater || r.phi - r.slide < -S('slashEnd')) {
+    } else if ((steer >= 0 && !sl.layback) || sl.time > S('slashTime') || r.assist || r.floater || r.phi - r.slide < -S('slashEnd')) {
       r.slash = null;
     }
     else {
-      r.slide = Math.min(S('slashSlideMax'), r.slide + S('slashSpin') * Math.abs(steer) * dt); // the board swings round ahead of your line ...
-      gripD = -S('slashFollow') * S('slashSpin') * Math.abs(steer) * dt; // ... and your line partly follows it
-      d *= S('slashCarve'); // (in the barrel your own carve mostly gives way to the slide)
+      // (a layback snap, once the fins let go, has the board: it swings on round past straight down until it points back
+      // toward the curl, whatever you're holding (the user's reference series), then the fins grip and you turn for the shoulder)
+      const k = sl.layback ? 1 : Math.abs(steer);
+      r.slide = Math.min(S('slashSlideMax'), r.slide + S('slashSpin') * k * dt); // the board swings round ahead of your line ...
+      gripD = -S('slashFollow') * S('slashSpin') * k * dt; // ... and your line partly follows it
+      d = sl.layback ? 0 : d * S('slashCarve'); // (in the barrel your own carve mostly gives way to the slide)
     }
   }
   // --- roundhouse: out on the shoulder, turning back toward the whitewater ---
@@ -1657,8 +1665,18 @@ function stepSurf(r, input, dt) {
     } else startCheckTurn(r, combo);
     r.moveCooldown = T.moveGap;
   }
-  if (!r.tube && !r.floater && !r.assist && !r.lipSnap && r.t <= top && sinp > 0) {
-    r.t = top;
+  // An air launches as the nose clears the lip (the user, 2026-11-29: there was a slight delay, the board's middle reaching
+  // the top ~0.17 s after its nose, the climb slowing as the crest rounds over): heading up without turning, rising, fast
+  // enough for an air and on the open face, you're in the air once the nose (`noseAhead` m ahead of the middle) is above the
+  // lip, launching from where you are. Turns at the lip still wait for the board to get there. (Not on `bar` waves: they
+  // leave from the crest itself, below.)
+  const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && r.t > top && r.t - top < 3 && sinp > 0.4
+    && r.time - (r.lastTurnTime ?? -9) >= T.turnWindow && r.vy >= T.airMinRise && r.time - (r.lastBusy ?? -9) >= T.airMoveGap
+    && r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3 && foamAt(r.xs, top + 0.6) <= 0.3
+    && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed))
+    && r.pos[1] + r.heading[1] * T.noseAhead >= surface(r.xs, top)[1];
+  if (!r.tube && !r.floater && !r.assist && !r.lipSnap && (r.t <= top || earlyAir) && sinp > 0) {
+    if (!earlyAir) r.t = top;
     const ph = phaseAt(r.xs);
     const turning = r.time - (r.lastTurnTime ?? -9) < T.turnWindow;
     // Turning as you meet the lip right where it's breaking is still a snap (Raglan `snapIntoLip`, the user,

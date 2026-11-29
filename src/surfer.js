@@ -168,6 +168,9 @@ export function surferObjects(pose, rider, info, dt) {
   const lbT = lt >= 0 ? sstepS(0.02, 0.14, lt) - sstepS(0.5, 0.85, lt) : 0;
   pose.lb = (pose.lb || 0) + (Math.max(0, lbT) - (pose.lb || 0)) * (1 - Math.exp(-dt * 14));
   const lb = pose.lb;
+  // (... and coming out of it, crouched again as you come down off the face heading back toward the curl, ready to turn for
+  // the shoulder: the user's series, frames 5-6)
+  const lco = lt >= 0 ? sstepS(0.45, 0.65, lt) * (1 - sstepS(0.85, 1.0, lt)) : 0;
   // ... and while it's up, the board and surfer stand up vertical (the user, 2026-11-25: up under the lip the crest rounds
   // over nearly flat, so following the water there laid the board on top of the wave, its whole deck to the sky). The
   // face's frame tips forward about the line along the wave until the face is vertical: the board stands straight up
@@ -321,6 +324,7 @@ export function surferObjects(pose, rider, info, dt) {
   if (vsLand > 0.01) kneeT = Math.max(kneeT, 0.9 * vsLand); // (compressed coming back down: vertical-snap-5)
   if (lc > 0.01) kneeT = Math.max(kneeT, 0.95 * lc); // (layback snap: crouched right down first, while the fins hold)
   if (lb > 0.01) kneeT += (0.55 - kneeT) * lb; // (... then the front knee bent, the back leg pushing out straight)
+  if (lco > 0.01) kneeT = Math.max(kneeT, 0.85 * lco); // (... and crouched again coming out)
   // Going over the falls (off the board): curled up in a ball, knees to chest.
   const tuck = rider.falls ? clamp(rider.falls.time / 0.3, 0, 1) : 0;
   if (tuck > 0) kneeT = 1;

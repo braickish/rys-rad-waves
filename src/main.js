@@ -1,5 +1,5 @@
 import { createRenderer } from './renderer.js';
-import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt } from './rider.js';
+import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource } from './rider.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
@@ -335,6 +335,7 @@ function wantBody() {
   const which = currentBody();
   setSurferBody(which); window.__bodyWhich = which; // (tests: who's riding)
   setSurferStance(currentStance()); window.__stance = currentStanceOf();
+  setBacksideSource(() => currentStanceOf() !== (WAVE.stance || 'goofy')); // (frontside-only moves, the layback snap: by the stance ridden, live)
   if (!BODY_FILES[which]) return null; // (not built yet: the parts surfer)
   keepLook();
   // (a new device, your look not known yet: the surfer waits for it rather than showing the game's own and switching)
