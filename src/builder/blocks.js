@@ -37,6 +37,12 @@ export const FLOOR_DEEP = [{ type: 'ramp', floor: true, start_depth_m: 24, end_d
 export const DEPTHS = [[0.7, 'Shallow'], [1, 'Medium'], [1.8, 'Deep']];
 export const DEPTH_RANGE = [0.5, 5];
 export const TOP_DEPTH = { peak: 3.0, arm: 1.0, ridge: 2.6, pinnacle: 2.2, ledge: 1.6, channel: 9 }; // (m at 1x: blockComponents)
+// What the Depth slider shows (the user, 2026-11-29: a peak and an arm set to the same feet should line up): for a Peak and an
+// Arm, the water over the reef's edge, where it breaks (both 3 m at 1x: an arm's rises behind it to its top, a third of that; a
+// peak's stays flat), so the same Depth puts their break lines at the same depth. It showed each one's top, an arm's a third
+// of its edge's, so the same feet put a peak's edge 3x shallower than its arms'. Other blocks: their top (a channel: its cut).
+// (An arm's shallowest is still 2 ft over its top, depthMin: 6 ft at its edge.)
+export const SHOWN_DEPTH = { ...TOP_DEPTH, arm: 3.0 };
 // The shallowest a block's top can go (the user, 2026-11-28: every reef piece down to 2 ft over its top; an arm already went
 // to 1.6 ft, and still does; a channel is a cut, not a top, so it keeps its range): its smallest Depth factor at a size.
 export const SHALLOWEST_M = 0.61; // (2 ft)

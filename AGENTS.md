@@ -66,6 +66,12 @@ default) or Soft, under the coast. Sharp fades every reef piece in over a quarte
 median instead of 5; loop.js: the curl's speed over 20 m instead of 40, how it breaks over +-10 m instead of +-20); the payload
 says `sharp`, and Fun then lets the wave change faster (8 mph/s, the shape 1.5/s: a ledge still jacks up). Called without it
 (tests, survey, Dynamic's FUNWAVE checks) it's Soft, as before.
+**Edge depth** (2026-11-29, the user: a peak and an arm set to the same depth didn't line up): a Peak's and an Arm's Depth slider
+shows the water over the reef's edge, where it breaks (blocks.js `SHOWN_DEPTH`: both 3 m x f at 1x), labelled Edge depth. It
+showed each one's top, and an arm's top is a third of its edge's depth (it rises behind its edge; a peak stays flat), so the same
+feet put a peak's edge 3x shallower than its arms'. Other blocks still show their top. An arm-shaped peak (rising behind its
+edge like an arm) was tried and dropped with the user: the old peak's deeper tip, where the arms fade in, is what lets big
+swells peel (2.5x Dynamic in 13 ft: right 230 -> 40 m, the pinnacle's section gone), and it's the FUNWAVE-checked shape.
 **Fun rides past a too-fast closeout** (2026-11-29, the user: a right on an arm lined up with the swell read 200-odd ft when
 the break line ran ~2300 ft; Fun should let it be surfed its whole length). The builder's ride ends at its closeout rule (rays.js:
 more than 40 m in a row peeling under 25 deg); that stays the Real ride and the numbers in the results. With Fun, a full ride

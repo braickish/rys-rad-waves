@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, TOP_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -564,10 +564,10 @@ const ANGLE_RANGE = [20, 75]; // (an arm's or a ledge's angle: under ~25 deg it 
 // (b.depth), live while you drag it, the wave recomputing as for a block you move.
 function depthSlider(b) {
   const wrap = document.createElement('label'); wrap.className = 'sl';
-  const base = (TOP_DEPTH[b.type] || 3) * (b.size || 1), out = document.createElement('b');
+  const base = (SHOWN_DEPTH[b.type] || 3) * (b.size || 1), out = document.createElement('b'); // (a peak's and an arm's: at the reef's edge)
   const show = () => { out.textContent = `${ft((b.depth || 1) * base)} ft`; };
-  wrap.title = b.type === 'channel' ? 'How deep the channel cuts' : 'Water over the top of the reef';
-  wrap.append('Depth');
+  wrap.title = b.type === 'channel' ? 'How deep the channel cuts' : b.type === 'peak' || b.type === 'arm' ? 'Water over the reef\'s edge, where the wave breaks (the same on a peak and its arms lines them up)' : 'Water over the top of the reef';
+  wrap.append(b.type === 'peak' || b.type === 'arm' ? 'Edge depth' : 'Depth');
   const r = document.createElement('input'); r.type = 'range'; r.min = depthMin(b.type, b.size || 1); r.max = DEPTH_RANGE[1]; r.step = 0.01; r.value = b.depth || 1; r.autocomplete = 'off'; // (down to 2 ft over the top)
   r.oninput = () => {
     b.depth = +r.value; show();
