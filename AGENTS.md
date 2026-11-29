@@ -984,8 +984,8 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     `node test/slash.mjs` reports and checks all of this, including player-style timing. History
     (2026-11-16): a mid-face Right-turn slash, then a looser one, both slashed too often; the user
     specified the low-start rule, then asked for more scrub, less turn and a real bottom turn.
-  - **Layback snap** (2026-11-29, the user: a new slash that happens in the pocket but a little higher, after steep-slash-1..6,
-    uploaded to the repo root; first built as a "gouge", then the user: it's a layback snap. The haleiwa-1..5 photos uploaded
+  - **Layback snap** (2026-11-29, the user: a new slash that happens in the pocket but a little higher, after steep-slash-1..6 in
+    braickish/reference-images; first built as a "gouge", then the user: it's a layback snap. The haleiwa-1..5 photos uploaded
     with them are NOT for this, they're for a later wave with a more dynamic pocket, breaking pieces running ahead): out of
     the same real bottom turn (`steepDropTime` within `laybackDropRecent`), start the Right turn mid-face, from `laybackLow` up
     to the snap zone (above it it's a snap), in the pocket (`laybackPocket`), nose up the face, not in the foam. Not in the
