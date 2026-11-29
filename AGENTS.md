@@ -76,9 +76,20 @@ swells peel (2.5x Dynamic in 13 ft: right 230 -> 40 m, the pinnacle's section go
 the break line ran ~2300 ft; Fun should let it be surfed its whole length). The builder's ride ends at its closeout rule (rays.js:
 more than 40 m in a row peeling under 25 deg); that stays the Real ride and the numbers in the results. With Fun, a full ride
 whose only end is that rule (`end === 'closes out'`) runs on to the end of the break line (loop.js `wholeEnd`,
-`takeoffStart(side, { whole })`, ui.js `rideStretch`); Fun's speed band makes it makeable (fun.js step 4) and the inside
-breaking well ahead on its own still ends it (step 7). The ride note says so. On that reef: 70 m -> 700 m, curl 18-30 mph,
-a racing and a mid-face bot ride all of it (67 s). test/closeouts.mjs checks it.
+`takeoffStart(side, { whole })`, ui.js `rideStretch`); Fun's speed band makes it makeable (fun.js step 4). The ride note says
+so. On that reef: 70 m -> 700 m, curl 18-30 mph, a racing and a mid-face bot ride all of it (67 s). test/closeouts.mjs checks it.
+**Fun lists waves by their whole line** (2026-11-29, the user: Fun waves sometimes weren't built when they closed out). With
+Fun on, analyse (`opts.fun`) counts a wave, and the side to ride, by rays.js `isFunRide`: its whole break line (`lineLength`)
+40 m or more, unless it barely peels; Real keeps `isRide` (40 m of Real ride, peeling 25-70 deg). Switching Fun / Real
+recomputes, so the wave list can change. The results show such a side as "N ft in Fun (the real wave closes out at ...)".
+**Fun closeouts are closing sections** (2026-11-29, the user). A stretch breaking over `closeLead` (1.5 s) ahead used to end
+a Fun full ride; now it breaks up to `closeGrace` (3 s, built.js section.sectionGrace: the time the game gives you to get
+through one) ahead over its first closeGrace s of curl at the wave's pace, then as any section (`lead`, 0.8 s), and you pull
+into it or float over it (rider.js stepCloseout). On loops too. **A minimum push on soft waves** (same day): on a Fun wave
+wave.js holdPeel takes every face as a wall (sectionSteep 1), so trimming holds the wall's pace plus SECTION_HOLD of the
+curl's extra on a crumbly face too (Fun's takeoff at its comfortable pace outran a crumbly wall's own: trimming was caught).
+Survey (25 random reefs + 3 presets, every Fun full ride, test bots trimming): before, 77 rides, 9 cut short by a closeout,
+racer 68 / mid 56 to the end; after, 102 rides, none cut short, racer 101 / mid 100. test/fun.mjs checks both.
 
 **Built barrels: the almond and the ledge** (2026-11-24, the user). The built waves' barrel (shapes.js `KF_ALMOND_HEAD`, Real
 and Fun) is an almond: the lip throws out and curves down to land in front, the back wall rises concave, the opening leans

@@ -30,9 +30,10 @@ export function curlAt(curl, s) {
 // so a full ride needs 40 m, not a loop's 60, and at least 20 m from its takeoff (the takeoff moves no further in than that).
 // With `whole` (a Fun wave; the user, 2026-11-29: Fun should let a right that closes out by peeling too fast be surfed its
 // whole length): where the ride ends only because the curl goes faster than anyone can surf (rays.js `closes out`), it runs
-// on to the end of the break line instead; Fun squeezes the curl's speed into a makeable band (fun.js step 4), and still ends
-// it where the inside breaks well ahead on its own (step 7).
-export function wholeEnd(side) { return side.end === 'closes out' && side.curl.length ? side.curl[side.curl.length - 1].s : side.ride; }
+// on to the end of the break line instead; Fun squeezes the curl's speed into a makeable band (fun.js step 4) and makes a
+// stretch breaking well ahead a closing section you get through (step 7).
+import { lineLength } from './rays.js';
+export const wholeEnd = lineLength; // (rays.js: the whole break line past a closeout)
 export function takeoffStart(side, { whole = false } = {}) {
   const end = Math.floor((whole ? wholeEnd(side) : side.ride) / LOOP.snap) * LOOP.snap;
   if (end < 40) return null;

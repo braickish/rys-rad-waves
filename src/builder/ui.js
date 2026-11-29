@@ -5,7 +5,7 @@
 // ticks every 5 s, marked where it sections, backs off or closes out. Circles mean "you can drag this": only the blocks'
 // handles are circles (the user, 2026-11-22); the curl's time ticks and the break's peak (a diamond) aren't.
 import { buildDepth, makeGrid, defaultCoast, extendCoast, fineDepthAt, BAY, BAY_DEEP_OFF } from './reef.js';
-import { traceRays, analyse, tooSlow, isRide } from './rays.js';
+import { traceRays, analyse, tooSlow, isRide, isFunRide } from './rays.js';
 import { runPE } from './pewave.js';
 import { LOOP, curlAt, defaultLoop, clampLoop, loopInfo, snapEnd, bestLoop, wavePayload, takeoffStart, wholeEnd, ledgeK } from './loop.js';
 import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
@@ -58,7 +58,7 @@ function recompute() {
   state.grid = buildDepth(reefComponents(state.blocks, !!state.coast.deep, state.edges), // (reef edges: sharp unless set soft)
     makeGrid({ ...(state.coast.deep ? { ...BAY, offDepth: BAY_DEEP_OFF } : BAY), ...(state.edges === 'sharp' ? { blend: 0 } : {}) }), state.coast); // (deep offshore water: a deeper bay and shelf; sharp edges: no smoothing, so a steep face stays a wall, the user, 2026-11-28)
   state.rays = traceRays(state.grid, state.swell);
-  state.wave = analyse(state.rays, state.grid, { sharp: state.edges === 'sharp' }); repick();
+  state.wave = analyse(state.rays, state.grid, { sharp: state.edges === 'sharp', fun: state.fun }); repick(); // (Fun: a wave counts by its whole line, rays.js isFunRide)
   state.ms = performance.now() - t0;
   state.peMs = null; scheduleRefine();
   fitLoop();
@@ -512,7 +512,7 @@ function refine() {
   const t0 = performance.now();
   const pe = runPE(state.grid, state.swell);
   state.rays = traceRays(state.grid, state.swell, { pe }); // (the rays again, breaking only where the height model does: rays.js)
-  state.wave = analyse(state.rays, state.grid, { pe, sharp: state.edges === 'sharp' }); repick();
+  state.wave = analyse(state.rays, state.grid, { pe, sharp: state.edges === 'sharp', fun: state.fun }); repick();
   state.peMs = performance.now() - t0;
   fitLoop(); showResults(); draw();
 }
@@ -651,7 +651,7 @@ function showRide() {
   }
   // Fun or Real (the surfable-waves plan, 2026-11-24): Real is the reef's wave exactly; Fun keeps its character and tames its
   // extremes (steps 3-8 of the plan). And the size: the swell drives the model, this scales the wave you ride.
-  const fr = row([btn('Fun', state.fun, () => { state.fun = true; save(); showRide(); draw(); }), btn('Real', !state.fun, () => { state.fun = false; save(); showRide(); draw(); })]);
+  const fr = row([btn('Fun', state.fun, () => { state.fun = true; state.dirty = true; save(); showRide(); schedule(); }), btn('Real', !state.fun, () => { state.fun = false; state.dirty = true; save(); showRide(); schedule(); })]);
   fr.insertBefore(Object.assign(document.createElement('span'), { textContent: 'Wave', style: 'font-size:13px;color:var(--dim);width:70px;align-self:center' }), fr.firstChild);
   { const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px'; n.textContent = state.fun ? 'Fun: your reef\'s wave, its extremes tamed so it\'s surfable (the dashed line beside the curl).' : 'Real: exactly the wave your reef makes.'; el.appendChild(n);
     const I = funInfo(); // (what Fun changes on this ride, step 9)
@@ -688,6 +688,7 @@ function showResults() {
   if (!w) { el.innerHTML = '<span class="bad">Nothing breaks: the swell rolls in to the beach.</span>'; return; }
   const line = (name, s) => {
     if (tooSlow(s)) return `<div><span class="side">${name}</span> <span class="bad">no ride: it barely peels (the break creeps along slower than the wave comes in)</span></div>`; // (the user, 2026-11-22: a curl of ~0 mph)
+    if (state.fun && !isRide(s) && isFunRide(s) && (s.ride < 20 || !isFinite(s.peelAll))) return `<div><span class="side">${name}</span> ${ft(wholeEnd(s))} ft in Fun <span class="bad">(the real wave closes out${s.ride >= 10 ? ` at ${ft(s.ride)} ft` : ' at once'})</span>${isFinite(s.H) ? ` · ~${ft(s.H)} ft waves` : ''}<br><span class="end">Fun keeps its curl makeable along the whole line</span></div>`; // (rays.js isFunRide)
     if (!s || s.ride < 20 || !isFinite(s.peelAll)) return `<div><span class="side">${name}</span> <span class="bad">no ride: it ${s ? s.end : 'never breaks'}</span></div>`; // (a side that closes out straight away has no peel to show)
     const bad = s.bandAll === 'closeout' ? ' bad' : '';
     return `<div><span class="side">${name}</span> ${ft(s.ride)} ft · ${s.seconds.toFixed(0)} s · peels ${s.peelAll.toFixed(0)}° overall <span class="${bad}">(${s.bandAll})</span>${isFinite(s.peelFast) ? ` · fastest ${s.peelFast.toFixed(0)}°` : ''}${isFinite(s.curlSpeed) ? ` · curl ~${(s.curlSpeed * 2.237).toFixed(0)} mph` : ''}`
@@ -696,13 +697,13 @@ function showResults() {
   const pw = cur();
   // (the side to ride: if the one chosen has no ride on this wave and the other does, switch; the user, 2026-11-22: a B
   // inside wave often rides one way only)
-  { const L = state.loop, o = L.side === 'right' ? 'left' : 'right'; if (pw && !isRide(pw[L.side]) && isRide(pw[o])) { L.side = o; L.a = L.b = null; fitLoop(); } }
+  { const L = state.loop, o = L.side === 'right' ? 'left' : 'right'; const ok = state.fun ? isFunRide : isRide; if (pw && !ok(pw[L.side]) && ok(pw[o])) { L.side = o; L.a = L.b = null; fitLoop(); } }
   el.innerHTML = '';
   if (w.waves.length > 1) { // (plan step 8: the design makes more than one wave; pick the one to look at and ride)
     const r = document.createElement('div'); r.className = 'row'; r.style.marginBottom = '8px';
     w.waves.forEach((o, k) => {
       const b = document.createElement('button'); b.className = k === state.pick ? 'on' : '';
-      const best = Math.max(o.right.ride, o.left.ride), Hh = (o.right.ride >= o.left.ride ? o.right : o.left).H;
+      const len = (sd) => (state.fun ? wholeEnd(sd) : sd.ride), best = Math.max(len(o.right), len(o.left)), Hh = (len(o.right) >= len(o.left) ? o.right : o.left).H; // (Fun: the whole line it rides)
       b.innerHTML = `<b>${o.name}</b> ${o.tier === 'inside' ? 'inside' : k ? 'peak' : 'main'}<span style="opacity:.7"> · ${ft(best)} ft${isFinite(Hh) ? ` · ${ft(Hh)} ft high` : ''}</span>`;
       b.onclick = () => { state.pick = k; state.pickKey = keyOf(o); state.loop.a = state.loop.b = null; fitLoop(); save(); showResults(); draw(); };
       r.appendChild(b);

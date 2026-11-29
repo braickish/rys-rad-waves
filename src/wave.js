@@ -388,10 +388,13 @@ function sectionSteep() {
   if (P && P[0].u != null) return Math.min(1, Math.max(0, shapeU(0) - 1)); // (built: 1 = Raglan's wall, 2+ = steep section / barrel)
   return ridgeAt(0);
 }
+// A Fun wave (src/builder/fun.js; the user, 2026-11-29: a minimum push on soft waves) pushes you on any face as a wall does: on a
+// crumbly face too trimming holds SECTION_HOLD of the curl's speed above the wall's pace (in Real a crumbly wall the curl
+// outruns, as Fun's takeoff at its comfortable pace did, is pumped through; trimming alone was caught by the whitewater).
 export const holdPeel = () => {
   if (!WAVE.ridges) return PEEL_SPEED;
-  const base = WAVE.peelSpeed * Math.sqrt(SIZE);
-  return base + SECTION_HOLD * sectionSteep() * Math.max(0, PEEL_SPEED - base);
+  const base = WAVE.peelSpeed * Math.sqrt(SIZE), steep = WAVE.built?.funApplied ? 1 : sectionSteep();
+  return base + SECTION_HOLD * steep * Math.max(0, PEEL_SPEED - base);
 };
 const CURL_MAX = 25; // (m/s at size 1: builder loop.js CURL_MAX, Trestles' frameMax)
 // The curl's speed with ridges: the wave's own peel (by size) x up to `ridges.fast` where the curl is on a full ridge.

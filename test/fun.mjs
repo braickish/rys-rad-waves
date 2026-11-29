@@ -83,16 +83,19 @@ const left = (fun) => ({ v: 1, mode: 'full', side: 'left', length: 250, base: 11
   check(ratio <= 1.5, 'step 6: the size along the ride within +-20% (largest / smallest at most 1.5)');
   check(rate / mid <= 0.13, 'step 6: the size changes at most ~12% of its middle a second of curl');
 }
-// step 7: sections ahead makeable or an honest closeout; step 8: a clean takeoff
+// step 7: sections ahead makeable, a closeout a closing section; step 8: a clean takeoff
 {
   const { bandOf } = await import('../src/builder/fun.js');
   const mk = (mode, leads) => funPayload({ v: 1, mode, side: 'left', length: 200, base: 8, H: 3, c: 6, fun: true, profile: Array.from({ length: 21 }, (_, i) => ({ s: i * 10, peel: i < 3 ? 3 : 8, k: 0, H: 3, c: 6, u: 2, ...(leads[i] ? { e: leads[i] } : {}) })) });
   const a = mk('full', { 6: 1.0, 7: 1.2, 14: 2.5, 15: 3.0, 16: 2.0 }), b = mk('loop', { 6: 1.0, 14: 2.5 });
-  const lead = (P, s0) => (P.find((p) => p.s === s0) || {}).e || 0;
-  console.log(`leads: a 1.0-1.2 s section -> ${lead(a.profile, 60)}/${lead(a.profile, 70)} s; a 2-3 s stretch at 140-160 m ends the full ride at ${a.length} m (leads kept ${lead(a.profile, 140)}/${lead(a.profile, 160)}); on a loop capped (${lead(b.profile, 140)})`);
+  const long = {}; for (let i = 8; i <= 19; i++) long[i] = 12; const c = mk('full', long); // (a long stretch breaking 12 s ahead: the inside closing out)
+  const lead = (P, s0) => (P.find((p) => p.s === s0) || {}).e || 0, span = FUN.closeGrace * bandOf(3).pace;
+  console.log(`leads: a 1.0-1.2 s section -> ${lead(a.profile, 60)}/${lead(a.profile, 70)} s; a 2-3 s stretch at 140-160 m -> ${[140, 150, 160].map((s) => lead(a.profile, s)).join('/')} s, the ride ${a.length} m; a 12 s stretch from 80 m -> ${c.profile.filter((p) => p.s >= 80).map((p) => p.e || 0).join(' ')} (closing section ${span.toFixed(0)} m); on a loop ${lead(b.profile, 140)}`);
   check(lead(a.profile, 60) <= 0.8 && lead(a.profile, 70) <= 0.8, 'step 7: a section breaking a bit ahead is capped to an open-ended barrel (0.8 s)');
-  check(a.length === 160 && lead(a.profile, 150) > 1.5, 'step 7: a stretch breaking far ahead ends a full ride there, closing out');
-  check(b.length === 200 && lead(b.profile, 140) <= 0.8, 'step 7: on a loop it is capped instead (a loop has no ending)');
+  check(a.length === 200 && lead(a.profile, 150) > FUN.closeLead && lead(a.profile, 150) <= FUN.closeGrace, 'step 7: a stretch breaking far ahead is a closing section, and the full ride goes on past it');
+  check(c.length === 200 && c.profile.every((p) => !(p.e > FUN.closeGrace)) && c.profile.filter((p) => p.s >= 80 && p.s - 80 < span).every((p) => p.e === FUN.closeGrace)
+    && c.profile.filter((p) => p.s - 80 >= span).every((p) => !(p.e > FUN.lead)), 'step 7: a long closeout breaks closeGrace s ahead for closeGrace s of curl, then as any section');
+  check(b.length === 200 && lead(b.profile, 140) > FUN.closeLead && lead(b.profile, 140) <= FUN.closeGrace, 'step 7: on a loop the same');
   const pace = bandOf(3).pace;
   check(a.profile.filter((p) => p.s <= 25).every((p) => Math.abs(p.peel - pace) < 0.3), `step 8: the takeoff runs at the comfortable pace (${(pace * MPH).toFixed(0)} mph; the builder had 7)`);
 }
@@ -112,5 +115,22 @@ const left = (fun) => ({ v: 1, mode: 'full', side: 'left', length: 250, base: 11
   const again = applyBuilt(once.built), H2 = again.built.H, p2 = again.ridges.profile.map((p) => p.peel), k2 = again.sizeK;
   console.log(`set up again: breakers ${H1.toFixed(2)} -> ${H2.toFixed(2)} m, sizeK ${k1.toFixed(3)} -> ${k2.toFixed(3)}`);
   check(Math.abs(H1 - H2) < 1e-9 && Math.abs(k1 - k2) < 1e-9 && p1.every((v, i) => Math.abs(v - p2[i]) < 1e-9), 'set up again from WAVE.built (a replay): the same wave, not scaled or made Fun twice');
+}
+// a minimum push on soft waves (the user, 2026-11-29; wave.js holdPeel): a crumbly wall in Fun pushes you as a wall does, so
+// trimming keeps up where the curl runs faster than the wall's own pace (Fun's takeoff at its comfortable pace did: a 7 ft
+// crumbly right on a random reef caught both trimming test riders in the whitewater ~60 m in; pumping made it)
+{
+  const W = await import('../src/wave.js'), R = await import('../src/rider.js'), S = await import('../src/sea.js');
+  const soft = (fun) => ({ v: 1, mode: 'full', side: 'right', length: 160, base: 5.2, H: 2.2, c: 6, fun, profile: Array.from({ length: 17 }, (_, i) => ({ s: i * 10, peel: 5.2, k: 0, H: 2.2, c: 6, u: 0 })) });
+  const racer = () => { let up = true; return (r) => { if (up && r.height > 0.8) up = false; if (!up && r.height < 0.55) up = true; const a = up ? 0.25 : -0.2; return { aim: [Math.cos(a), Math.sin(a)] }; }; };
+  const go = (fun) => {
+    applyBuilt(soft(fun)); R.useWave('built'); S.seedSea(1); S.nextWave();
+    const r = R.createRider(); R.resetRider(r); r.events = []; R.stepRider(r, {}, 0);
+    const pol = racer(), dt = 1 / 120; let i = 0; for (; i < 60 / dt; i++) { S.stepSea(dt); R.stepRider(r, pol(r), dt); r.events.length = 0; if (r.mode === 'wipe' || r.stepOff) break; }
+    return { how: r.stepOff ? 'to the end' : r.mode === 'wipe' ? r.wipeReason : 'riding', at: W.RIDGE.c + r.xs };
+  };
+  const f = go(true);
+  console.log(`soft wall, Fun, trimming: ${f.how} at ${f.at.toFixed(0)} m of 160`);
+  check(f.how === 'to the end', 'a crumbly wall in Fun pushes you as a wall does: trimming makes it to the end');
 }
 process.exit(fails ? 1 : 0);

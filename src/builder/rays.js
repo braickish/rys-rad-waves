@@ -38,6 +38,10 @@ export const breakType = (xi) => BREAK_TYPES.find(([lim]) => xi < lim)[1];
 // the wave's own direction, as a reformed wave reaching the beach along it, breaks at 90 deg, a curl of ~0 mph).
 export const isRide = (sd, step = 20) => !!sd && sd.ride >= 2 * step && sd.peelAll >= RAYS.closeout && sd.peelAll <= RAYS.backoff;
 export const tooSlow = (sd) => !!sd && sd.peelAll > RAYS.backoff;
+// A ride in Fun (the user, 2026-11-29: Fun waves sometimes weren't there at all when they closed out): Fun rides past a too-fast
+// closeout (fun.js, loop.js wholeEnd), so a side counts by its whole break line, 40 m or more, unless it barely peels.
+export const lineLength = (sd) => (sd && sd.end === 'closes out' && sd.curl.length ? Math.max(sd.ride, sd.curl[sd.curl.length - 1].s) : sd ? sd.ride : 0);
+export const isFunRide = (sd, step = 20) => !!sd && !tooSlow(sd) && (isRide(sd, step) || lineLength(sd) >= 2 * step);
 export const skillBand = (a) => (a < RAYS.closeout ? 'closeout' : a < 30 ? 'expert' : a < 50 ? 'advanced' : a < 70 ? 'intermediate' : 'beginner');
 
 function kOf(h, T) {
@@ -190,7 +194,7 @@ export function traceRays(grid, swell, { pe = null } = {}) {
 // reach, and so on. The inside waves are waves that broke outside, reformed over deeper water and broke again (traceRays'
 // later breaks): per strip the earliest such break, or where no wave reformed there, its first break (the same swell line
 // reaching that part of the inside unbroken, a beach beside a reef). Past the main wave, a wave only counts if one way from
-// its peak is a ride (isRide: 40 m or more, peeling between a closeout and a back-off).
+// its peak is a ride (isRide: 40 m or more, peeling between a closeout and a back-off; with `fun`, isFunRide: its whole line).
 // Returns the first outside wave's { peak, right, left } (as before: the main wave) and `waves`, all of them, each
 // { name (A, B, ..), tier ('outside' | 'inside'), peak, right, left }.
 export function analyse(R, grid, opts = {}) {
@@ -274,7 +278,8 @@ export function analyse(R, grid, opts = {}) {
     return near > 0.5 * pts.length;
   };
   const waves = [], MAXW = 4;
-  const rideable = (w) => ['right', 'left'].some((sd) => isRide(w[sd], opts.step || 20)); // (a ride: two stretches or more, between a closeout and a back-off)
+  const rideOk = opts.fun ? isFunRide : isRide; // (Fun: by the whole break line)
+  const rideable = (w) => ['right', 'left'].some((sd) => rideOk(w[sd], opts.step || 20)); // (a ride: two stretches or more, between a closeout and a back-off)
   const findAll = (strips, tier, okPeak) => {
     const used = new Uint8Array(strips.length);
     for (let n = 0; n < 8 && waves.length < MAXW; n++) {
