@@ -691,7 +691,8 @@ function showResults() {
     if (state.fun && !isRide(s) && isFunRide(s) && (s.ride < 20 || !isFinite(s.peelAll))) return `<div><span class="side">${name}</span> ${ft(wholeEnd(s))} ft in Fun <span class="bad">(the real wave closes out${s.ride >= 10 ? ` at ${ft(s.ride)} ft` : ' at once'})</span>${isFinite(s.H) ? ` · ~${ft(s.H)} ft waves` : ''}<br><span class="end">Fun keeps its curl makeable along the whole line</span></div>`; // (rays.js isFunRide)
     if (!s || s.ride < 20 || !isFinite(s.peelAll)) return `<div><span class="side">${name}</span> <span class="bad">no ride: it ${s ? s.end : 'never breaks'}</span></div>`; // (a side that closes out straight away has no peel to show)
     const bad = s.bandAll === 'closeout' ? ' bad' : '';
-    return `<div><span class="side">${name}</span> ${ft(s.ride)} ft · ${s.seconds.toFixed(0)} s · peels ${s.peelAll.toFixed(0)}° overall <span class="${bad}">(${s.bandAll})</span>${isFinite(s.peelFast) ? ` · fastest ${s.peelFast.toFixed(0)}°` : ''}${isFinite(s.curlSpeed) ? ` · curl ~${(s.curlSpeed * 2.237).toFixed(0)} mph` : ''}`
+    const fun = state.fun && wholeEnd(s) > s.ride + 1; // (Fun rides the whole line: its length first, the real ride's after; the user, 2026-11-29)
+    return `<div><span class="side">${name}</span> ${fun ? `${ft(wholeEnd(s))} ft in Fun (real ${ft(s.ride)} ft, ${s.seconds.toFixed(0)} s)` : `${ft(s.ride)} ft · ${s.seconds.toFixed(0)} s`} · peels ${s.peelAll.toFixed(0)}° overall <span class="${bad}">(${s.bandAll})</span>${isFinite(s.peelFast) ? ` · fastest ${s.peelFast.toFixed(0)}°` : ''}${isFinite(s.curlSpeed) ? ` · curl ~${(s.curlSpeed * 2.237).toFixed(0)} mph` : ''}`
       + ` · ~${ft(s.H)} ft waves<br><span class="end">breaks ${s.how} (ξ ${s.xi.toFixed(2)}) · then it ${s.end}</span>${slowHollow(s)}</div>`;
   };
   const pw = cur();
