@@ -304,8 +304,13 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   wave.js `sectionAhead(3)` looks along the built profile for the next stretch the curl gets to within 3 s that the builder
   marks a section (`k`) or that breaks ahead on its own (lead `e` >= SECTION_SEEN 0.5 s; over CLOSING_LEAD 1.5 s, Fun's
   closing sections): "Section closing out ahead!" / "Section breaking ahead!" / "Fast section ahead!", once each. Until the
-  curl gets there the classic camera slides down the line and looks SEC_PAN (6 m) further ahead, eased, so more of the
-  shoulder shows. HUD and camera only, so replays are unchanged by it.
+  curl gets there the classic camera swings round behind the surfer, still out on the flats (not the barrel view), the same
+  distance away: SEC_SWING 0.6 rad, SEC_SWING_PORTRAIT 1.0 on a phone held upright (its narrow view has to look more along
+  the line to show the shoulder), looking SEC_PAN (8 m) further down the line, eased in and out. (It used to slide sideways,
+  and on a phone the surfer went off the side of the screen; the user, 2026-11-29.) **The surfer stays on screen**: after
+  easing, main.js `keepRiderInView` turns the classic camera toward the surfer just enough to keep them inside the middle
+  VIEW_KEEP (60%) of the frame either way, on any screen shape. `?campan` holds the swung camera all ride, to see its
+  framing. HUD and camera only, so replays are unchanged by it.
 - **Getting through a closing section** (2026-11-29, the user: barrel through the closeout, or ride up and over the
   whitewater; "skill, but forgiving"). Trestles' and built waves' sections (wave.js `sectionGrace`: the curl running across
   a stretch that broke at once, at up to 25 m/s) left everyone 25 m+ behind it, so the lip's curtain, the whitewater or the

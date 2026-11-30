@@ -546,7 +546,8 @@ resetRider(rider);
 let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
 let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0, secSaid = -Infinity, secAhead = null, secPan = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
-const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 6; // (SEC_PAN: m further down the line the camera looks with a section coming)
+const CAM_PAN = params.has('campan');
+const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 8, SEC_SWING = 0.6, SEC_SWING_PORTRAIT = 1.0; // (with a section coming the camera swings SEC_SWING rad (SEC_SWING_PORTRAIT on a phone held upright, whose narrow view needs to look more along the line to show the shoulder) round behind the surfer and looks SEC_PAN m further down the line)
 // A notice at the bottom (the user, 2026-11-29: what's coming, a section, down where the controls hint was).
 function notice(text, sub = '') { $('notice').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); noticeTimer = NOTICE_S; } // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
@@ -1129,6 +1130,26 @@ function updateTubeView(dt) {
   const inTube = rider.tube ? 1 : 0;
   tubeBlend += (inTube - tubeBlend) * (1 - Math.exp(-dt * 3));
 }
+// The camera's vertical field of view: wider on a phone held upright.
+const fovFor = (aspect) => (aspect < 1 ? 1.15 : 0.95);
+// The surfer stays on the screen (the user, 2026-11-29: panning ahead for a section lost them off the side of a phone): if
+// the point `s` is outside the middle VIEW_KEEP of the frame either way, the camera turns toward it, just enough. It works on
+// the eased camera, so it holds whatever the shot or the easing is doing, on any screen shape.
+const VIEW_KEEP = 0.6;
+function keepRiderInView(s) {
+  const tY = Math.tan(fovFor(aspectNow) / 2) * VIEW_KEEP, tX = tY * aspectNow;
+  const fits = (t) => {
+    const f = v3.norm(v3.sub(t, camPos)), r = v3.norm(v3.cross(f, [0, 1, 0])), u = v3.cross(r, f), d = v3.sub(s, camPos);
+    const z = v3.dot(d, f);
+    return z > 0.5 && Math.abs(v3.dot(d, r)) <= tX * z && Math.abs(v3.dot(d, u)) <= tY * z;
+  };
+  if (fits(camTarget)) return;
+  // (the least turn toward the surfer that fits: a step part way from the target to them, found by halving)
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (fits(v3.add(camTarget, v3.mul(v3.sub(s, camTarget), m)))) hi = m; else lo = m; }
+  camTarget = v3.add(camTarget, v3.mul(v3.sub(s, camTarget), hi));
+}
+
 function updateCamera(dt) {
   updateTubeView(dt);
   let shot = 'surf';
@@ -1203,11 +1224,16 @@ function updateCamera(dt) {
     const g = WAVE.sizeK || 1; // (further out for a bigger wave: ?size)
     // (a section coming up, wave.js sectionAhead: the camera slides down the line and looks further ahead, so you see more
     // of the shoulder it's on; the user, 2026-11-29)
-    secPan += ((secAhead ? 1 : 0) - secPan) * (1 - Math.exp(-dt / (secAhead ? 0.7 : 1.5)));
-    const pan = secPan * SEC_PAN * near * g;
-    want = [p[0] + 4.0 * near * g + 0.5 * pan, 3.8 * g + p[1] * 0.35, p[2] + 14 * near * g];
+    // It swings round behind the surfer, still out on the flats (the user, 2026-11-29: sliding sideways lost the surfer off
+    // the side of a phone): from out in front it turns SEC_SWING about the surfer, the same distance away, to look down the
+    // line past them at the shoulder, so they and the section ahead are both in the frame. (keepRiderInView below makes sure.)
+    const panOn = secAhead || CAM_PAN; // (?campan, testing: the swung camera all the time, to see its framing)
+    secPan += ((panOn ? 1 : 0) - secPan) * (1 - Math.exp(-dt / (panOn ? 0.7 : 1.5)));
+    const e = secPan * secPan * (3 - 2 * secPan); // (eased in and out)
+    const dist = Math.hypot(4.0, 14) * near * g, a = Math.atan2(4.0, 14) - e * (portrait ? SEC_SWING_PORTRAIT : SEC_SWING);
+    want = [p[0] + dist * Math.sin(a), 3.8 * g + p[1] * 0.35, p[2] + dist * Math.cos(a)];
     const ahead = portrait ? 2 : 0;
-    look = [p[0] + (-0.3 * near + ahead) * g + pan, 1.0 * g + p[1] * 0.55, p[2] - 0.5];
+    look = [p[0] + (-0.3 * near + ahead) * g + e * SEC_PAN * g, 1.0 * g + p[1] * 0.55, p[2] - 0.5];
   } else if (camMode === 4) {
     // Front-on close-up (testing, ?cam=4): ahead of the surfer down the line, a little toward the beach, looking back at them,
     // like a photo from inside the barrel (the stall references).
@@ -1252,6 +1278,7 @@ function updateCamera(dt) {
       camPos[i] = p[i] + o + (want[i] - p[i] - o) * kt; camTarget[i] = p[i] + ol + (look[i] - p[i] - ol) * kt;
     }
   } else for (let i = 0; i < 3; i++) { camPos[i] += (want[i] - camPos[i]) * k; camTarget[i] += (look[i] - camTarget[i]) * k; }
+  if (shot === 'surf' && camMode === 0 && rider.mode !== 'wipe') keepRiderInView([p[0], p[1] + 0.9, p[2]]);
   // The barrel view stays in the air inside the barrel (the user, 2026-11-23: it could end up looking from inside the water,
   // or out the back of a closed barrel): wherever smoothing, easing in, or holding its last spot left it, the camera must be
   // in air, at least TUBE_CAM_ROOM from the water (closer, the near clip shows through the surface), with a clear view of you
@@ -1541,7 +1568,7 @@ async function main() {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     aspectNow = aspect;
     updateCamera(dt);
-    const proj = perspective(aspect < 1 ? 1.15 : 0.95, aspect, 0.1, 4000);
+    const proj = perspective(fovFor(aspect), aspect, 0.1, 4000);
     // (The shots are worked out along the wave; on a right they're placed in the world peeling the other way.)
     const camW = toWorld(camPos);
     const view = lookAt(camW, toWorld(camTarget), [0, 1, 0]);
@@ -1573,7 +1600,7 @@ async function main() {
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
 
     frameMs = frameMs * 0.95 + (dt * 1000) * 0.05; // smoothed frame time
-    window.__dbg = { cs: camSnaps, hd: +(rider.handDrag || 0).toFixed(2), stall: +(rider.stallK || 0).toFixed(2), view: tubeView, cam: camPos.map((x) => +x.toFixed(2)), pos: rider.pos.map((x) => +x.toFixed(2)), rt: +rider.t.toFixed(2), tube: !!rider.tube, wave: WAVE.id, wind: +(pose.windup || 0).toFixed(2), unl: +(pose.unload || 0).toFixed(2), ms: +frameMs.toFixed(1), phi: +(rider.phi * 57.3).toFixed(0), turn: touch.turn, tilt: touch.tilt, depth: rider.tube ? +tubeDepth(rider).toFixed(2) : null, state, mode: rider.mode, xs: +rider.xs.toFixed(1), y: +rider.pos[1].toFixed(1), score: Math.round(score), reason: rider.wipeReason, slash: !!rider.slash, slide: +(rider.slide * 57.3).toFixed(0), shuf: +(rider.shuf || 0).toFixed(2), pivot: +(rider.pivot || 0).toFixed(2), pivotUp: !!rider.pivotUp, foot: rider.foot, h: +(rider.height || 0).toFixed(2), ten: +(rider.ten || 0).toFixed(2), pk: +(rider.pocket || 0).toFixed(2) };
+    window.__dbg = { cs: camSnaps, sp: +secPan.toFixed(2), ct: camTarget.map((x) => +x.toFixed(2)), asp: +aspectNow.toFixed(3), hd: +(rider.handDrag || 0).toFixed(2), stall: +(rider.stallK || 0).toFixed(2), view: tubeView, cam: camPos.map((x) => +x.toFixed(2)), pos: rider.pos.map((x) => +x.toFixed(2)), rt: +rider.t.toFixed(2), tube: !!rider.tube, wave: WAVE.id, wind: +(pose.windup || 0).toFixed(2), unl: +(pose.unload || 0).toFixed(2), ms: +frameMs.toFixed(1), phi: +(rider.phi * 57.3).toFixed(0), turn: touch.turn, tilt: touch.tilt, depth: rider.tube ? +tubeDepth(rider).toFixed(2) : null, state, mode: rider.mode, xs: +rider.xs.toFixed(1), y: +rider.pos[1].toFixed(1), score: Math.round(score), reason: rider.wipeReason, slash: !!rider.slash, slide: +(rider.slide * 57.3).toFixed(0), shuf: +(rider.shuf || 0).toFixed(2), pivot: +(rider.pivot || 0).toFixed(2), pivotUp: !!rider.pivotUp, foot: rider.foot, h: +(rider.height || 0).toFixed(2), ten: +(rider.ten || 0).toFixed(2), pk: +(rider.pocket || 0).toFixed(2) };
     // HUD.
     msgTimer -= dt;
     if (msgTimer <= 0) $('msg').classList.remove('pop');
