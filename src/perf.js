@@ -40,7 +40,7 @@ export function startPerf(device, gpuTimes = null) {
       el.textContent = `${(1000 * n / span).toFixed(0)} fps   frame ${gap.toFixed(1)} ms (worst ${gapMax.toFixed(0)})   drops ${drops}\n`
         + `JS ${(js / n).toFixed(1)} ms (worst ${jsMax.toFixed(1)})   physics ${(steps / n).toFixed(1)} steps\n`
         + (gpuTimes?.ok && gpuTimes.n
-          ? `GPU ${(gpuTimes.ms / gpuTimes.n).toFixed(1)} ms a frame (worst ${gpuWorst.toFixed(1)}, wait ${gpuN ? (gpu / gpuN).toFixed(0) : '?'} ms)`
+          ? `GPU ${(gpuTimes.ms / gpuTimes.n).toFixed(1)} ms a frame (worst ${gpuWorst.toFixed(1)}, wait ${gpuN ? (gpu / gpuN).toFixed(0) : '?'} ms)${gpuTimes.scale ? `   size ${Math.round(gpuTimes.scale() * 100)}%` : ''}`
           : `GPU ${gpuN ? (gpu / gpuN).toFixed(1) : '?'} ms (submit to done)`)
         + (capped ? '\nlooks capped at 30 fps: Energy Saver?' : '')
         + (lastDrop ? `\n${lastDrop}` : '');
@@ -48,7 +48,7 @@ export function startPerf(device, gpuTimes = null) {
       const T = (window.__perfTotals ||= { frames: 0, span: 0, gpuMs: 0, gpuN: 0, js: 0 });
       T.frames += n; T.span += span; T.js += js; if (gpuTimes?.ok) { T.gpuMs += gpuTimes.ms; T.gpuN += gpuTimes.n; }
       if (gpuTimes) { gpuTimes.n = 0; gpuTimes.ms = 0; gpuTimes.max = 0; gpuTimes.maxPasses = null; }
-      T.drops = drops; (T.windows ||= []).push({ at: last, gapMax, jsMax, jsMaxSteps, gpuWorst, top });
+      T.drops = drops; (T.windows ||= []).push({ at: last, gapMax, jsMax, jsMaxSteps, gpuWorst, top, scale: gpuTimes?.scale?.() });
       t0 = last; n = 0; gapSum = 0; gapMax = 0; js = 0; steps = 0; gpu = 0; gpuN = 0; jsMax = 0; jsMaxSteps = 0;
     },
   };

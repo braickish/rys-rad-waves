@@ -34,12 +34,14 @@ function orientTriangles(v) {
 // the mist's thousands of overlapping soft blobs were nearly all the GPU's time on a laptop on battery).
 // opts.timing (?perf): measure each pass on the GPU itself (timestamp queries, where the browser offers them), in gpuTimes.
 // (mistLayer: false, or how many of the scene's pixels each of the layer's spans across and down: 2 half resolution, 4 quarter)
-export async function createRenderer(canvas, { mistLayer = false, timing = false } = {}) {
+// opts.adaptive (on unless ?fixedres): draw smaller when the GPU's own frame times run over budget, and back up when there's room
+// (2026-11-29: the laptop on battery dropped frames when a lot of whitewater was on screen; see adapt() below).
+export async function createRenderer(canvas, { mistLayer = false, timing = false, adaptive = true } = {}) {
   const DIV = mistLayer ? (mistLayer === 4 ? 4 : 2) : 0;
   if (!navigator.gpu) throw new Error('no-webgpu');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('no-webgpu');
-  const canTime = timing && adapter.features.has('timestamp-query');
+  const canTime = (timing || adaptive) && adapter.features.has('timestamp-query');
   const device = await adapter.requestDevice(canTime ? { requiredFeatures: ['timestamp-query'] } : undefined);
   // The GPU's time on a frame (ms, summed over the frames measured since perf.js last read it): from the start of its first
   // pass to the end of its last. (Not per pass: the GPU overlaps one pass with the next, so each pass's own start-to-end time
@@ -233,12 +235,32 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     { binding: 2, resource: { buffer: camBuf } },
   ]);
 
+  // Adaptive resolution: renderScale multiplies the pixel ratio (1 = as sharp as the screen and MAX_PIXELS allow; the GPU's cost
+  // goes with its square). The GPU's frame times (timestamp queries) are averaged over a few frames; over BUDGET it steps down one
+  // notch, at most every half second. It steps back up only after two seconds where the next notch up would still fit
+  // (the average scaled by the pixel count), so it doesn't flicker between two sizes.
+  const SCALES = [1, 0.92, 0.84, 0.77, 0.7], BUDGET = 14.5, ROOM = 13;
+  let notch = 0, recent = [], lastChange = 0, roomSince = 0;
+  function adapt(f) {
+    recent.push(f); if (recent.length > 8) recent.shift();
+    const now = performance.now();
+    if (recent.length < 8 || now - lastChange < 500) return;
+    const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
+    if (avg > BUDGET && notch < SCALES.length - 1) { notch++; lastChange = now; recent = []; roomSince = 0; return; }
+    const up = notch > 0 && avg * (SCALES[notch - 1] / SCALES[notch]) ** 2 < ROOM;
+    if (!up) { roomSince = 0; return; }
+    if (!roomSince) roomSince = now;
+    else if (now - roomSince > 2000) { notch--; lastChange = now; recent = []; roomSince = 0; }
+  }
+  gpuTimes.scale = () => SCALES[notch];
+
   let msTex = null, depthTex = null, size = [0, 0];
   let mistTex = null, mistDepth = null, mistBG = null, mdBG = null, compBG = null;
   function resize() {
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     const css = canvas.clientWidth * canvas.clientHeight;
     if (css * dpr * dpr > MAX_PIXELS) dpr = Math.sqrt(MAX_PIXELS / css);
+    dpr *= SCALES[notch];
     const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     if (w === size[0] && h === size[1]) return;
@@ -391,6 +413,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
           const f = Number(b - a) / 1e6;
           gpuTimes.ms += f; gpuTimes.n++;
           if (f > gpuTimes.max) { gpuTimes.max = f; gpuTimes.maxPasses = each; } // (the slowest timed frame since perf.js last read it, and its passes)
+          if (adaptive) adapt(f);
         }
         qRead.unmap(); qBusy = false;
       }).catch(() => { qBusy = false; });
