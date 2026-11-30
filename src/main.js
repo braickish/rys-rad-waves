@@ -1339,6 +1339,7 @@ function tubeCamOK(q, eye) {
 
 // The surfer as placed in the world: position, heading and velocity (the rest of the rider is along the wave).
 // (bent with the shoulder's curve, wave.js toWorldP / toWorldV: drawing only)
+let drawN = null; // (the face's normal the board is drawn on, smoothed: frame())
 function worldRider() {
   const x = rider.pos[0];
   return { ...rider, pos: toWorldP(rider.pos), heading: toWorldV(rider.heading, x), vel: toWorldV(rider.vel, x), wallPt: rider.wallPt && toWorldP(rider.wallPt) };
@@ -1566,7 +1567,11 @@ async function main() {
 
     if (state === 'play' || state === 'title') blendDrawn(); else stepFrom = null;
     // Turning direction (for lean and spray).
-    const n = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : rider.stepOff?.phase === 'glide' ? rider.stepOff.n : [0, 1, 0];
+    const nRaw = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : rider.stepOff?.phase === 'glide' ? rider.stepOff.n : [0, 1, 0];
+    // (the board drawn on a lightly smoothed face, ~60 ms: the face under it can turn a lot in one frame (a face lip's bulge, the
+    // curl's lip), which showed as tiny shakes of the board, the user, 2026-11-30; drawing only)
+    drawN = rider.mode === 'surf' && drawN ? v3.norm(v3.add(drawN, v3.mul(v3.sub(nRaw, drawN), 1 - Math.exp(-dt / 0.06)))) : nRaw;
+    const n = drawN;
     const turn = v3.dot(v3.cross(prevHeading, rider.heading), n) / Math.max(dt, 1e-3);
     turnSigned += (turn - turnSigned) * Math.min(1, dt * 10);
     prevHeading = rider.heading.slice();

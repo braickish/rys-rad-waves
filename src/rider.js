@@ -1769,8 +1769,9 @@ function stepSurf(r, input, dt) {
     } else if (T.airs && !riseOk && !inWhitewater // (any upward heading: as the nose eases round it stays on the top)
       && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed))) {
       // Fast enough for an air but not coming up the face (just off a floater or another move, or held level at the
-      // top): no launch. You stay on the top and the board eases round along the line (then down, as you steer).
-      r.phi += clampTurn(wrap((r.rideDir >= 0 ? 0 : Math.PI) - r.phi), 2.5 * dt);
+      // top): no launch. You stay on the top, holding your heading until you steer (the user, 2026-11-30: no forced
+      // direction change off a floater; the board used to be swung round along the line at 2.5 rad/s here).
+      r.t = top;
     } else {
       // Not turning: you keep going, up and off the top. Fast enough (and out
       // of the whitewater) it's an air; otherwise over the back you go.

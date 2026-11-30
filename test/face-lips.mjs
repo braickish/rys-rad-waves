@@ -78,7 +78,7 @@ check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the
     console.log(`  at ${found.xs} m ahead, ${(found.d * 100).toFixed(0)}% down: the ridden face stands out up to ${inch(most).toFixed(1)} in`);
     check(most > 0.07 && most < 0.17, 'the face you ride stands out by the bulge (the board rides up onto it)');
     check(Math.abs(sp[1] - sl.y[i0]) < 0.01 && Math.abs(sp[2] - sl.z[i0]) < 0.01, 'surface() and slice() agree on it');
-    const slices = slicePhases(); let kOk = true; for (let i = 0; i < slices.length / N; i += 9) if (Math.abs(slices[i * N + 8] - W.faceLipBulgeK()) > 1e-5) kOk = false;
+    const slices = slicePhases(); let kOk = true; for (let i = 0; i < slices.length / N; i += 9) if (Math.abs(slices[i * N + 8] - W.faceLipBulgeAt(W.phaseAt(slices[i * N]))) > 1e-5) kOk = false;
     check(kOk, 'the GPU gets the same size for it');
   }
 }

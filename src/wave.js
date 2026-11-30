@@ -297,7 +297,7 @@ export function leanAt(xs, s) {
 // Returns how far down the face (0-1 of the face's height) the patch at xs has come, 0 for none: it breaks out to its depth, then
 // keeps falling and building to the bottom (fall, accel), until the curl's whitewater reaches it. Built waves with xi (v2).
 // Drawn as white down the face (the GPU's slice data, mesh.js slicePhases; shaders.js) and ridden (rider.js).
-export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4, 10], depth: [0.25, 0.5], grow: 0.35, ends: 0.7, drag: 0.25,
+export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4, 10], depth: [0.25, 0.5], grow: 0.35, ends: 1.5, drag: 0.25,
   fall: 0.45, accel: 1.2 }; // (fall, accel: once broken out to its depth the water keeps coming down the face, building as it goes, at `fall` of the face
 // a second, gathering pace by `accel` a second each second, to the bottom (the user, 2026-11-30: "they need to keep moving down when
 // they drop - really water doesn't just stop like that ... it doesn't thin as it goes since the water keeps building")) // (drag: how much of the whitewater's pull riding through one, rider.js)
@@ -308,18 +308,25 @@ const hash01 = (n, k) => { let h = Math.imul(n | 0, 0x27d4eb2d) ^ Math.imul(k + 
 // the falling water gathers (to ~15 cm, about 6 inches, by the time it reaches the bottom), x faceLipBulgeK (the wave's size).
 // Ridden as drawn: wave.js surface and slice push the face out by it, along the face's normal, as the GPU's water does
 // (shaders.js, the same formula; keep the two the same), so the board rides up onto it.
-export const FACE_LIP_BULGE = { band: [0.03, 0.03], front: [0.045, 0.06] };
+export const FACE_LIP_BULGE = { band: [0.03, 0.03], front: [0.05, 0.07] };
 const sst = (a, b, x) => { const f = Math.min(1, Math.max(0, (x - a) / (b - a))); return f * f * (3 - 2 * f); };
 export function faceLipBulge(fdown, D) {
   if (!(D > 0) || !(fdown > -0.05)) return 0;
-  const band = (1 - sst(D - 0.06, D, fdown)) * sst(-0.02, Math.min(0.2, 0.5 * D), fdown), front = band * sst(D - 0.25, D - 0.04, fdown); // (easing in over the top fifth of the face: a sharp start at the crest stood up as a ridge the board ran into)
+  // (smooth all round, the user, 2026-11-30: "a lot of tiny shifts in the board that feel jerky": easing in over the top fifth of the
+  // face (a sharp start at the crest stood up as a ridge the board ran into), its lower edge falling away over a quarter of the face
+  // and the roll a smooth hump (both had been 4-6% of the face: the falling front swept that past the board in ~4 frames))
+  const band = (1 - sst(D - 0.2, D + 0.05, fdown)) * sst(-0.02, Math.min(0.2, 0.5 * D), fdown);
+  const front = sst(D - 0.32, D - 0.1, fdown) * (1 - sst(D - 0.1, D + 0.08, fdown)) * sst(-0.02, Math.min(0.2, 0.5 * D), fdown);
   const B = FACE_LIP_BULGE;
   return band * (B.band[0] + B.band[1] * D) + front * (B.front[0] + B.front[1] * D);
 }
 export const faceLipBulgeK = () => Math.min(1.4, Math.max(0.6, Math.sqrt((WAVE.sizeK || 1) * SIZE)));
+// (the bulge's size at phase s. Fading it out as the curl came up (phase -0.35 to 0) took it away just where riders meet face lips,
+// in the pocket: kept as it is)
+export const faceLipBulgeAt = (s) => faceLipBulgeK();
 // (push a cross-section's points out by it: pts as [z, y] pairs at curve places t; cp its control points; D the face lip's depth)
-function bulgeSlice(cp, D, z, y, t, n) {
-  const cy = cp[I.CREST * 2 + 1], ty = cp[I.TROUGH * 2 + 1], span = Math.max(0.3, cy - ty), K = faceLipBulgeK();
+function bulgeSlice(cp, D, z, y, t, n, K) {
+  const cy = cp[I.CREST * 2 + 1], ty = cp[I.TROUGH * 2 + 1], span = Math.max(0.3, cy - ty);
   const z0 = Float64Array.from(z.subarray ? z.subarray(0, n) : z.slice(0, n)), y0 = Float64Array.from(y.subarray ? y.subarray(0, n) : y.slice(0, n));
   for (let i = 0; i < n; i++) {
     if (!(t[i] > 3.5 && t[i] < 14.2)) continue;
@@ -1133,10 +1140,10 @@ export function surface(xs, t, out = [0, 0, 0]) {
   out[0] = xs; out[1] = _o[1]; out[2] = _o[0];
   // (a face lip's bulge, faceLipBulge: the point pushed out along the face's normal, from the curve either side of it)
   if (WAVE.built && t > 3.5 && t < 14.2) {
-    const D = faceLipAt(xs, s);
-    if (D > 0) {
+    const D = faceLipAt(xs, s), K = faceLipBulgeAt(s);
+    if (D > 0 && K > 0) {
       for (let k = 0; k < 3; k++) { crPoint(_cp, t + (k - 1) * 0.02, _o); _bz[k] = _o[0]; _by[k] = _o[1]; _bt[k] = t + (k - 1) * 0.02; }
-      bulgeSlice(_cp, D, _bz, _by, _bt, 3);
+      bulgeSlice(_cp, D, _bz, _by, _bt, 3, K);
       out[1] = _by[1]; out[2] = _bz[1];
     }
   }
@@ -1154,7 +1161,7 @@ export function slice(xs, perSeg = 10) {
     crPoint(cp, tt, o);
     z[i] = o[0]; y[i] = o[1]; t[i] = tt;
   }
-  if (WAVE.built) { const D = faceLipAt(xs, s); if (D > 0) bulgeSlice(cp, D, z, y, t, count); } // (a face lip's bulge, as surface)
+  if (WAVE.built) { const D = faceLipAt(xs, s), K = faceLipBulgeAt(s); if (D > 0 && K > 0) bulgeSlice(cp, D, z, y, t, count, K); } // (a face lip's bulge, as surface)
   return { z, y, t, count };
 }
 

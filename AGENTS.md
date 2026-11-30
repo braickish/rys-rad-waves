@@ -483,6 +483,12 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   formula (keep them the same), its lumps the look only (+-35%). FACE_LIP.drag 0.25 (with the climb onto it, a check of
   ~1 mph/s). test/face-lips.mjs measures the face lip's own effect by stepping a copy of the rider without it each frame (a
   pump bot's whole ride with and without takes a different line from the first bump, too chaotic to compare).
+  **Smoother (2026-11-30, the user: "a lot of tiny shifts in the board that feel jerky"):** the bulge's lower edge falls away
+  over a quarter of the face and its roll is a smooth hump (both had been 4-6% of the face: the falling front swept that past
+  the board in ~4 frames), the patch ends over 1.5 m (FACE_LIP.ends, was 0.7). The face under the board now turns no faster
+  on a bulge than elsewhere in a typical frame (median 8 deg/s both; it was 23 vs 6). Fading the bulge out as the curl comes
+  up was tried and dropped: that is where riders meet face lips (in the pocket), and it left none. And the board is drawn on
+  a lightly smoothed face normal (main.js `drawN`, ~60 ms; drawing only).
   **Step 3a, the shoulder's real height (2026-11-30):** the payload carries, per spot, the wave on its way in: the height model's
   set-wave height 10 / 20 / 40 / 80 / 160 m seaward of where it breaks, back along its own direction (rays.js `APPROACH`, per
   curl point `app`; payload `a0`-`a4`, as a share of the breaker). wave.js `approachRatio`: a spot ahead of the curl breaks when
@@ -1070,7 +1076,10 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     steering the whole time: no forced heading, no locked assist. You get a little speed (`floaterBoost`, ~2 mph, eased
     in), no foam or climb drag while floating, can't climb above where you got on, and steer down to come off it at
     once; after `floaterSink` s the foam gives way (`floaterSinkSpeed`). It ends once you're clear, `floaterDrop` below
-    where you got on, or turned back. `test/floater.mjs`.
+    where you got on, or turned back. `test/floater.mjs`. (2026-11-30, the user: no forced direction change off a
+    floater: at the top, fast enough for an air but not rising (just off a floater or another move), the board was swung
+    round along the line at 2.5 rad/s; now you stay on the top holding your heading until you steer. Left alone you glide
+    along the top and, slowing, go over the back.)
   - **Air landings:** you land when the board crosses the water moving into it. On Raglan a touchdown with the
     nose pointing down the face always lands (`airLandDown` [15, 70]: from 15 deg back toward the whitewater to 70 deg out
     toward the shoulder of straight down; the user, 2026-11-18), whatever the spin, and you ride off the way you point.
