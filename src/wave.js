@@ -232,8 +232,13 @@ function profileAt(key, X) {
     return lin(u) * (1 - w) + (P[0][key] ?? 0) * w;
   }
   if (X <= L) return lin(Math.max(0, X));
-  const fade = Math.max(0, 1 - (X - L) / 30); // (past the end: backing off; the size stays as it was at the end)
-  return key === 'peel' ? lin(L) * fade : key === 'H' || key === 'u' ? lin(L) : 0;
+  // (past the end: backing off, the curl slowing to a stop over 30 m; everything else as it was at the end, and a section's
+  // lead fading with the curl's speed. Dropping the rest to 0 there jolted the end of Haleiwa (the user, 2026-11-30: "glitching
+  // at the end"): its inside breaks ~1.4 s ahead, so the curl, which had run on through it, stopped dead at the end for ~1 s
+  // until the schedule caught up and then lurched on (0.36 m a frame, 1 m/m along the wave); and xi dropping to 0 took the
+  // face's lean off in one step.)
+  const fade = Math.max(0, 1 - (X - L) / 30);
+  return key === 'peel' || key === 'e' ? lin(L) * fade : key === 'k' ? 0 : lin(L);
 }
 // The wave's size at xs (plan step 2): a built wave grows and shrinks along its stretch with the breakers the builder found
 // there, against the height it's scaled to (WAVE.built.H); 1 everywhere else. No cap. Applied to the whole cross-section, so the
@@ -289,19 +294,13 @@ export function leanAt(xs, s) {
 // as likely as the reef says (faceLipChance: how hard it breaks there, xi in the band of a thick, steep wave, more where it
 // changes along the reef), each with its own width along the wave, depth down the face and lead: it breaks when the curl is
 // that far from it (by the curl's schedule, as phaseAt) and reaches its depth over FACE_LIP.grow s. Lengths by the wave's size.
-// Returns how far down the face (0-1 of the face's height) the patch at xs has broken, 0 for none. Built waves with xi (v2).
+// Returns how far down the face (0-1 of the face's height) the patch at xs has come, 0 for none: it breaks out to its depth, then
+// keeps falling and building to the bottom (fall, accel), until the curl's whitewater reaches it. Built waves with xi (v2).
 // Drawn as white down the face (the GPU's slice data, mesh.js slicePhases; shaders.js) and ridden (rider.js).
-// The crest feathering ahead of the curl (shaders.js; Haleiwa's first, `WAVE.feather` 1.5, the photos haleiwa-3/4.jpg and
-// haleiwa-section-4.jpg): bits of lip spilling white along the top of the wall ahead. Every built wave with xi (v2) now feathers by
-// how it breaks there: most where it spills (xi under ~0.7, 1.35x), a wall about its `feather` (~0.97x), a barrel's crest stands
-// clean (~0.27x) until it throws; x `WAVE.feather` (default 1). Other waves: their `feather` as before.
-export function featherAt(xs) {
-  const P = WAVE.built && WAVE.ridges?.profile;
-  if (!P || P[0].xi == null) return WAVE.feather || 0;
-  const xi = profileAt('xi', RIDGE.c + xs); if (!(xi > 0)) return WAVE.feather || 0;
-  return (WAVE.feather ?? 1) * 1.35 * (1 - 0.8 * smooth(Math.min(1, Math.max(0, (xi - 0.7) / 1.0)))); // (x1.35: a wall (xi ~1.1) keeps about its own `feather`, as Haleiwa was tuned)
-}
-export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4, 10], depth: [0.25, 0.5], grow: 0.35, ends: 0.7, drag: 0.35 }; // (drag: how much of the whitewater's pull riding through one, rider.js)
+export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4, 10], depth: [0.25, 0.5], grow: 0.35, ends: 0.7, drag: 0.35,
+  fall: 0.45, accel: 1.2 }; // (fall, accel: once broken out to its depth the water keeps coming down the face, building as it goes, at `fall` of the face
+// a second, gathering pace by `accel` a second each second, to the bottom (the user, 2026-11-30: "they need to keep moving down when
+// they drop - really water doesn't just stop like that ... it doesn't thin as it goes since the water keeps building")) // (drag: how much of the whitewater's pull riding through one, rider.js)
 const hash01 = (n, k) => { let h = Math.imul(n | 0, 0x27d4eb2d) ^ Math.imul(k + 1, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function faceLipChance(X) {
   const xi = profileAt('xi', X); if (!(xi > 0)) return 0;
@@ -309,8 +308,9 @@ export function faceLipChance(X) {
   const d = 6 * (WAVE.sizeK || 1), uneven = Math.min(1, Math.abs(profileAt('xi', X + d) - profileAt('xi', X - d)) / 0.25);
   return band * (0.45 + 0.55 * uneven) * (WAVE.faceLips ?? 1);
 }
-export function faceLipAt(xs) {
+export function faceLipAt(xs, s = phaseAt(xs)) {
   const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null || !FACE_LIP.on) return 0;
+  const gone = smooth(Math.min(1, Math.max(0, (s - 0.1) / 0.5))); if (gone >= 1) return 0; // (the curl's own whitewater takes over, phase 0.1-0.6)
   const k = WAVE.sizeK || 1, C = FACE_LIP.cell * k, X = RIDGE.c + xs, n0 = Math.floor(X / C);
   let best = 0;
   for (let n = n0 - 1; n <= n0 + 1; n++) {
@@ -321,9 +321,10 @@ export function faceLipAt(xs) {
     const lead = (FACE_LIP.lead[0] + (FACE_LIP.lead[1] - FACE_LIP.lead[0]) * hash01(n, 3) ** 2) * k;
     const age = RIDE.time - curlTime(xc - lead); if (!(age > 0)) continue; // (breaks once the curl is `lead` from it)
     const depth = FACE_LIP.depth[0] + (FACE_LIP.depth[1] - FACE_LIP.depth[0]) * hash01(n, 4);
-    best = Math.max(best, depth * along * smooth(Math.min(1, age / FACE_LIP.grow)));
+    const a = Math.max(0, age - FACE_LIP.grow), down = Math.min(1, depth * smooth(Math.min(1, age / FACE_LIP.grow)) + FACE_LIP.fall * a + 0.5 * FACE_LIP.accel * a * a);
+    best = Math.max(best, down * along);
   }
-  return best;
+  return best * (1 - gone);
 }
 // Whitewater keeps to the shoulder beside it (built waves; the user, 2026-11-30: where a section closed out up to a shoulder that
 // backs off, the whitewater stood beside the shoulder's wall with a cliff between them, the wall's edge standing up out of it). Along

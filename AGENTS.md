@@ -470,11 +470,15 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   slight bulge. Ridden (rider.js, `r.faceLip`): in its band the whitewater's pull at FACE_LIP.drag (0.35) of its strength, a
   check that never takes you (Haleiwa's pump bot: 1.4 s in them, 22.6 vs 23.2 mph). v1 payloads none. `FACE_LIP.on = 0`
   turns them off. ~0.02 ms a frame. `node test/face-lips.mjs`.
-  **Step 2b, feathering on every built wave:** wave.js `featherAt` per slice (x1.35 where it spills, ~x1 on a wall, x0.27 on a
-  barrel, times `WAVE.feather`, default 1; Haleiwa's 1.5), the shader reading it per slice instead of the one W.feather (other
-  waves get their own `feather` per slice). The slice data is 3 vec4s (mesh.js `SLICE_STRIDE` 12: [xs, phase, shape, size],
-  [phase2, blend, lean, faceLip], [feather, free x3]). The curtain (a stretch pitching at once) already comes from the 4 m
-  leads. Note: the shader source is a JS template string, so no backticks in its comments.
+  **Step 2b (2026-11-30, the user):** the crest feathering (Haleiwa's `W.feather`, 2026-11-29) is taken out, for the face lips.
+  Face lips keep coming down: once broken out to their depth the water carries on down the face at FACE_LIP.fall (0.45 of the
+  face a second), gathering pace (accel 1.2/s^2), to the bottom, building as it goes (the shader's bulge grows with it, thickest
+  at the leading edge), fading as the curl's whitewater reaches it (phase 0.1-0.6, in faceLipAt). The slice data is 3 vec4s
+  (mesh.js `SLICE_STRIDE` 12; the third free for step 3's bend). The curtain (a stretch pitching at once) already comes from the
+  4 m leads. Note: the shader source is a JS template string, so no backticks in its comments.
+  **The end of a built wave:** past its stretch (wave.js profileAt) every value holds its last reading but the curl's speed and a
+  section's lead, which fade over 30 m. Dropping them to 0 stopped Haleiwa's curl dead at its end for ~1 s (its inside breaks
+  ~1.4 s ahead) and lurched it on (0.36 m a frame); xi dropping to 0 also took the lean off in one step. `node test/built-end.mjs`.
   `src/waves/built.js` (hidden: in the picker only while you're on it, with "✎ Edit your break" back to the builder):
   Raglan+'s wave and riding, scaled to the breakers (scale 1.25 x H / 3.5 m), a right = `dir: -1`, regular foot, driven by
   the profile (wave.js `ridges.profile`, `profileAt`): looped, the last 20-30 m crossfade into the start (smoothstep) and

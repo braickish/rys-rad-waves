@@ -24,28 +24,37 @@ check(ch.crumbly === 0 && ch.barrel === 0 && ch.wall > 0.3, 'on a thick, steep w
 // along Haleiwa's ride
 function survey() {
   applyBuilt(RIDE); R.useWave('built'); S.seedSea(1); S.nextWave();
-  const seen = new Set(), log = []; let maxD = 0, maxAhead = -Infinity, gpuOk = true;
+  const seen = new Set(), log = [], last = new Map(); let maxD = 0, maxAhead = -Infinity, gpuOk = true, stops = 0, firstD = [];
   const slices = slicePhases();
   for (let t = 0; t < 30 && !W.RIDE.done; t += dt) {
     S.stepSea(dt);
     for (let xs = -3; xs <= 25; xs += 0.5) {
-      const d = W.phaseAt(xs) < 0.6 ? W.faceLipAt(xs) : 0; if (!(d > 0)) continue;
+      const d = W.faceLipAt(xs); if (!(d > 0)) continue;
       maxD = Math.max(maxD, d); maxAhead = Math.max(maxAhead, xs);
       seen.add(Math.floor((W.RIDGE.c + xs) / (W.FACE_LIP.cell * (W.WAVE.sizeK || 1))));
     }
+    // (the same spots of reef, frame to frame: once broken out, the water keeps coming down until the curl's whitewater
+    // reaches it, never stopping or drawing back up)
+    for (let X = Math.ceil(W.RIDGE.c); X <= W.RIDGE.c + 20; X += 1) {
+      const xs = X - W.RIDGE.c, s = W.phaseAt(xs), d = W.faceLipAt(xs, s), p = last.get(X);
+      if (s < 0.1 && d > 0 && p != null && p.s < 0.1 && d < p.d - 1e-9) stops++;
+      if (d > 0 && p == null) firstD.push(d);
+      last.set(X, { d, s });
+    }
     if (Math.round(t / dt) % 20 === 0) {
       slicePhases(slices);
-      for (let i = 0; i < slices.length / N; i++) { const x = slices[i * N], s = W.phaseAt(x), d = s < 0.6 ? W.faceLipAt(x) : 0; if (Math.abs(slices[i * N + 7] - d) > 1e-5) gpuOk = false; }
+      for (let i = 0; i < slices.length / N; i++) { const x = slices[i * N], d = W.faceLipAt(x); if (Math.abs(slices[i * N + 7] - d) > 1e-5) gpuOk = false; }
       log.push(W.RIDGE.c.toFixed(1));
     }
   }
-  return { seen: [...seen].sort((a, b) => a - b), maxD, maxAhead, gpuOk, log: log.join() };
+  return { seen: [...seen].sort((a, b) => a - b), maxD, maxAhead, gpuOk, stops, log: log.join() };
 }
 const a = survey(), b = survey();
 const k = W.WAVE.sizeK || 1;
-console.log(`Haleiwa: face lips at ${a.seen.length} spots along the reef (cells ${a.seen.join(', ')}), down to ${(a.maxD * 100).toFixed(0)}% of the face, as far as ${a.maxAhead.toFixed(1)} m ahead of the curl`);
+console.log(`Haleiwa: face lips at ${a.seen.length} spots along the reef (cells ${a.seen.join(', ')}), the water down to ${(a.maxD * 100).toFixed(0)}% of the face, as far as ${a.maxAhead.toFixed(1)} m ahead of the curl`);
 check(a.seen.length >= 4, 'some along the ride');
-check(a.maxD <= W.FACE_LIP.depth[1] + 1e-9 && a.maxD >= 0.3, `a quarter to half way down the face (at most ${W.FACE_LIP.depth[1]})`);
+check(a.maxD > 0.8 && a.maxD <= 1, 'then keeps coming down the face, to near the bottom');
+check(a.stops === 0, `never stops part way or draws back up before the curl gets there (${a.stops} frames where one did)`);
 check(a.maxAhead <= (W.FACE_LIP.lead[1] + W.FACE_LIP.width[1] / 2 + W.FACE_LIP.ends) * k + 0.5, 'only just ahead of the curl (its lead and half its width at most)');
 check(a.gpuOk, 'drawn: the GPU\'s slice data carries the same face lips');
 check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the reef, seeded: a replay is the same wave)');
@@ -72,21 +81,7 @@ const on = ride(1), off = ride(0);
 console.log(`pump bot: with face lips ${on.t.toFixed(1)} s, ${on.inLip.toFixed(2)} s in them, avg ${on.avg.toFixed(1)} mph, ${on.how}; without ${off.t.toFixed(1)} s, avg ${off.avg.toFixed(1)} mph, ${off.how}`);
 check(on.inLip > 0, 'the rider rides through some');
 check(!/lip|whitewater/i.test(on.how) || /whitewater/i.test(off.how), 'never the face lips that take you');
-check(on.avg > off.avg - 2 && on.avg <= off.avg + 0.5, 'a check: a little slower at most (within 2 mph on average)');
-
-// the crest's feathering (wave.js featherAt): every built wave by how it breaks; the GPU gets it per slice
-{
-  applyBuilt(RIDE); R.useWave('built'); S.seedSea(1); S.nextWave();
-  for (let t = 0; t < 8; t += dt) S.stepSea(dt);
-  const slices = slicePhases(); let gpu = true;
-  for (let i = 0; i < slices.length / N; i++) if (Math.abs(slices[i * N + 8] - W.featherAt(slices[i * N])) > 1e-5) gpu = false;
-  const P = W.WAVE.ridges.profile, keep = P.map((p) => p.xi);
-  const at = (xi) => { P.forEach((p) => { p.xi = xi; }); return W.featherAt(5); };
-  const f = { spill: at(0.4), wall: at(1.1), barrel: at(2.2) }; P.forEach((p, i) => { p.xi = keep[i]; });
-  console.log(`feathering (Your break's default, x1): spilling ${f.spill.toFixed(2)}, wall ${f.wall.toFixed(2)}, barrel ${f.barrel.toFixed(2)}`);
-  check(f.spill > f.wall && f.wall > f.barrel && f.barrel > 0 && f.spill <= 1.4 && Math.abs(f.wall - 1) < 0.1, 'feathering: most where it spills, least on a barrel, a wall about the wave\'s own');
-  check(gpu, 'feathering: the GPU\'s slice data carries it');
-}
+check(Math.abs(on.avg - off.avg) < 2, 'a check, not a stop: about the same pace over the ride (within 2 mph on average; the line the bot takes changes with them)');
 
 // a v1 payload: none
 applyBuilt({ v: 1, mode: 'full', side: 'right', length: 200, base: 7.6, H: 2.4, c: 5, profile: [0, 50, 100, 150, 200].map((s) => ({ s, peel: 7.6, k: 0, H: 2.4, c: 5, u: 1 })) });

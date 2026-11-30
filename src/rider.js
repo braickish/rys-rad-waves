@@ -1443,7 +1443,7 @@ function stepSurf(r, input, dt) {
     target += (Math.min(vFm, target) - target) * foamW;
     // (a face lip breaking out across the face where you're riding, wave.js faceLipAt: a check, the whitewater's pull for the
     // moment you're in its band (the top `fl` of the face), never one that takes you)
-    const fl = phaseAt(r.xs) < 0.6 ? faceLipAt(r.xs) : 0;
+    const fl = faceLipAt(r.xs);
     r.faceLip = fl > 0 ? 1 - sstep(fl - 0.1, fl + 0.02, 1 - height) : 0;
     if (r.faceLip > 0) target += (Math.min(vFm, target) - target) * FACE_LIP.drag * r.faceLip;
   }

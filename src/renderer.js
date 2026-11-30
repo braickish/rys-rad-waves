@@ -82,7 +82,6 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     f[4] = TABLE.sMin; f[5] = TABLE.sMax; f[6] = SCALE; f[7] = WAVE.turquoise || 0; // (clear, shallow water: Queens)
     f[8] = WAVE.green || 0; // (cold, green water: Raglan)
     f[11] = WAVE.ridges ? 1 : 0; // (Raglan+: the shape blends per slice by the reef ridge, shaders.js tableAt)
-    f[13] = WAVE.feather || 0; // (bits of lip feathering white along the crest ahead of the curl: Haleiwa, shaders.js)
     f[12] = WAVE.tubeScale ? 2 : WAVE.tube ? 1 : 0; // (a barrel: lumpy whitewater only once its tube has collapsed; 2: per slice, a built wave's shape)
     device.queue.writeBuffer(waterInfoBuf, 0, b);
   };

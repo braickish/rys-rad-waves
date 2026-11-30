@@ -65,13 +65,11 @@ here is the lip models.
 **2a done (2026-11-30): face lips** (wave.js faceLipAt; test/face-lips.mjs; SIM_VERSION 32): patches held to the reef, a
 quarter to half way down the face, 1.5-6.5 m ahead of the curl, 4-10 m wide, scalloped and dripping edge, lace below; a check to
 ride through.
-**2b done (2026-11-30):** the feathering crest on every built wave (wave.js featherAt, per slice on the GPU: x1.35 where it
-spills, ~x1 on a wall, x0.27 on a barrel, x `WAVE.feather`; Haleiwa's 1.5 kept for its wall). The slice data is 3 vec4s now
-(mesh.js SLICE_STRIDE 12), one free slot pair for step 3's bend.
-**The curtain needs nothing of its own:** with the 4 m profile, a section whose lead is flat along a stretch breaks all at once,
-white the full height of the face with a near-vertical edge at the open wall (checked on the builder test's pinnacle reef,
-haleiwa-section-3.jpg's look). **The reef step** already picks the heaviest lip (shape 4, the ledge, loop.js shapeIndex), and
-lace drifting behind a face lip is covered by the curl's own whitewater within a second; left unless the user asks.
+**2b (2026-11-30, the user):** feathering taken out ("lets take out the earlier feathering across the lip ... and keep improving
+this approach"); face lips keep coming down the face to the bottom and build as they go ("water doesn't just stop like that ... it
+doesn't thin as it goes since the water keeps building"). Also the end of Haleiwa: no stop and lurch past the stretch's end
+(test/built-end.mjs). SIM_VERSION 33. The curtain needs nothing of its own (a stretch with a flat lead breaks at once, white the
+full height, checked on the builder test's pinnacle); the reef step already picks the heaviest lip (the ledge shape).
 
 Builder: find each stretch that breaks ahead (`e` over the threshold) and describe it: where it starts and ends, its
 lead, the shape of its lead along the line (peaked in the middle: a peak that throws and opens both ways; flat and wide:
