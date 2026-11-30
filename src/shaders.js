@@ -614,11 +614,12 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
 }
 `;
 
-// The scene's depth at half resolution, for the mist layer (?mistlayer): each pixel the nearest of the 2x2 below it (sample 0
-// of each), so no mist shows through the surfer or the wave; it stops at most a pixel short of their edges, which the layer's
+// The scene's depth at the layer's resolution, for the mist layer (?mistlayer): each pixel the nearest of the DIV x DIV below it
+// (sample 0 of each), so no mist shows through the surfer or the wave; it stops at most a pixel short of their edges, which the layer's
 // smooth filtering back up softens. Then the mist is depth-tested by the GPU itself, with no lookups of its own.
 export const mistDepthWGSL = /* wgsl */ `
 @group(0) @binding(0) var sceneDepth: texture_depth_multisampled_2d;
+override DIV: i32 = 2; // (the layer's pixels are DIV x DIV of the scene's: 2 half resolution, 4 quarter)
 struct VO { @builtin(position) pos: vec4f };
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {
   var o: VO;
@@ -628,9 +629,9 @@ struct VO { @builtin(position) pos: vec4f };
 }
 @fragment fn fs(i: VO) -> @builtin(frag_depth) f32 {
   let dim = vec2i(textureDimensions(sceneDepth)) - vec2i(1);
-  let base = vec2i(floor(i.pos.xy)) * 2;
+  let base = vec2i(floor(i.pos.xy)) * DIV;
   var d = 1.0;
-  for (var k = 0; k < 4; k++) { d = min(d, textureLoad(sceneDepth, min(base + vec2i(k & 1, k >> 1), dim), 0)); }
+  for (var y = 0; y < DIV; y++) { for (var x = 0; x < DIV; x++) { d = min(d, textureLoad(sceneDepth, min(base + vec2i(x, y), dim), 0)); } }
   return d;
 }
 `;
@@ -640,6 +641,7 @@ struct VO { @builtin(position) pos: vec4f };
 export const mistCompositeWGSL = /* wgsl */ `
 @group(0) @binding(0) var mist: texture_2d<f32>;
 @group(0) @binding(1) var smp: sampler;
+override DIV: f32 = 2.0;
 struct VO { @builtin(position) pos: vec4f };
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {
   var o: VO;
@@ -648,7 +650,7 @@ struct VO { @builtin(position) pos: vec4f };
   return o;
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
-  return textureSampleLevel(mist, smp, i.pos.xy / (2.0 * vec2f(textureDimensions(mist))), 0.0);
+  return textureSampleLevel(mist, smp, i.pos.xy / (DIV * vec2f(textureDimensions(mist))), 0.0);
 }
 `;
 

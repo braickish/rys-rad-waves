@@ -33,7 +33,9 @@ function orientTriangles(v) {
 // opts.mistLayer (?mistlayer): draw the whitewater mist into a half-resolution layer and lay it back over the frame (2026-11-29:
 // the mist's thousands of overlapping soft blobs were nearly all the GPU's time on a laptop on battery).
 // opts.timing (?perf): measure each pass on the GPU itself (timestamp queries, where the browser offers them), in gpuTimes.
+// (mistLayer: false, or how many of the scene's pixels each of the layer's spans across and down: 2 half resolution, 4 quarter)
 export async function createRenderer(canvas, { mistLayer = false, timing = false } = {}) {
+  const DIV = mistLayer ? (mistLayer === 4 ? 4 : 2) : 0;
   if (!navigator.gpu) throw new Error('no-webgpu');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('no-webgpu');
@@ -182,7 +184,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
   const mistDepthPipe = mistLayer ? device.createRenderPipeline({
     layout: 'auto',
     vertex: { module: mdMod, entryPoint: 'vs' },
-    fragment: { module: mdMod, entryPoint: 'fs', targets: [] },
+    fragment: { module: mdMod, entryPoint: 'fs', constants: { DIV }, targets: [] },
     primitive: { topology: 'triangle-list' },
     depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' },
   }) : null;
@@ -190,7 +192,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
   const compPipe = mistLayer ? device.createRenderPipeline({
     layout: 'auto',
     vertex: { module: compMod, entryPoint: 'vs' },
-    fragment: { module: compMod, entryPoint: 'fs', targets: [{ format, blend: premult }] },
+    fragment: { module: compMod, entryPoint: 'fs', constants: { DIV }, targets: [{ format, blend: premult }] },
     primitive: { topology: 'triangle-list' },
   }) : null;
   const mistSampler = mistLayer ? device.createSampler({ magFilter: 'linear', minFilter: 'linear' }) : null;
@@ -247,7 +249,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     depthTex = device.createTexture({ size: [w, h], sampleCount: SAMPLES, format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | (mistLayer ? GPUTextureUsage.TEXTURE_BINDING : 0) });
     if (mistLayer) {
       mistTex?.destroy(); mistDepth?.destroy();
-      const half = [Math.ceil(w / 2), Math.ceil(h / 2)];
+      const half = [Math.ceil(w / DIV), Math.ceil(h / DIV)];
       mistTex = device.createTexture({ size: half, format: MIST_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
       mistDepth = device.createTexture({ size: half, format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT });
       mistBG = device.createBindGroup({ layout: mistPipe.getBindGroupLayout(0), entries: [

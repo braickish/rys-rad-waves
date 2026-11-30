@@ -45,7 +45,11 @@ resolution. ?perf now reads the GPU's own time per frame with timestamp queries 
 the first pass's start to the last's end; per pass they overlap, each including waits on the one before, and summed to far more
 than the frame) and keeps running totals in window.__perfTotals for tests. Averaged over a 10 s headless ride at retina: Raglan
 29.7 ms a frame without the layer, 11.3 with the mist kinds in it, 4.4 with the lip spray too; Pipe ~9.6, Queens 2.8 (a
-quarter-resolution layer was tried: 10.0, barely better than half). `?size=1.75` (the reef this many times
+quarter-resolution layer was tried: 10.0, barely better than half). `?mistlayer=4`: the layer at a quarter resolution (`DIV`
+override in mistDepthWGSL / mistCompositeWGSL), to compare on the user's laptop (its GPU ~5x slower than headless here: scene
+alone 10 ms a frame, with the half-resolution layer 21 ms). Headless the two were too noisy to tell apart (1.6-8.5 ms a frame
+either way from ride to ride); at one same moment quarter read slower (11.7 vs 3.4 ms), maybe many more overlapping blobs
+blending onto each of its pixels. Looks: the fans a touch softer, edges fine. `?size=1.75` (the reef this many times
 bigger, for trying sizes; works with `?sim`): reef.js `sized()` scales the cross-section (`scale`), the
 lengths along the wave (`phase`, `pocket`, whitewater, `curlZone`, `startXs`), the peel and wave speeds by
 sqrt(size) (as sets do), the riding camera's distance (`WAVE.sizeK`) and when the barrel view ends. The barrel's
