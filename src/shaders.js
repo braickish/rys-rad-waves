@@ -89,7 +89,7 @@ struct VO {
   @location(3) lumpK: f32,
 };
 // The water surface, built from the cross-section table (see mesh.js).
-struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32 };
+struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, feather: f32 };
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
 @group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // [xs, phase, shape, size] per slice
@@ -294,6 +294,18 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   let streak = smoothstep(0.78, 0.95, noise(vec2f((ax + F.flow.x) * 0.6, (i.wpos.y + i.wpos.z) * 4.0)));
   let onFace = smoothstep(-1.5, -0.3, phase) * (1.0 - smoothstep(1.0, 1.4, phase)) * smoothstep(0.3, 1.5, i.wpos.y);
   foam = max(foam, streak * onFace * 0.18);
+  // Feathering (W.feather; 2026-11-29, Haleiwa: haleiwa-3/4.jpg in braickish/reference-images): bits of lip spilling white
+  // along the crest of the wall ahead of the curl: light all along, heavier in patches ~10-20 m long that come and go over a
+  // few seconds. They hold
+  // their place along the reef, so a patch spills, settles and spills again as the wave comes on;
+  // spilling over the tip and a little way down the face, ragged by the foam's noise. Strongest just ahead of the curl.
+  if (W.feather > 0.0) {
+    let fx0 = ax + F.flow.x; // (fixed along the reef: the scene follows the curl, the flow is how far it has peeled)
+    let fpatch = smoothstep(0.38, 0.62, noise(vec2f(fx0 * 0.07, t * 0.3)) * 0.75 + noise(vec2f(fx0 * 0.19 + 7.0, t * 0.55)) * 0.35);
+    let crestF = smoothstep(4.6, 5.2, tcol) * (1.0 - smoothstep(5.6 + 2.2 * fpatch * fn1, 8.2, tcol)) * smoothstep(0.5, 2.0, i.wpos.y); // (from over the tip down the face, further where a patch is heavier)
+    let ahead = smoothstep(-3.2, -1.8, phase) * (1.0 - smoothstep(-0.15, 0.1, phase));
+    foam = max(foam, clamp(W.feather * (0.3 + 0.7 * fpatch) * crestF * ahead * (0.45 + 0.9 * fn1) - 0.1, 0.0, 1.0)); // (a light feathering all along, heavier in the patches)
+  }
   // A hand dragging in the face (a stall by a steep face): white where it cuts the water, a short streak trailing behind it
   // (the water runs back past the hand as you go), broken up by the foam's noise (the user, 2026-11-23).
   if (F.hand.w > 0.01) {

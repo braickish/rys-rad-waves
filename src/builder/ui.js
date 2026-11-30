@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -775,6 +775,13 @@ const startPipeline = () => {
   Object.assign(state.swell, PIPELINE.swell); state.loop.a = state.loop.b = null; state.dirty = true;
 };
 $('pipeline').onclick = () => { startPipeline(); syncSwell(); showCoast(); showSel(); schedule(); };
+// Haleiwa (blocks.js HALEIWA: the V-shaped reef between the harbor channel and the west channel, laid out from the lidar; the
+// game's Haleiwa wave is this reef's right: test/haleiwa.mjs). Warm water.
+const startHaleiwa = () => {
+  state.coast = Object.assign(defaultCoast(), HALEIWA.coast); state.blocks = haleiwaPreset(); state.sel = null; state.water = 78;
+  Object.assign(state.swell, HALEIWA.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
+};
+$('haleiwa').onclick = () => { startHaleiwa(); syncSwell(); showCoast(); showSel(); schedule(); };
 $('reset').onclick = () => { state.coast = reefCoast(); showCoast(); state.blocks = dynamicPreset(); state.sel = null; state.dirty = true; showSel(); schedule(); };
 $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = true; showSel(); schedule(); };
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
@@ -786,6 +793,7 @@ restore();
 { const pk = Number(new URLSearchParams(location.search).get('pick')); if (pk > 0) { state.pick = pk; state.pickKey = null; } } // (?pick=1: open on the second wave, for testing)
 if (new URLSearchParams(location.search).get('preset') === 'stacked') { state.coast = reefCoast(); state.blocks = stackedPreset(); Object.assign(state.swell, { H: 3, T: 15, dir: 0 }); syncSwell(); state.dirty = true; } // (?preset=stacked: testing)
 if (new URLSearchParams(location.search).get('preset') === 'pipeline') startPipeline(); // (?preset=pipeline: testing)
+if (new URLSearchParams(location.search).get('preset') === 'haleiwa') startHaleiwa(); // (?preset=haleiwa)
 if (new URLSearchParams(location.search).get('preset') === 'beach') { state.coast = defaultCoast(); state.coast.face = 20; state.blocks = beachPreset(); state.swell.T = 12; syncSwell(); } // (?preset=beach: testing)
 { const q = new URLSearchParams(location.search).get('loop'); if (q) { state.loop.on = true; state.loop.side = q === 'left' ? 'left' : 'right'; } } // (?loop=right|left: start looped, for testing)
 syncSwell();

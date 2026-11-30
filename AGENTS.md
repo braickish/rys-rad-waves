@@ -15,7 +15,10 @@ It needs a WebGPU browser (recent Chrome/Edge, or Safari on macOS/iOS 26+).
 Waves (2026-11-17 names, after real waves): **Raglan** (`point`, the crumbling point; was "Mellow Point"), **Raglan+**
 (`raglanPlus`, Raglan with random faster sections; see below),
 **Pipe** (`reef`, the simulated barrel; was "Reef Barrel"), **Queens** (`queens`, a small longboard wave: a right, ridden regular foot; see below),
-**Trestles** (`trestles`, Lower Trestles: a right that changes as you ride it; see below). The title
+**Trestles** (`trestles`, Lower Trestles: a right that changes as you ride it; see below), **Haleiwa** (`haleiwa`, 2026-11-29,
+hidden until listed: the first wave driven by its own reef: the builder's Haleiwa preset (blocks.js HALEIWA, from the lidar;
+research/haleiwa), its right as DROP IN would hand it over (haleiwa-ride.js, regenerate with `WRITE=1 node test/haleiwa.mjs`),
+plus crest feathering ahead of the curl, shaders.js W.feather). The title
 screen (2026-11-25, the user) lands on three buttons, styled like DROP IN, with the demo surfer riding behind: **Free surf** (every break as the
 original pills, then your saved breaks the same way when signed in, and DROP IN; a saved break reloads with `?break=<id>&pick`,
 which boot.js loads without dropping in), **Build a reef** (builder.html) and **Compete live** (**Solo**: the waves, then

@@ -200,3 +200,35 @@ export function pipelinePreset(P = PIPELINE) {
     return [Object.assign(newBlock('peak', r.x, r.y), common, r.slope ? { slope: r.slope } : {}), ...arms];
   }));
 }
+
+// Haleiwa (the user, 2026-11-29: a Haleiwa wave, with a reef behind it so you can see what drives it). Laid out from the 2013
+// USACE lidar (research/haleiwa: the reef frame, origin on Ali'i Beach's waterline at 21.5937 N 158.1095 W, x' = 1250 - metres
+// offshore along bearing 330, y' = 520 + metres along the beach, + toward the harbor) and the usual descriptions (a rough,
+// V-shaped reef, the peak ~300 yards out, a right racing down the reef in thick sections to a shallow inside closeout, the
+// Toilet Bowl; the harbor channel on one side, a narrow channel on the other). The lidar shows a tongue of reef 2-5 m deep
+// between a deep channel to its west (8-12 m) and the harbor trough (12-16 m), shallowing toward the beach. In the builder's
+// model the raw lidar breaks in scattered crumbly pieces (its shape is buried in reef texture, as Pipeline's was), so it's
+// built from blocks fitted to it and tuned by a search (research/haleiwa search.mjs) for a long, makeable right with crumbly,
+// steep and pitching stretches along it: a peak on the tongue 320 m out (a 60 deg right arm, 280 m, 1:10; a short left), a
+// pinnacle on the arm 200 m in (the Toilet Bowl, 140 m out), the two channels as Channel blocks at the lidar's depths (~10 m
+// west, ~14 m the harbor's), deep water offshore and a gentle beach. In the model on the preset's swell (2.2 m, 15 s, straight
+// onto the reef): a hollow takeoff, a fast section, ~120 m of pitching wall at 11-20 mph, a softer, crumbly stretch, then the
+// inside closing out at once over the bowl (~220 m in all). 1.5 m: ~160 m, closing out the same way; 3 m: the right shortens
+// to ~80 m and a left off the peak takes over. The model's right wants the swell straight onto the reef (NNW-NW here); surf
+// guides call WNW-W best (a more westerly swell turns it into a left here): an open question.
+export const HALEIWA = {
+  coast: { face: 35, deep: true },
+  swell: { H: 2.2, T: 15, dir: 0 },
+  peak: { x: 930, y: 640, depth: 0.8, slope: '1:10', right: { angle: 60, length: 280, slope: '1:10' }, left: { angle: 45, length: 150, slope: '1:10' } },
+  extra: [
+    { type: 'pinnacle', x: 1103, y: 540, depth: 0.7 }, // (the Toilet Bowl: on the right arm's line, 200 m from the peak)
+    { type: 'channel', x: 950, y: 345, rot: 166, length: 240, size: 2.5, depth: 0.45 }, // (the narrow channel to the west, ~10 m)
+    { type: 'channel', x: 750, y: 870, rot: 14, length: 330, size: 2.5, depth: 0.62 }, // (the harbor channel, ~14 m)
+  ],
+};
+export function haleiwaPreset(P = HALEIWA) {
+  const k = P.peak, common = { depth: k.depth };
+  const pk = Object.assign(newBlock('peak', k.x, k.y), common, { slope: k.slope, angleR: k.right.angle, angleL: k.left.angle });
+  const arms = [[-1, k.right], [1, k.left]].map(([side, a]) => Object.assign(newBlock('arm', k.x, k.y), { side, ...a }, common));
+  return [pk, ...arms, ...P.extra.map((e) => Object.assign(newBlock(e.type, e.x, e.y), e))];
+}

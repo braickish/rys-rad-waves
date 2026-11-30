@@ -50,6 +50,10 @@ export const encodeBuilt = (data) => encodeURIComponent(btoa(unescape(encodeURIC
 
 // (hidden: not on the title screen's list). Shapes on a scale by how it breaks (plan step 3): crumbly (spilling), Raglan's
 // wall (a mild plunge), Raglan+'s section shape (pitching); the profile's `u` (0-2) places each spot on it.
+// createBuiltWave (2026-11-29, Haleiwa: a wave on the list driven by a reef of its own): a wave of this kind with its own id and
+// name (`props`), set up from a payload by its applyBuilt. This module's default is Your break (id 'built', the builder's DROP IN).
+// The body below is one function, left at its old indent.
+export function createBuiltWave(props = {}) {
 const wave = {
   ...raglanPlus, id: 'built', name: 'Your break', hidden: true,
   shapes: [KF_CRUMBLY, point.keyframes, KF_SECTION, KF_TUBE], // (the almond barrel the heaviest: the ledge dropped, the user, 2026-11-26)
@@ -94,7 +98,7 @@ const GUN = {
   softMax: 18, maxSpeed: 22, overBleed: 1.0, bleed: 0.4, maxAccelFast: 0.45, accelTaper: [9, 18], dropTerminal: 22,
   airs: false,
 };
-export function applyBuilt(data) {
+function applyBuilt(data) {
   delete wave.dir; delete wave.stance;
   // The size override (the surfable-waves plan step 1, the user, 2026-11-24: the swell drives the model, this scales the wave
   // you ride): the breakers x `scale`, and the wave's speeds (the curl's, the wave's, the leads in time) x sqrt(scale), as a
@@ -135,5 +139,10 @@ export function applyBuilt(data) {
   });
   return wave;
 }
+wave.applyBuilt = applyBuilt;
+return Object.assign(wave, props);
+}
+const yours = createBuiltWave();
+export const applyBuilt = (data) => yours.applyBuilt(data);
 applyBuilt(readBuilt());
-export default wave;
+export default yours;
