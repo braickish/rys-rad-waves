@@ -804,12 +804,10 @@ function onFloor(p) {
 function knot(az, ay, bz, by) {
   return Math.max(1e-4, Math.sqrt(Math.hypot(bz - az, by - ay)));
 }
-// d(height)/d(knot parameter) at control point j, as the centripetal Catmull-Rom has it, with the flats' rules (crPoint)
-function slopeY(c, j) {
+// d(height)/d(knot parameter) at control point j, as the centripetal Catmull-Rom has it, with the flats' rules (crPoint): from the
+// heights of j-1, j, j+1 and the knot spans either side of j (dA before, dB after; crPoint has them already)
+function slopeY(j, y0, y1, y2, dA, dB) {
   if (j === 1 || j === I.TROUGH) return 0;
-  const n = NP - 1, P = (q, k) => (q < 0 ? 2 * c[k] - c[2 + k] : q > n ? 2 * c[n * 2 + k] - c[(n - 1) * 2 + k] : c[q * 2 + k]);
-  const dA = knot(P(j - 1, 0), P(j - 1, 1), P(j, 0), P(j, 1)), dB = knot(P(j, 0), P(j, 1), P(j + 1, 0), P(j + 1, 1));
-  const y0 = P(j - 1, 1), y1 = P(j, 1), y2 = P(j + 1, 1);
   let m = (y1 - y0) / dA - (y2 - y0) / (dB + dA) + (y2 - y1) / dB;
   if (j === 2) { const r = (y1 - y0) / dA; m = r * m <= 0 ? 0 : Math.sign(m) * Math.min(Math.abs(m), 3 * Math.abs(r)); }
   // (the face's foot (13): the run out to the trough only goes down, never dips under it and comes back up (Fritsch-Carlson's
@@ -819,32 +817,31 @@ function slopeY(c, j) {
   if (j === I.FACE_LOW) { const r = (y2 - y1) / dB; m = r * m <= 0 ? 0 : Math.sign(m) * Math.min(Math.abs(m), 3 * Math.abs(r)); }
   return m;
 }
+const lerpK = (pa, pb, ta, tb, u) => ((tb - u) / (tb - ta)) * pa + ((u - ta) / (tb - ta)) * pb;
+// (the hottest function in the game: the lip table, the run-out and the floor rule read the curve ~100,000 times a frame. Each
+// knot span is worked out once and shared with the slopes, plain locals, no closures: the same arithmetic in the same order as
+// before (2026-11-29), so every point comes out bit for bit the same and recorded rides replay unchanged)
 export function crPoint(c, t, out) {
   const n = NP - 1;
   let i = Math.floor(t);
   if (i < 0) i = 0;
   if (i > n - 1) i = n - 1;
   const f = Math.min(1, Math.max(0, t - i));
-  const g = (j, k) => {
-    if (j < 0) return 2 * c[k] - c[2 + k];
-    if (j > n) return 2 * c[n * 2 + k] - c[(n - 1) * 2 + k];
-    return c[j * 2 + k];
-  };
-  const p0z = g(i - 1, 0), p0y = g(i - 1, 1);
-  const p1z = g(i, 0), p1y = g(i, 1);
-  const p2z = g(i + 1, 0), p2y = g(i + 1, 1);
-  const p3z = g(i + 2, 0), p3y = g(i + 2, 1);
+  // (points i-1 .. i+2; off either end, the end point mirrored)
+  const q = i * 2;
+  const p1z = c[q], p1y = c[q + 1], p2z = c[q + 2], p2y = c[q + 3];
+  const p0z = i < 1 ? 2 * c[0] - c[2] : c[q - 2], p0y = i < 1 ? 2 * c[1] - c[3] : c[q - 1];
+  const p3z = i + 2 > n ? 2 * c[n * 2] - c[(n - 1) * 2] : c[q + 4], p3y = i + 2 > n ? 2 * c[n * 2 + 1] - c[(n - 1) * 2 + 1] : c[q + 5];
+  const d01 = knot(p0z, p0y, p1z, p1y), d12 = knot(p1z, p1y, p2z, p2y), d23 = knot(p2z, p2y, p3z, p3y);
   const t0 = 0;
-  const t1 = t0 + knot(p0z, p0y, p1z, p1y);
-  const t2 = t1 + knot(p1z, p1y, p2z, p2y);
-  const t3 = t2 + knot(p2z, p2y, p3z, p3y);
+  const t1 = t0 + d01;
+  const t2 = t1 + d12;
+  const t3 = t2 + d23;
   const u = t1 + (t2 - t1) * f;
-  const l = (pa, pb, ta, tb) => ((tb - u) / (tb - ta)) * pa + ((u - ta) / (tb - ta)) * pb;
-  for (let k = 0; k < 2; k++) {
-    const P0 = k ? p0y : p0z, P1 = k ? p1y : p1z, P2 = k ? p2y : p2z, P3 = k ? p3y : p3z;
-    const A1 = l(P0, P1, t0, t1), A2 = l(P1, P2, t1, t2), A3 = l(P2, P3, t2, t3);
-    const B1 = l(A1, A2, t0, t2), B2 = l(A2, A3, t1, t3);
-    out[k] = l(B1, B2, t1, t2);
+  {
+    const A1 = lerpK(p0z, p1z, t0, t1, u), A2 = lerpK(p1z, p2z, t1, t2, u), A3 = lerpK(p2z, p3z, t2, t3, u);
+    const B1 = lerpK(A1, A2, t0, t2, u), B2 = lerpK(A2, A3, t1, t3, u);
+    out[0] = lerpK(B1, B2, t1, t2, u);
   }
   // The run out to the flats can't swing under them. Centripetal Catmull-Rom aimed the slope at the trough (14) from the face's
   // foot toward the far flats point and sagged up to ~0.7 below the trough past it; behind, where the low back of the wave turns
@@ -854,7 +851,11 @@ export function crPoint(c, t, out) {
   // steeper than its rise from the flats allows without dipping (Fritsch-Carlson's 3x). Nothing else moves.
   if (i <= 2 || i >= I.FACE_UP) { // (from the middle of the face (12) on: its foot's slope is limited, and the face above meets it smoothly)
     const f2 = f * f, f3 = f2 * f, h = t2 - t1;
-    out[1] = (2 * f3 - 3 * f2 + 1) * p1y + (f3 - 2 * f2 + f) * h * slopeY(c, i) + (-2 * f3 + 3 * f2) * p2y + (f3 - f2) * h * slopeY(c, i + 1);
+    out[1] = (2 * f3 - 3 * f2 + 1) * p1y + (f3 - 2 * f2 + f) * h * slopeY(i, p0y, p1y, p2y, d01, d12) + (-2 * f3 + 3 * f2) * p2y + (f3 - f2) * h * slopeY(i + 1, p1y, p2y, p3y, d12, d23);
+  } else {
+    const A1 = lerpK(p0y, p1y, t0, t1, u), A2 = lerpK(p1y, p2y, t1, t2, u), A3 = lerpK(p2y, p3y, t2, t3, u);
+    const B1 = lerpK(A1, A2, t0, t2, u), B2 = lerpK(A2, A3, t1, t3, u);
+    out[1] = lerpK(B1, B2, t1, t2, u);
   }
   return out;
 }
