@@ -259,6 +259,76 @@ export function sizeFor(xs, s) {
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
   return 1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm));
 }
+// Whitewater keeps to the shoulder beside it (built waves; the user, 2026-11-30: where a section closed out up to a shoulder that
+// backs off, the whitewater stood beside the shoulder's wall with a cliff between them, the wall's edge standing up out of it). Along
+// the wave, no point of the water drawn may fall more than SHOULDER_DROP m per m (half a foot every ten feet) below the shoulder's: near
+// one, whitewater is drawn (and ridden) as its own stage blended, point by point, toward the stage the shoulder stands at, just enough
+// (shoulderBlend: { s2, w } per spot; controlPoints, and the GPU's water, mesh.js slicePhases). Still a little lower, and white,
+// going away from it, but smooth. A shoulder is water that stands unbroken and breaks later than a curl at the wave's own pace would
+// get there from the whitewater, fully at the time a lip takes to land (phase LIP_LANDS) later: a curl slowing to a stop at
+// a shoulder that backs off, or a section closed out beside one. Not the wave at a moving curl and the lip it throws: whitewater falls from those through the breaking stages,
+// as it always has. Only broken water is blended (eased in over phases SHOULDER_BROKEN). Worked out once per
+// moment on a grid along the wave (every SB_DX m from SB_X0 to SB_X1), against the nearest shoulder each way.
+const SHOULDER_DROP = 0.05, SHOULDER_BROKEN = [0, 0.3], LIP_LANDS = 1.3, SB_DX = 2, SB_X0 = -240, SB_X1 = 260;
+const SB_N = Math.round((SB_X1 - SB_X0) / SB_DX) + 1;
+const SB = { s: new Float64Array(SB_N), u: new Float64Array(SB_N), tb: new Float64Array(SB_N), s2: new Float64Array(SB_N), w: new Float64Array(SB_N), t: NaN, c: NaN, size: NaN, ver: -1, on: false };
+const _sbA = new Float64Array(NP * 2), _sbB = new Float64Array(NP * 2), _sbC = new Float64Array(NP * 2);
+const landed = (s) => smooth(Math.min(1, Math.max(0, (s - SHOULDER_BROKEN[0]) / (SHOULDER_BROKEN[1] - SHOULDER_BROKEN[0]))));
+// (the points of the wave's shape at u on its shape scale (a set, fractional), at phase s, size 1: the keyframes' own, without the
+// run-out to the flats, which is the same either side and cost ~10x as much)
+function shapePoints(u, s, out) {
+  const i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
+  kfPoints(SHAPES[i], s, out, 1, true);
+  if (w > 1e-4) { kfPoints(SHAPES[i + 1], s, _sbC, 1, true); for (let q = 0; q < NP * 2; q++) out[q] += (_sbC[q] - out[q]) * w; }
+  return out;
+}
+function updateShoulderBlend() {
+  SB.t = RIDE.time; SB.c = RIDGE.c; SB.size = SIZE; SB.ver = SHAPE.ver;
+  SB.on = !!(WAVE.built && WAVE.ridges && WAVE.ridges.profile && SHAPES.length > 1);
+  if (!SB.on) return;
+  const { s: S, u: U, tb: TB, s2: S2, w: Wt } = SB;
+  const vRef = Math.max(0.5, WAVE.peelSpeed * Math.sqrt(SIZE)), tLand = LIP_LANDS * WAVE.phase.behind / vRef;
+  for (let i = 0; i < SB_N; i++) {
+    const xs = SB_X0 + i * SB_DX, s = phaseAt(xs);
+    S[i] = s; U[i] = shapeSet(shapeU(xs)); S2[i] = s; Wt[i] = 0; TB[i] = breaksAtBuilt(RIDGE.c + xs);
+  }
+  // (unbroken spot j is a shoulder to whitewater spot i when it breaks later than a curl at the wave's own pace would get from one to
+  // the other: fully at a lip's landing time later. Each whitewater spot against the nearest such shoulder each way,
+  // within reach: blended toward its stage by w, so the difference left at any point of the water, (1 - w) x the most any point
+  // differs, is at most SHOULDER_DROP x the distance)
+  const reach = Math.round(6 / SHOULDER_DROP / SB_DX); // (no wave differs by more than ~6 m: past that no shoulder is near enough to matter)
+  for (let i = 0; i < SB_N; i++) {
+    const li = landed(S[i]); if (!(li > 0)) continue;
+    for (const dir of [1, -1]) {
+      for (let n = 1; n <= reach; n++) {
+        const j = i + dir * n; if (j < 0 || j >= SB_N) break;
+        if (!(S[j] < 0)) continue;
+        const d = n * SB_DX, late = (TB[j] - TB[i]) - d / vRef;
+        const ws = smooth(Math.min(1, Math.max(0, late / tLand))); if (!(ws > 0)) continue;
+        const scale = SCALE * sizeFor(SB_X0 + i * SB_DX, S[i]);
+        shapePoints(U[i], S[i], _sbA); shapePoints(U[i], S[j], _sbB);
+        let dy = 0; for (let q = 0; q < NP; q++) dy = Math.max(dy, Math.abs(_sbB[q * 2 + 1] - _sbA[q * 2 + 1]) * scale);
+        if (dy > SHOULDER_DROP * d) { const w = ws * li * (1 - SHOULDER_DROP * d / dy); if (w > Wt[i]) { Wt[i] = w; S2[i] = S[j]; } }
+        break;
+      }
+    }
+  }
+}
+// The blend at xs: { s2, w } (the shoulder's stage, and how far toward it), or null.
+const _sbOut = { s2: 0, w: 0 };
+export function shoulderBlend(xs) {
+  if (SB.t !== RIDE.time || SB.c !== RIDGE.c || SB.size !== SIZE || SB.ver !== SHAPE.ver) updateShoulderBlend();
+  if (!SB.on) return null;
+  const g = (xs - SB_X0) / SB_DX; if (g < 0 || g > SB_N - 1) return null;
+  const i = Math.min(SB_N - 2, Math.floor(g)), f = g - i, wa = SB.w[i], wb = SB.w[i + 1];
+  if (!(wa > 0) && !(wb > 0)) return null;
+  // (the stage: the weighted one of the two grid spots that blend; the weight eased between them)
+  _sbOut.w = wa + (wb - wa) * f;
+  _sbOut.s2 = wa * (1 - f) + wb * f > 0 ? (SB.s2[i] * wa * (1 - f) + SB.s2[i + 1] * wb * f) / (wa * (1 - f) + wb * f) : SB.s2[i];
+  return _sbOut.w > 1e-4 ? _sbOut : null;
+}
+// (for tests: along the wave, each grid spot's phase, the shoulder stage it's blended toward and how far)
+export function shoulderDebug() { shoulderBlend(0); return { x0: SB_X0, dx: SB_DX, on: SB.on, s: Array.from(SB.s), s2: Array.from(SB.s2), w: Array.from(SB.w) }; }
 export function ridgeAt(xs) {
   if (!WAVE.ridges) return 0;
   if (WAVE.ridges.profile) return profileAt('k', RIDGE.c + xs);
@@ -611,7 +681,7 @@ function wallAheadPhase(xs, s) {
   return g <= -soft ? s : g >= soft ? sh : s + (g + soft) * (g + soft) / (4 * soft);
 }
 // Control points for a phase, as a Float64Array [z0, y0, z1, y1, ...], scaled.
-const _cpB = new Float64Array(NP * 2);
+const _cpB = new Float64Array(NP * 2), _cpS = new Float64Array(NP * 2);
 export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, xs) {
   // (a wave with `ridges`, Raglan+: the plain shape blended toward the section shape by the reef ridge under xs)
   if (WAVE.ridges && xs !== undefined && SHAPE.a === SHAPE.b) {
@@ -619,6 +689,13 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
     const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
     kfPoints(SHAPES[i], s, out, scale);
     if (w > 1e-4) { kfPoints(SHAPES[i + 1], s, _cpB, scale); for (let q = 0; q < NP * 2; q++) out[q] += (_cpB[q] - out[q]) * w; }
+    // (whitewater beside a shoulder: blended toward the shoulder's stage, shoulderBlend above)
+    const sb = WAVE.built ? shoulderBlend(xs) : null;
+    if (sb) {
+      kfPoints(SHAPES[i], sb.s2, _cpS, scale);
+      if (w > 1e-4) { kfPoints(SHAPES[i + 1], sb.s2, _cpB, scale); for (let q = 0; q < NP * 2; q++) _cpS[q] += (_cpB[q] - _cpS[q]) * w; }
+      for (let q = 0; q < NP * 2; q++) out[q] += (_cpS[q] - out[q]) * sb.w;
+    }
     // (a built wave's size along its stretch. Behind the curl, as the whitewater ages (phase 1.3 -> 3), it eases to the ride's own
     // size (1): at the curl the wave stands up at its local size, but further back the local size kept reshaping the bore's foam
     // apron over the flats, a bump along the broken part where the wave that broke there was bigger; the user, 2026-11-24)

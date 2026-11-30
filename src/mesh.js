@@ -1,7 +1,7 @@
 // Geometry: the water's cross-section table, a lip lookup table for the GPU
 // particle emitters, and simple primitives for the surfer and board.
 
-import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet } from './wave.js';
+import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend } from './wave.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -67,12 +67,16 @@ export function buildWaterIndices() {
   return idx;
 }
 
-// Each slice's position and its phase right now: [xs, phase] pairs.
-// [xs, phase, shape, size] per slice (shape: the place on a `ridges` wave's shape scale, Raglan+ plain -> section, a built
-// wave crumbly -> wall -> section by how it breaks; size: a
-// built wave's size along its stretch, 1 elsewhere)
-export function slicePhases(out = new Float32Array(WATER_XS.length * 4)) {
-  for (let i = 0; i < WATER_XS.length; i++) { const x = WATER_XS[i]; out[i * 4] = x; out[i * 4 + 1] = phaseAt(x); out[i * 4 + 2] = shapeSet(shapeU(x)); out[i * 4 + 3] = sizeFor(x, out[i * 4 + 1]); } // (eased behind the curl, as wave.js controlPoints)
+// Each slice's position and its phase right now, two vec4s per slice: [xs, phase, shape, size] (shape: the place on a `ridges`
+// wave's shape scale, Raglan+ plain -> section, a built wave crumbly -> wall -> section by how it breaks; size: a built wave's
+// size along its stretch, 1 elsewhere), then [phase2, blend, 0, 0]: whitewater beside a shoulder drawn blended toward the
+// shoulder's stage (wave.js shoulderBlend; blend 0 elsewhere).
+export function slicePhases(out = new Float32Array(WATER_XS.length * 8)) {
+  for (let i = 0; i < WATER_XS.length; i++) {
+    const x = WATER_XS[i], s = phaseAt(x), sb = WAVE.built ? shoulderBlend(x) : null, k = i * 8;
+    out[k] = x; out[k + 1] = s; out[k + 2] = shapeSet(shapeU(x)); out[k + 3] = sizeFor(x, s); // (eased behind the curl, as wave.js controlPoints)
+    out[k + 4] = sb ? sb.s2 : s; out[k + 5] = sb ? sb.w : 0; out[k + 6] = 0; out[k + 7] = 0;
+  }
   return out;
 }
 

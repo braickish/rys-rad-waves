@@ -92,7 +92,7 @@ struct VO {
 struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, feather: f32 };
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
-@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // [xs, phase, shape, size] per slice
+@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, 0, 0] (mesh.js slicePhases)
 
 fn tableSet(si: u32, s: f32, j: u32) -> vec4f {
   let f = clamp((s - W.sMin) / (W.sMax - W.sMin), 0.0, 1.0) * f32(W.rows - 1u);
@@ -115,9 +115,17 @@ fn tableAt(s: f32, j: u32, ridge: f32) -> vec4f {
   return mix(a, tableSet(W.setB, s, j), W.blend);
 }
 // Surface point for slice i, column j.
-fn surfacePoint(i: u32, j: u32) -> vec3f {
-  let sl = slices[i];
+// (whitewater beside a shoulder: blended toward the shoulder's stage, phase2, by blend; wave.js shoulderBlend)
+fn sliceAt(i: u32, j: u32) -> vec4f {
+  let sl = slices[i * 2u];
   let e = tableAt(sl.y, j, sl.z);
+  let sb = slices[i * 2u + 1u];
+  if (sb.y <= 0.0) { return e; }
+  return mix(e, tableAt(sb.x, j, sl.z), sb.y);
+}
+fn surfacePoint(i: u32, j: u32) -> vec3f {
+  let sl = slices[i * 2u];
+  let e = sliceAt(i, j);
   if (j == 0u || j == W.cols - 1u) { return vec3f(sl.x, 0.0, e.x); }
   let sz = select(1.0, sl.w, sl.w > 0.0); // (a built wave's size along its stretch, eased behind the curl: wave.js sizeFor)
   // (the trough's depth isn't scaled: the flats in front are the fixed reference, as wave.js controlPoints keeps point 14's
@@ -142,8 +150,8 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
     let tx = surfacePoint(i1, j) - surfacePoint(i0, j);
     n = normalize(cross(tu, tx));
   }
-  let sl = slices[i];
-  let e = tableAt(sl.y, j, sl.z);
+  let sl = slices[i * 2u];
+  let e = sliceAt(i, j);
   let foam = e.z; // (older whitewater goes patchy in the fragment shader, by phase, instead of fading by distance)
   // Broken whitewater is lumpy (2026-11-23): the surface bumps in and out along its normal, the lumps tumbling toward
   // the shore down the bore's front.
