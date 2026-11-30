@@ -1,7 +1,7 @@
 // Geometry: the water's cross-section table, a lip lookup table for the GPU
 // particle emitters, and simple primitives for the surfer and board.
 
-import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend, leanAt, faceLipAt } from './wave.js';
+import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend, leanAt, faceLipAt, featherAt } from './wave.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -71,11 +71,14 @@ export function buildWaterIndices() {
 // wave's shape scale, Raglan+ plain -> section, a built wave crumbly -> wall -> section by how it breaks; size: a built wave's
 // size along its stretch, 1 elsewhere), then [phase2, blend, 0, 0]: whitewater beside a shoulder drawn blended toward the
 // shoulder's stage (wave.js shoulderBlend; blend 0 elsewhere).
-export function slicePhases(out = new Float32Array(WATER_XS.length * 8)) {
+// Per slice, SLICE_STRIDE floats (3 vec4s): [xs, phase, shape, size], [phase2, blend, lean, faceLip], [feather, 0, 0, 0]
+export const SLICE_STRIDE = 12;
+export function slicePhases(out = new Float32Array(WATER_XS.length * SLICE_STRIDE)) {
   for (let i = 0; i < WATER_XS.length; i++) {
-    const x = WATER_XS[i], s = phaseAt(x), sb = WAVE.built ? shoulderBlend(x) : null, k = i * 8;
+    const x = WATER_XS[i], s = phaseAt(x), sb = WAVE.built ? shoulderBlend(x) : null, k = i * SLICE_STRIDE;
     out[k] = x; out[k + 1] = s; out[k + 2] = shapeSet(shapeU(x)); out[k + 3] = sizeFor(x, s); // (eased behind the curl, as wave.js controlPoints)
     out[k + 4] = sb ? sb.s2 : s; out[k + 5] = sb ? sb.w : 0; out[k + 6] = leanAt(x, s); out[k + 7] = s < 0.6 ? faceLipAt(x) : 0; // (6: how steep within its shape, wave.js leanAt; 7: a face lip, how far down the face, wave.js faceLipAt)
+    out[k + 8] = featherAt(x); out[k + 9] = 0; out[k + 10] = 0; out[k + 11] = 0; // (8: the crest's feathering ahead of the curl, wave.js featherAt)
   }
   return out;
 }

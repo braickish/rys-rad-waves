@@ -87,13 +87,13 @@ struct VO {
   @location(1) n: vec3f,
   @location(2) attr: vec4f,
   @location(3) lumpK: f32,
-  @location(4) fl: vec2f, // (a face lip: x how far down the face it has broken, y how far down the face this point is (0 crest, 1 trough))
+  @location(4) fl: vec3f, // (a face lip: x how far down the face it has broken, y how far down the face this point is (0 crest, 1 trough); z the crest's feathering here, wave.js featherAt)
 };
 // The water surface, built from the cross-section table (see mesh.js).
 struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, feather: f32 };
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
-@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, 0] (mesh.js slicePhases)
+@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, faceLip], [feather, 0, 0, 0] (mesh.js slicePhases)
 
 fn tableSet(si: u32, s: f32, j: u32) -> vec4f {
   let f = clamp((s - W.sMin) / (W.sMax - W.sMin), 0.0, 1.0) * f32(W.rows - 1u);
@@ -118,14 +118,14 @@ fn tableAt(s: f32, j: u32, ridge: f32) -> vec4f {
 // Surface point for slice i, column j.
 // (whitewater beside a shoulder: blended toward the shoulder's stage, phase2, by blend; wave.js shoulderBlend)
 fn sliceAt(i: u32, j: u32) -> vec4f {
-  let sl = slices[i * 2u];
+  let sl = slices[i * 3u];
   let e = tableAt(sl.y, j, sl.z);
-  let sb = slices[i * 2u + 1u];
+  let sb = slices[i * 3u + 1u];
   if (sb.y <= 0.0) { return e; }
   return mix(e, tableAt(sb.x, j, sl.z), sb.y);
 }
 fn surfacePoint(i: u32, j: u32) -> vec3f {
-  let sl = slices[i * 2u];
+  let sl = slices[i * 3u];
   let e = sliceAt(i, j);
   if (j == 0u || j == W.cols - 1u) { return vec3f(sl.x, 0.0, e.x); }
   let sz = select(1.0, sl.w, sl.w > 0.0); // (a built wave's size along its stretch, eased behind the curl: wave.js sizeFor)
@@ -133,7 +133,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   // height; eased in from the face's foot (t 13) to the trough (t 14), and the flats beyond (t 14-15) stay unscaled)
   let tc = f32(j - 1u) / f32((W.cols - 3u) / 15u);
   let szy = mix(sz, 1.0, smoothstep(13.0, 14.0, tc));
-  let lz = slices[i * 2u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
+  let lz = slices[i * 3u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
   return vec3f(sl.x, e.y * W.scale * szy, e.x * W.scale * sz * kz);
 }
 
@@ -152,7 +152,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
     let tx = surfacePoint(i1, j) - surfacePoint(i0, j);
     n = normalize(cross(tu, tx));
   }
-  let sl = slices[i * 2u];
+  let sl = slices[i * 3u];
   let e = sliceAt(i, j);
   let foam = e.z; // (older whitewater goes patchy in the fragment shader, by phase, instead of fading by distance)
   // Broken whitewater is lumpy (2026-11-23): the surface bumps in and out along its normal, the lumps tumbling toward
@@ -169,7 +169,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let lq = vec2f((sl.x + F.flow.x) * 0.35, p.z * 0.45 - F.camPos.w * 0.9);
   let lump = noise(lq) + 0.5 * noise(lq * 2.3 + vec2f(3.1, 0.0)) - 0.75;
   // (a face lip, wave.js faceLipAt: how far down the face this point is, crest 0 to trough 1, and the white band's own bulge)
-  let flD = slices[i * 2u + 1u].w;
+  let flD = slices[i * 3u + 1u].w;
   let cy = surfacePoint(i, 1u + 4u * (W.cols - 3u) / 15u).y;
   let ty = surfacePoint(i, 1u + 14u * (W.cols - 3u) / 15u).y;
   let tc0 = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
@@ -182,7 +182,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   o.n = dirX(n);
   o.attr = vec4f(sl.y, foam, e.w, f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u)); // (w: the place along the cross-section, t)
   o.lumpK = lumpK;
-  o.fl = vec2f(flD, fdown);
+  o.fl = vec3f(flD, fdown, slices[i * 3u + 2u].x);
   return o;
 }
 
@@ -317,12 +317,13 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // few seconds. They hold
   // their place along the reef, so a patch spills, settles and spills again as the wave comes on;
   // spilling over the tip and a little way down the face, ragged by the foam's noise. Strongest just ahead of the curl.
-  if (W.feather > 0.0) {
+  let fth = i.fl.z; // (per slice: built waves by how they break, wave.js featherAt; others their own feather)
+  if (fth > 0.0) {
     let fx0 = ax + F.flow.x; // (fixed along the reef: the scene follows the curl, the flow is how far it has peeled)
     let fpatch = smoothstep(0.38, 0.62, noise(vec2f(fx0 * 0.07, t * 0.3)) * 0.75 + noise(vec2f(fx0 * 0.19 + 7.0, t * 0.55)) * 0.35);
     let crestF = smoothstep(4.6, 5.2, tcol) * (1.0 - smoothstep(5.6 + 2.2 * fpatch * fn1, 8.2, tcol)) * smoothstep(0.5, 2.0, i.wpos.y); // (from over the tip down the face, further where a patch is heavier)
     let ahead = smoothstep(-3.2, -1.8, phase) * (1.0 - smoothstep(-0.15, 0.1, phase));
-    foam = max(foam, clamp(W.feather * (0.3 + 0.7 * fpatch) * crestF * ahead * (0.45 + 0.9 * fn1) - 0.1, 0.0, 1.0)); // (a light feathering all along, heavier in the patches)
+    foam = max(foam, clamp(fth * (0.3 + 0.7 * fpatch) * crestF * ahead * (0.45 + 0.9 * fn1) - 0.1, 0.0, 1.0)); // (a light feathering all along, heavier in the patches)
   }
   // Face lips (wave.js faceLipAt; haleiwa-section-1/5.jpg): the upper face broken out down to i.fl.x of its height, a band of
   // white with a scalloped, ragged lower edge (by the reef: it holds its place along the wave), open face below it with a lace

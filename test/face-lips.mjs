@@ -5,7 +5,7 @@
 //   node test/face-lips.mjs
 import { applyBuilt } from '../src/waves/built.js';
 import { RIDE } from '../src/waves/haleiwa-ride.js';
-import { slicePhases } from '../src/mesh.js';
+import { slicePhases, SLICE_STRIDE as N } from '../src/mesh.js';
 import * as W from '../src/wave.js';
 import * as R from '../src/rider.js';
 import * as S from '../src/sea.js';
@@ -35,7 +35,7 @@ function survey() {
     }
     if (Math.round(t / dt) % 20 === 0) {
       slicePhases(slices);
-      for (let i = 0; i < slices.length / 8; i++) { const x = slices[i * 8], s = W.phaseAt(x), d = s < 0.6 ? W.faceLipAt(x) : 0; if (Math.abs(slices[i * 8 + 7] - d) > 1e-5) gpuOk = false; }
+      for (let i = 0; i < slices.length / N; i++) { const x = slices[i * N], s = W.phaseAt(x), d = s < 0.6 ? W.faceLipAt(x) : 0; if (Math.abs(slices[i * N + 7] - d) > 1e-5) gpuOk = false; }
       log.push(W.RIDGE.c.toFixed(1));
     }
   }
@@ -73,6 +73,20 @@ console.log(`pump bot: with face lips ${on.t.toFixed(1)} s, ${on.inLip.toFixed(2
 check(on.inLip > 0, 'the rider rides through some');
 check(!/lip|whitewater/i.test(on.how) || /whitewater/i.test(off.how), 'never the face lips that take you');
 check(on.avg > off.avg - 2 && on.avg <= off.avg + 0.5, 'a check: a little slower at most (within 2 mph on average)');
+
+// the crest's feathering (wave.js featherAt): every built wave by how it breaks; the GPU gets it per slice
+{
+  applyBuilt(RIDE); R.useWave('built'); S.seedSea(1); S.nextWave();
+  for (let t = 0; t < 8; t += dt) S.stepSea(dt);
+  const slices = slicePhases(); let gpu = true;
+  for (let i = 0; i < slices.length / N; i++) if (Math.abs(slices[i * N + 8] - W.featherAt(slices[i * N])) > 1e-5) gpu = false;
+  const P = W.WAVE.ridges.profile, keep = P.map((p) => p.xi);
+  const at = (xi) => { P.forEach((p) => { p.xi = xi; }); return W.featherAt(5); };
+  const f = { spill: at(0.4), wall: at(1.1), barrel: at(2.2) }; P.forEach((p, i) => { p.xi = keep[i]; });
+  console.log(`feathering (Your break's default, x1): spilling ${f.spill.toFixed(2)}, wall ${f.wall.toFixed(2)}, barrel ${f.barrel.toFixed(2)}`);
+  check(f.spill > f.wall && f.wall > f.barrel && f.barrel > 0 && f.spill <= 1.4 && Math.abs(f.wall - 1) < 0.1, 'feathering: most where it spills, least on a barrel, a wall about the wave\'s own');
+  check(gpu, 'feathering: the GPU\'s slice data carries it');
+}
 
 // a v1 payload: none
 applyBuilt({ v: 1, mode: 'full', side: 'right', length: 200, base: 7.6, H: 2.4, c: 5, profile: [0, 50, 100, 150, 200].map((s) => ({ s, peel: 7.6, k: 0, H: 2.4, c: 5, u: 1 })) });

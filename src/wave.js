@@ -291,6 +291,16 @@ export function leanAt(xs, s) {
 // that far from it (by the curl's schedule, as phaseAt) and reaches its depth over FACE_LIP.grow s. Lengths by the wave's size.
 // Returns how far down the face (0-1 of the face's height) the patch at xs has broken, 0 for none. Built waves with xi (v2).
 // Drawn as white down the face (the GPU's slice data, mesh.js slicePhases; shaders.js) and ridden (rider.js).
+// The crest feathering ahead of the curl (shaders.js; Haleiwa's first, `WAVE.feather` 1.5, the photos haleiwa-3/4.jpg and
+// haleiwa-section-4.jpg): bits of lip spilling white along the top of the wall ahead. Every built wave with xi (v2) now feathers by
+// how it breaks there: most where it spills (xi under ~0.7, 1.35x), a wall about its `feather` (~0.97x), a barrel's crest stands
+// clean (~0.27x) until it throws; x `WAVE.feather` (default 1). Other waves: their `feather` as before.
+export function featherAt(xs) {
+  const P = WAVE.built && WAVE.ridges?.profile;
+  if (!P || P[0].xi == null) return WAVE.feather || 0;
+  const xi = profileAt('xi', RIDGE.c + xs); if (!(xi > 0)) return WAVE.feather || 0;
+  return (WAVE.feather ?? 1) * 1.35 * (1 - 0.8 * smooth(Math.min(1, Math.max(0, (xi - 0.7) / 1.0)))); // (x1.35: a wall (xi ~1.1) keeps about its own `feather`, as Haleiwa was tuned)
+}
 export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4, 10], depth: [0.25, 0.5], grow: 0.35, ends: 0.7, drag: 0.35 }; // (drag: how much of the whitewater's pull riding through one, rider.js)
 const hash01 = (n, k) => { let h = Math.imul(n | 0, 0x27d4eb2d) ^ Math.imul(k + 1, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function faceLipChance(X) {

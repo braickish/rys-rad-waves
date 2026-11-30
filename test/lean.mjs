@@ -6,7 +6,7 @@
 import { applyBuilt } from '../src/waves/built.js';
 import { RIDE } from '../src/waves/haleiwa-ride.js';
 import { breakerK, BREAKER_MAX } from '../src/builder/loop.js';
-import { slicePhases } from '../src/mesh.js';
+import { slicePhases, SLICE_STRIDE as N } from '../src/mesh.js';
 import * as W from '../src/wave.js';
 import * as R from '../src/rider.js';
 import * as S from '../src/sea.js';
@@ -45,7 +45,7 @@ for (let t = 0; t < 30 && !W.RIDE.done; t += dt) {
   }
   // (as drawn: the GPU's slice data carries the same lean, slice by slice)
   slicePhases(slices);
-  for (let i = 0; i < slices.length / 8; i += 7) { const x = slices[i * 8], k = W.leanAt(x, W.phaseAt(x)); if (Math.abs(slices[i * 8 + 6] - k) > 1e-5) gpuOk = false; }
+  for (let i = 0; i < slices.length / N; i += 7) { const x = slices[i * N], k = W.leanAt(x, W.phaseAt(x)); if (Math.abs(slices[i * N + 6] - k) > 1e-5) gpuOk = false; }
 }
 const pct = (k) => `${Math.abs((1 / k - 1) * 100).toFixed(1)}%`;
 console.log(`Haleiwa (Fun): ${leans.length} spots, the face up to ${pct(Math.max(...leans))} softer and ${pct(Math.min(...leans))} steeper; ${leans.filter((k) => Math.abs(k - 1) > 0.02).length} spots more than 2% off; on the barrel ${barrel.length} spots`);
