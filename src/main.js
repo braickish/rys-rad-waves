@@ -547,7 +547,7 @@ let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
 let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0, secSaid = -Infinity, secAhead = null, secPan = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
 const CAM_PAN = params.has('campan');
-const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 8, SEC_SWING = 0.6, SEC_SWING_PORTRAIT = 1.0; // (with a section coming the camera swings SEC_SWING rad (SEC_SWING_PORTRAIT on a phone held upright, whose narrow view needs to look more along the line to show the shoulder) round behind the surfer and looks SEC_PAN m further down the line)
+const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 4.5, SEC_PAN_PORTRAIT = 1.5, SEC_SWING = 0.35, SEC_SWING_PORTRAIT = 0.6; // (less of a pan since the user, 2026-11-30: it swung too far to the shoulder; a phone held upright looks only SEC_PAN_PORTRAIT further, its narrow view put the surfer at the edge. With a section coming the camera swings SEC_SWING rad (SEC_SWING_PORTRAIT on a phone held upright, whose narrow view needs to look more along the line to show the shoulder) round behind the surfer and looks SEC_PAN m further down the line)
 // A notice at the bottom (the user, 2026-11-29: what's coming, a section, down where the controls hint was).
 function notice(text, sub = '') { $('notice').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); noticeTimer = NOTICE_S; } // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
@@ -1233,7 +1233,7 @@ function updateCamera(dt) {
     const dist = Math.hypot(4.0, 14) * near * g, a = Math.atan2(4.0, 14) - e * (portrait ? SEC_SWING_PORTRAIT : SEC_SWING);
     want = [p[0] + dist * Math.sin(a), 3.8 * g + p[1] * 0.35, p[2] + dist * Math.cos(a)];
     const ahead = portrait ? 2 : 0;
-    look = [p[0] + (-0.3 * near + ahead) * g + e * SEC_PAN * g, 1.0 * g + p[1] * 0.55, p[2] - 0.5];
+    look = [p[0] + (-0.3 * near + ahead) * g + e * (portrait ? SEC_PAN_PORTRAIT : SEC_PAN) * g, 1.0 * g + p[1] * 0.55, p[2] - 0.5];
   } else if (camMode === 4) {
     // Front-on close-up (testing, ?cam=4): ahead of the surfer down the line, a little toward the beach, looking back at them,
     // like a photo from inside the barrel (the stall references).
