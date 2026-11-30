@@ -35,6 +35,8 @@ export const BREAK_TYPES = [[0.5, 'crumbly'], [0.9, 'steep'], [1.5, 'pitching'],
 export const breakType = (xi) => BREAK_TYPES.find(([lim]) => xi < lim)[1];
 // (m seaward of the break: where the wave on its way in is measured, step 3)
 export const APPROACH = [10, 20, 40, 80, 160];
+// (m along the crest from the curl, behind (-) and ahead: where its shape is measured, step 3b)
+export const CREST_AT = [-100, -50, 25, 50, 100, 200], CREST_FIT = 25;
 // A ride (the user, 2026-11-22: hide waves whose curl shows ~0 mph): 40 m or more, peeling no faster than a closeout and no
 // slower than a back-off overall (over 70 deg the break creeps along at under a third of the wave's speed: a line running in
 // the wave's own direction, as a reformed wave reaching the beach along it, breaks at 90 deg, a curl of ~0 mph).
@@ -459,6 +461,51 @@ function walkWave(strips, ip, R, grid, { step = 20, pe = null, sharp = false } =
       for (const p of curl) {
         const th = isFinite(p.th) ? p.th : 0, cx = Math.cos(th), cy = Math.sin(th), H0 = Math.max(0.05, p.H);
         p.app = APPROACH.map((d) => Math.min(1.2, HsAt(p.x - d * cx, p.y - d * cy) / H0));
+      }
+    }
+    // The crest's shape around the curl (plan step 3b, the shoulder's curve): at the moment the curl is at each spot, the wave's
+    // crest line (the rays' positions then, between the 5 s snapshots) measured from the curl: along its tangent there (taken
+    // along the peel) CREST_AT m, how far toward the shore (+) or seaward it stands of that straight line. The game bends the
+    // drawn wave by it (wave.js updateBend).
+    if (R.crests?.length > 1) {
+      const C = R.crests, nR = C[0].x.length;
+      const crestAt = (t) => {
+        let a = 0; while (a < C.length - 2 && C[a + 1].t <= t) a++;
+        const b = a + 1, f = Math.min(1, Math.max(0, (t - C[a].t) / Math.max(1e-6, C[b].t - C[a].t))), pts = [];
+        // (a ray stops where it breaks (x, y frozen there): the crest is the rays still coming in, and behind the curl the broken
+        // wave still moving on as a bore (rx, ry); a ray that has stopped is left out (frozen where it broke, well seaward of the
+        // front, it read as the crest bending 50-60 deg away))
+        const A = C[a], B = C[b];
+        for (let k = 0; k < nR; k++) {
+          let x, y;
+          if (A.alive[k] && B.alive[k]) { x = A.x[k] + (B.x[k] - A.x[k]) * f; y = A.y[k] + (B.y[k] - A.y[k]) * f; }
+          else if (A.re && B.re && A.re[k] && B.re[k]) { x = A.rx[k] + (B.rx[k] - A.rx[k]) * f; y = A.ry[k] + (B.ry[k] - A.ry[k]) * f; }
+          else continue;
+          if (isFinite(x) && isFinite(y)) pts.push([x, y]);
+        }
+        return pts.sort((u, v) => u[1] - v[1]); // (along the beach)
+      };
+      for (let k = 0; k < curl.length; k++) {
+        const p = curl[k], q = curl[Math.min(curl.length - 1, k + 1)], o = curl[Math.max(0, k - 1)];
+        const pts = crestAt(p.t); if (pts.length < 4) continue;
+        let j = 1; while (j < pts.length - 1 && pts[j][1] < p.y) j++; // (the crest where the curl is, by y)
+        const ya = pts[j - 1], yb = pts[j], fy = (p.y - ya[1]) / ((yb[1] - ya[1]) || 1), P0 = [ya[0] + (yb[0] - ya[0]) * fy, p.y];
+        // (the straight line: fitted to the crest within CREST_FIT m of the curl, twice (the first from a 10 m chord). Two rays 2 m
+        // apart tilted it with every wiggle of the front, by 20 deg and more: 35 m off at 100 m ahead)
+        let ux = yb[0] - ya[0], uy = yb[1] - ya[1]; { const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; }
+        for (let it = 0; it < 2; it++) {
+          let sxx = 0, sxy = 0, syy = 0, n = 0;
+          for (const [x, y] of pts) { const dx = x - P0[0], dy = y - P0[1], a = dx * ux + dy * uy; if (Math.abs(a) > CREST_FIT) continue; const b = -dx * uy + dy * ux; sxx += a * a; sxy += a * b; syy += b * b; n++; }
+          if (n < 4 || !(sxx > 0)) break;
+          const ang = Math.atan2(sxy, sxx), c = Math.cos(ang), sn = Math.sin(ang); [ux, uy] = [ux * c - uy * sn, ux * sn + uy * c]; // (turn the line by the fitted slope)
+        }
+        if (ux * (q.x - o.x) + uy * (q.y - o.y) < 0) { ux = -ux; uy = -uy; } // (along the peel)
+        let nx = -uy, ny = ux; if (nx < 0) { nx = -nx; ny = -ny; } // (toward the shore: +x)
+        const proj = pts.map(([x, y]) => [(x - P0[0]) * ux + (y - P0[1]) * uy, (x - P0[0]) * nx + (y - P0[1]) * ny]);
+        p.crest = CREST_AT.map((d) => {
+          for (let m = 1; m < proj.length; m++) { const A = proj[m - 1], B = proj[m]; if ((A[0] - d) * (B[0] - d) <= 0 && A[0] !== B[0]) return A[1] + (B[1] - A[1]) * (d - A[0]) / (B[0] - A[0]); }
+          return NaN;
+        });
       }
     }
     const inRide = segs.filter((q) => q.e0 < ride && q.e0 >= step).map((q) => q.a).sort((a, b) => a - b);

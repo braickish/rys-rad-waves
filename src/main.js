@@ -1,6 +1,6 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback } from './rider.js';
-import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
+import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
@@ -1338,9 +1338,15 @@ function tubeCamOK(q, eye) {
 }
 
 // The surfer as placed in the world: position, heading and velocity (the rest of the rider is along the wave).
+// (bent with the shoulder's curve, wave.js toWorldP / toWorldV: drawing only)
 function worldRider() {
-  if (waveDir() > 0) return rider;
-  return { ...rider, pos: toWorld(rider.pos), heading: toWorld(rider.heading), vel: toWorld(rider.vel), wallPt: rider.wallPt && toWorld(rider.wallPt) };
+  const x = rider.pos[0];
+  return { ...rider, pos: toWorldP(rider.pos), heading: toWorldV(rider.heading, x), vel: toWorldV(rider.vel, x), wallPt: rider.wallPt && toWorldP(rider.wallPt) };
+}
+// (a point of the drawn surfer, in the world, back into the wave's frame: by the rider, the bend there turned back)
+function toPeelNearRider(w) {
+  const rw = toWorldP(rider.pos), d = toWorld([w[0] - rw[0], w[1] - rw[1], w[2] - rw[2]]), f = -bendPhi(rider.pos[0]), c = Math.cos(f), s = Math.sin(f);
+  return [rider.pos[0] + d[0] * c - d[2] * s, rider.pos[1] + d[1], rider.pos[2] + d[0] * s + d[2] * c];
 }
 
 // ---------- main ----------
@@ -1570,8 +1576,9 @@ async function main() {
     updateCamera(dt);
     const proj = perspective(fovFor(aspect), aspect, 0.1, 4000);
     // (The shots are worked out along the wave; on a right they're placed in the world peeling the other way.)
-    const camW = toWorld(camPos);
-    const view = lookAt(camW, toWorld(camTarget), [0, 1, 0]);
+    updateBend(); // (the shoulder's curve, this frame: wave.js)
+    const camW = toWorldP(camPos);
+    const view = lookAt(camW, toWorldP(camTarget), [0, 1, 0]);
     const vp = mul(proj, view);
     const camRight = [view[0], view[4], view[8]], camUp = [view[1], view[5], view[9]];
 
@@ -1587,7 +1594,7 @@ async function main() {
     const body = wantBody(); // (the skinned body, once loaded; until then, and for a body not built yet, the parts)
     // (until its model has loaded only the board is drawn: the bodies are fetched at start-up, see main())
     const objs = surferObjects(pose, worldRider(), {
-      n: toWorld(n), e2: toWorld(v3.norm(v3.cross(n, v3.norm(v3.rej([1, 0, 0], n))))), turn: turnSigned * waveDir(), // (turning left along the wave is turning right in the world on a right)
+      n: toWorldV(n, rider.pos[0]), e2: toWorldV(v3.norm(v3.cross(n, v3.norm(v3.rej([1, 0, 0], n)))), rider.pos[0]), turn: turnSigned * waveDir(), // (turning left along the wave is turning right in the world on a right)
       pump: false,
     }, dt);
     const bodyMats = body && pose.J ? body.body.update(pose.J) : null;
@@ -1595,7 +1602,7 @@ async function main() {
     renderer.render({
       viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowDev: PEEL_SPEED - camPeel,
       rider: rider.pos, spray: sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
-      hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toWorld(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
+      hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toPeelNearRider(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
       burst: burst > 0 ? burstAmt : 0, camRight, camUp,
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
 

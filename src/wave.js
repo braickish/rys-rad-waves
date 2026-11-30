@@ -676,6 +676,58 @@ function barPhase(xs) { return (RIDE.time - breaksAt(RIDE.c + xs)) / WAVE.phaseT
 export const waveDir = () => (WAVE.dir < 0 ? -1 : 1);
 export const toWorld = (v) => (WAVE.dir < 0 ? [-v[0], v[1], v[2]] : v);
 
+// The shoulder's curve (plans/2026-11-30-builder-wave-detail.md step 3b; the user, 2026-11-30: "should that shift what the shoulder
+// looks like from barrel mode as you look out? More curved versus more straight depending on ... the swell"): the swell bends
+// around a reef, so the crest down the line turns (Haleiwa's ~10-15 deg over the 100 m ahead). The wave is ridden straight in its
+// own frame and drawn bent: a map from the frame to the world, straight at the curl, the crest turning by phi(x) (the crest's
+// heading at x less the curl's, positive toward the shore), fitted each frame to the crest's real shape (the payload's c0-c5) over BEND.x0-x1
+// (and straight on beyond), its turn at most BEND.max and no tighter than BEND.rMin. A point (x, y, z) goes to the crest's bent
+// line at x and z out along its normal; past BEND.zb from the crest only shifted (the far sea turned with it would fold over).
+// Drawing only (the camera, the surfer and board, the water, spray): riding is untouched, and replays with it. The GPU's
+// version (shaders.js bendP / bendV) must match: the same x0, x1, zb.
+export const BEND = { on: 1, k: [0, 0, 0], x0: -100, x1: 200, zb: 60, max: 0.45, rMin: 120 }; // (x0-x1: where the crest is measured, rays.js CREST_AT; straight on beyond)
+const bendC = (x) => Math.min(BEND.x1, Math.max(BEND.x0, x));
+export function bendPhi(x) { const k = BEND.k, c = bendC(x); return c * (k[0] + c * (k[1] + c * k[2])); }
+function bendCz(x) { const k = BEND.k, c = bendC(x); let z = c * c * (k[0] / 2 + c * (k[1] / 3 + c * k[2] / 4)); if (x !== c) z += (x - c) * Math.sin(bendPhi(c)); return z; }
+const bent = () => BEND.k[0] !== 0 || BEND.k[1] !== 0 || BEND.k[2] !== 0;
+export function bendPoint(p) {
+  if (!bent()) return p;
+  const f = bendPhi(p[0]), zc = Math.min(BEND.zb, Math.max(-BEND.zb, p[2]));
+  return [p[0] - zc * Math.sin(f), p[1], bendCz(p[0]) + zc * Math.cos(f) + (p[2] - zc)];
+}
+export function bendVec(v, x) {
+  if (!bent()) return v;
+  const f = bendPhi(x), c = Math.cos(f), s = Math.sin(f);
+  return [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
+}
+// (into the world: bent, then the right's mirror)
+export const toWorldP = (p) => toWorld(bendPoint(p));
+export const toWorldV = (v, x) => toWorld(bendVec(v, x));
+// Each frame: the crest's shape around the curl where it is now (the payload's c0-c5: toward the shore of the straight line
+// through the curl, at CREST_X m along the crest, from the builder's rays, rays.js CREST_AT), least squares for k with the line
+// itself bz(x) = k1 x^2 / 2 + k2 x^3 / 3 + k3 x^4 / 4 (and straight at the curl), then scaled down to the limits.
+export const CREST_X = [-100, -50, 25, 50, 100, 200];
+export function updateBend() {
+  const P = WAVE.built && WAVE.ridges?.profile;
+  if (!BEND.on || !P || P[0].c0 == null) { BEND.k = [0, 0, 0]; return; }
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], r = [0, 0, 0];
+  CREST_X.forEach((x, n) => {
+    // (a reading missing either side of here (loop.js CREST_NONE) is left out: interpolated with one, it would be nonsense)
+    const X = RIDGE.c, P0 = WAVE.ridges.profile, ds = P0.ds || (P0[1].s - P0[0].s), i = Math.min(P0.length - 2, Math.max(0, Math.floor(X / ds)));
+    if (P0[i]['c' + n] <= -900 || P0[i + 1]['c' + n] <= -900) return;
+    const y = profileAt('c' + n, X), f = [x * x / 2, x * x * x / 3, x * x * x * x / 4], w = 1 / (1 + Math.abs(x) / 100); // (nearer readings count more)
+    for (let i = 0; i < 3; i++) { r[i] += w * f[i] * y; for (let j = 0; j < 3; j++) A[i][j] += w * f[i] * f[j]; }
+  });
+  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(A); if (!(Math.abs(D) > 1e-30)) { BEND.k = [0, 0, 0]; return; }
+  const k = [0, 1, 2].map((i) => det(A.map((row, a) => row.map((v, b) => (b === i ? r[a] : v)))) / D);
+  BEND.k = k;
+  let pm = 0, dm = 0;
+  for (let x = BEND.x0; x <= BEND.x1; x += 5) { pm = Math.max(pm, Math.abs(bendPhi(x))); dm = Math.max(dm, Math.abs(k[0] + 2 * k[1] * x + 3 * k[2] * x * x)); }
+  const sc = Math.min(1, BEND.max / Math.max(1e-9, pm), 1 / BEND.rMin / Math.max(1e-9, dm));
+  BEND.k = k.map((v) => v * sc);
+}
+
 // Size of the wave being ridden, relative to the wave's normal size (sets
 // bring bigger and smaller waves). Bigger waves peel a little faster.
 export let SIZE = 1;

@@ -18,7 +18,7 @@ export function curlAt(curl, s) {
   if (s <= curl[0].s) return curl[0];
   for (let k = 1; k < curl.length; k++) {
     const p = curl[k - 1], q = curl[k];
-    if (s <= q.s) { const f = (s - p.s) / Math.max(1e-6, q.s - p.s); return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, t: p.t + (q.t - p.t) * f, tb: p.tb + (q.tb - p.tb) * f, H: p.H + (q.H - p.H) * f, c: p.c + (q.c - p.c) * f, xi: p.xi + (q.xi - p.xi) * f, step: (p.step ?? 0) + ((q.step ?? 0) - (p.step ?? 0)) * f, app: p.app && q.app ? p.app.map((v, k) => v + (q.app[k] - v) * f) : (p.app || q.app), s, kind: q.kind }; }
+    if (s <= q.s) { const f = (s - p.s) / Math.max(1e-6, q.s - p.s); return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, t: p.t + (q.t - p.t) * f, tb: p.tb + (q.tb - p.tb) * f, H: p.H + (q.H - p.H) * f, c: p.c + (q.c - p.c) * f, xi: p.xi + (q.xi - p.xi) * f, step: (p.step ?? 0) + ((q.step ?? 0) - (p.step ?? 0)) * f, app: p.app && q.app ? p.app.map((v, k) => v + (q.app[k] - v) * f) : (p.app || q.app), th: isFinite(p.th) && isFinite(q.th) ? p.th + (q.th - p.th) * f : p.th, crest: p.crest && q.crest ? p.crest.map((v, k) => (isFinite(v) && isFinite(q.crest[k]) ? v + (q.crest[k] - v) * f : isFinite(v) ? v : q.crest[k])) : (p.crest || q.crest), s, kind: q.kind }; }
   }
   return curl[curl.length - 1];
 }
@@ -75,7 +75,7 @@ export function loopInfo(side, a, b, step = 10) {
     const xw = side.sharp ? 10 : 20;
     let xs = 0, xn = 0, ss = 0, sn = 0; for (let d = -xw; d <= xw; d += 5) { const q2 = curlAt(side.curl, Math.min(b, Math.max(a, s + d))); if (q2 && isFinite(q2.xi)) { xs += q2.xi; xn++; } if (q2 && isFinite(q2.step)) { ss += q2.step; sn++; } }
     // (early: how long before the curl gets here this spot breaks on its own: a section breaking ahead; 0 almost everywhere)
-    prof.push({ s: s - a, v, peel, c: p.c, H: p.H, xi: xn ? xs / xn : NaN, step: sn ? ss / sn : 0, xiAt: p.xi, stepAt: p.step ?? 0, app: p.app, kind: p.kind, early: isFinite(p.tb) ? Math.max(0, p.t - p.tb) : 0 }); // (xi: how it breaks, averaged over +-20 m; xiAt / stepAt: at the spot itself)
+    prof.push({ s: s - a, v, peel, c: p.c, H: p.H, xi: xn ? xs / xn : NaN, step: sn ? ss / sn : 0, xiAt: p.xi, stepAt: p.step ?? 0, app: p.app, th: p.th, crest: p.crest, kind: p.kind, early: isFinite(p.tb) ? Math.max(0, p.t - p.tb) : 0 }); // (xi: how it breaks, averaged over +-20 m; xiAt / stepAt: at the spot itself)
   }
   const vs = prof.map((p) => p.v), mean = vs.reduce((x, y) => x + y, 0) / vs.length;
   let sections = 0, inSec = false;
@@ -155,6 +155,7 @@ export const ledgeK = (step) => { const g = Math.min(1, Math.max(0, ((step || 0)
 // apart along the line; the depth and height grids are 4 m cells). v1 payloads (older links, saved breaks, replays) are every
 // 10 m and ride as they did. (plans/2026-11-30-builder-wave-detail.md step 1)
 export const PAYLOAD_DS = 4;
+export const CREST_NONE = -999; // (a crest reading the rays couldn't give: the game leaves it out, wave.js updateBend)
 // How much taller a wave stands before it breaks on a steep bottom (plan step 1b; the user, 2026-11-30: the height a little up
 // or down, as in reality). Both of the builder's models break a wave at a fixed height for the depth (rays.js gamma 0.78, the
 // height model's Hs / h 0.47), a flat beach's; on a steeper bottom it shoals further before it goes: Weggel's (1972) breaker
@@ -186,6 +187,9 @@ export function wavePayload(side, which, mode, a, b, swell, board = 'shortboard'
       // for the face's steepness within its shape and the lip models, plan steps 1-2)
       xi: isFinite(p.xiAt) ? +p.xiAt.toFixed(2) : 0, st: +(p.stepAt || 0).toFixed(3),
       // (step 3: the wave on its way in, as a share of the breaker, 10 / 20 / 40 / 80 / 160 m seaward: rays.js APPROACH)
-      ...(p.app ? Object.fromEntries(p.app.map((v, k) => [`a${k}`, +v.toFixed(3)])) : {}) })),
+      ...(p.app ? Object.fromEntries(p.app.map((v, k) => [`a${k}`, +v.toFixed(2)])) : {}), // (to 1%: they change slowly, and finer bloated the link)
+      // (step 3b: the crest's shape around the curl, toward the shore (+) of a straight line, rays.js CREST_AT; where a reading
+      // is missing (no rays moving there), CREST_NONE)
+      ...(p.crest ? Object.fromEntries(p.crest.map((v, k) => [`c${k}`, isFinite(v) ? Math.round(v) : CREST_NONE])) : {}) })), // (to the metre)
   };
 }

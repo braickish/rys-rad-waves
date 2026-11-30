@@ -490,7 +490,22 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   stage that stands that share tall (wallAheadPhase, in place of the SHOULDER_* taper, which v1 payloads keep), at most 0.92
   (on Haleiwa's inside the incoming wave stands up to 1.2x the breakers it makes there; taller than its own breaker it would
   draw as the breaking stage). Past the end of a full ride's stretch it backs off, to a third over 40-200 m beyond. Haleiwa:
-  the wall 160 m ahead ~2.2 m (the taper had 0.9 m), drawn within 4% of the data. `node test/shoulder-height.mjs`. The curtain (a stretch pitching at once) already comes from the
+  the wall 160 m ahead ~2.2 m (the taper had 0.9 m), drawn within 4% of the data. `node test/shoulder-height.mjs`.
+  **Step 3b, the shoulder's curve (2026-11-30, the user: "more curved versus more straight depending on ... the swell"):** the
+  builder measures the real crest around the curl: at the moment the curl is at each spot, the rays' wave front then (between
+  the 5 s crest snapshots; only rays still coming in, or behind the curl the broken wave still moving on as a bore: a ray stops
+  where it breaks, and frozen there it read as the crest bending 50-60 deg away), how far toward the shore (+) or out to sea it
+  stands of the straight line through the curl (fitted to the crest within 25 m: two rays 2 m apart tilted it by 20 deg and
+  more), at -100 / -50 / 25 / 50 / 100 / 200 m along it (rays.js `CREST_AT`; payload `c0`-`c5`, whole metres, loop.js
+  `CREST_NONE` where the rays give none). The game (wave.js `updateBend`, each frame before drawing) fits the crest's line to
+  them as a cubic turn phi(x) over -100 to 200 m (straight on beyond), at most 26 deg and no tighter than 120 m, and draws
+  the wave bent: `bendPoint` / `bendVec` (and `toWorldP` / `toWorldV`), a point to the bent line at its x and out along its
+  normal, past 60 m from the crest only shifted (the far sea, turned, would fold over). Drawing only: the camera, the surfer
+  and board (main.js worldRider), the water (its textures by the wave's own frame, `pp`), spray, the shadow; riding is the
+  same bent or not, so replays are. The GPU's copy (shaders.js bendP / bendV, `F.bend`) uses the same range: keep them the
+  same. Haleiwa: wraps toward the shore 7-17 m by 200 m ahead over most of the ride, out to sea toward the channel near the
+  end; drawn about half the measured offset where it is large (the limits). `BEND.on = 0` turns it off. Older links: straight.
+  `node test/shoulder-curve.mjs`. The payload with steps 3a-b: 4.8 K characters for the 700 m test line (the old form 5.3 K). The curtain (a stretch pitching at once) already comes from the
   4 m leads. Note: the shader source is a JS template string, so no backticks in its comments.
   **The end of a built wave:** past its stretch (wave.js profileAt) every value holds its last reading but the curl's speed and a
   section's lead, which fade over 30 m. Dropping them to 0 stopped Haleiwa's curl dead at its end for ~1 s (its inside breaks

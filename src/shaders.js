@@ -18,9 +18,30 @@ struct Frame {
                     // y: the peel speed beyond its smoothed value (m/s; main.js camPeel), for the spray
                     // (not time x peel speed: on Trestles the speed changes, and that made the whole texture lurch)
   hand: vec4f,      // xyz: where a dragging hand touches the face (peel frame), w: how much (0 = not dragging; rider.js handDrag)
+  bend: vec4f,      // the shoulder's curve, wave.js BEND: phi(x) = x (k1 + x (k2 + x k3)) over BEND_X0-X1; w 1 when bent
 };
 @group(0) @binding(0) var<uniform> F: Frame;
 fn dirX(p: vec3f) -> vec3f { return vec3f(p.x * F.misc.z, p.y, p.z); } // peel frame <-> world (its own inverse)
+// The shoulder's curve (wave.js BEND, bendPoint / bendVec: keep the two the same, x0 -100, x1 200, zb 60): the wave's frame
+// bent, straight at the curl; then dirX into the world.
+const BEND_X0 = -100.0; const BEND_X1 = 200.0; const BEND_ZB = 60.0;
+fn bendPhi(x: f32) -> f32 { let c = clamp(x, BEND_X0, BEND_X1); return c * (F.bend.x + c * (F.bend.y + c * F.bend.z)); }
+fn bendCz(x: f32) -> f32 {
+  let c = clamp(x, BEND_X0, BEND_X1);
+  var z = c * c * (F.bend.x / 2.0 + c * (F.bend.y / 3.0 + c * F.bend.z / 4.0));
+  if (x != c) { z += (x - c) * sin(bendPhi(c)); }
+  return z;
+}
+fn bendP(p: vec3f) -> vec3f {
+  if (F.bend.w < 0.5) { return p; }
+  let f = bendPhi(p.x); let zc = clamp(p.z, -BEND_ZB, BEND_ZB);
+  return vec3f(p.x - zc * sin(f), p.y, bendCz(p.x) + zc * cos(f) + (p.z - zc));
+}
+fn bendV(v: vec3f, x: f32) -> vec3f {
+  if (F.bend.w < 0.5) { return v; }
+  let f = bendPhi(x); let c = cos(f); let s = sin(f);
+  return vec3f(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+}
 
 const HORIZON = vec3f(0.70, 0.84, 0.92);
 
@@ -88,6 +109,7 @@ struct VO {
   @location(2) attr: vec4f,
   @location(3) lumpK: f32,
   @location(4) fl: vec2f, // (a face lip: x how far down the face it has broken, y how far down the face this point is (0 crest, 1 trough))
+  @location(5) pp: vec3f, // (the point in the wave's own frame: textures and the like go by it; wpos is bent into the world)
 };
 // The water surface, built from the cross-section table (see mesh.js).
 struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, unused13: f32 };
@@ -181,10 +203,11 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let flFront = flBand * smoothstep(flD - 0.25, flD - 0.04, fdown);
   let flBulge = (flBand * (0.03 + 0.03 * flD) + flFront * (0.045 + 0.06 * flD)) * slices[i * 3u + 2u].x;
   let pd = p + n * (broken * lump * 0.3 * W.scale * sz + flBulge * (1.0 + 0.35 * lump));
-  let pw = dirX(pd); // (built along the wave, placed in the world)
+  let pw = dirX(bendP(pd)); // (built along the wave, bent with the shoulder's curve and placed in the world)
   o.pos = F.viewProj * vec4f(pw, 1.0);
   o.wpos = pw;
-  o.n = dirX(n);
+  o.n = dirX(bendV(n, pd.x));
+  o.pp = pd;
   o.attr = vec4f(sl.y, foam, e.w, f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u)); // (w: the place along the cross-section, t)
   o.lumpK = lumpK;
   o.fl = vec2f(flD, fdown);
@@ -212,19 +235,19 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // Water texture flows backward along x (the peel runs away from it) and
   // up the face (the wave moves through it).
   let rk = F.misc.y; // (ripples sized to the wave: finer on a small one)
-  let ax = i.wpos.x * F.misc.z; // (along the wave, ahead of the curl: the texture flows with the peel whichever way it runs)
-  let q = vec2f(ax + F.flow.x, i.wpos.z * 0.9 + i.wpos.y * 0.9 - t * 1.5) * 1.8 * rk;
+  let ax = i.pp.x; // (along the wave, ahead of the curl, in its own frame: the texture flows with the peel whichever way it runs, bent or not)
+  let q = vec2f(ax + F.flow.x, i.pp.z * 0.9 + i.pp.y * 0.9 - t * 1.5) * 1.8 * rk;
   let e = 0.06;
   let h0 = ripple(q, t);
   let gx = (ripple(q + vec2f(e, 0.0), t) - h0) / e;
   let gy = (ripple(q + vec2f(0.0, e), t) - h0) / e;
-  let xa = vec3f(F.misc.z, 0.0, 0.0); // (the 'along the wave' axis in the world)
+  let xa = dirX(bendV(vec3f(1.0, 0.0, 0.0), i.pp.x)); // (the 'along the wave' axis in the world, as bent here)
   let t1 = normalize(xa - n * dot(n, xa));
   let t2 = cross(n, t1);
   let dist = length(F.camPos.xyz - i.wpos);
   // Ripples on the sloped part of the wave, carrying on out across the flats
   // in front of it (weaker, fading out over ~50 m), not stopping at the bottom.
-  let zb = i.wpos.z;
+  let zb = i.pp.z;
   let flatsReach = smoothstep(-3.0, 3.0, zb) * (1.0 - smoothstep(14.0, 60.0, zb));
   let slope = max(smoothstep(0.03, 0.2, 1.0 - n.y), 0.65 * flatsReach);
   let detail = 0.09 * exp(-dist * 0.03) * slope;
@@ -233,7 +256,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // the fine ripples above carry it, so this fades in with distance.
   // (slanted a little, the way the water draws up and along the wall)
   let fx = ax + F.flow.x;
-  let fy = i.wpos.z * 0.9 + i.wpos.y * 0.9 - t * 1.5;
+  let fy = i.pp.z * 0.9 + i.pp.y * 0.9 - t * 1.5;
   let qc = vec2f((fx + fy * 0.35) * 1.3, fy * 0.6) * rk;
   let rib = coarseTex(qc, t);
   let ec = 0.05;
@@ -247,7 +270,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   var shade = 1.0;
   let lit = smoothstep(0.0, 0.25, dot(normalize(i.n), F.sunDir.xyz)); // (only on water the sun lights: with the sun behind the wave, the face is already in its shade)
   if (F.misc.w > 0.9 && lit > 0.0) { // (0.75: real look, but no one to cast a shadow)
-    let rw = dirX(F.rider.xyz);
+    let rw = dirX(bendP(F.rider.xyz));
     let sd = F.sunDir.xyz;
     let d = i.wpos - rw;
     let behind = -dot(d, sd);
@@ -293,7 +316,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   col += vec3f(1.0, 0.95, 0.85) * pow(max(dot(n, hv), 0.0), 500.0) * 4.0 * (1.0 - 0.85 * flatness);
 
   // Foam: broken up with noise, plus faint streaks on the face.
-  let fq = vec2f(ax + F.flow.x * 0.9, i.wpos.y * 1.3 + i.wpos.z * 0.6 - t * 0.8) * F.misc.y;
+  let fq = vec2f(ax + F.flow.x * 0.9, i.pp.y * 1.3 + i.pp.z * 0.6 - t * 0.8) * F.misc.y;
   let fn1 = noise(fq * 1.4) * 0.6 + noise(fq * 3.9 + vec2f(t, 0.0)) * 0.4;
   // Whitewater (2026-11-23): thins out across the apron ahead of the bore instead of ending in a line, and goes patchy
   // as it ages (holes and streaks opening up), in place of a flat fade by distance.
@@ -305,7 +328,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   let fA = foamAmt * (1.0 - smoothstep(0.8, 1.4, phase) * smoothstep(12.3 + 0.6 * fn1, 14.2, tcol));
   var foam = clamp(fA * 1.6 - (1.0 - fn1) * (0.9 + 0.8 * age), 0.0, 1.0);
   // ... and rough: its own lumpy light (bigger bumps rolling toward the shore), a little uneven brightness.
-  let lb = vec2f((ax + F.flow.x) * 0.9, i.wpos.z * 0.9 + i.wpos.y * 0.5 - t * 1.6) * F.misc.y;
+  let lb = vec2f((ax + F.flow.x) * 0.9, i.pp.z * 0.9 + i.pp.y * 0.5 - t * 1.6) * F.misc.y;
   let lb0 = noise(lb) + 0.5 * noise(lb * 2.7);
   let lgx = (noise(lb + vec2f(0.05, 0.0)) + 0.5 * noise((lb + vec2f(0.05, 0.0)) * 2.7) - lb0) / 0.05;
   let lgy = (noise(lb + vec2f(0.0, 0.05)) + 0.5 * noise((lb + vec2f(0.0, 0.05)) * 2.7) - lb0) / 0.05;
@@ -314,7 +337,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // (lit mostly by the sky: the sun is usually behind the wave, so sunlight alone left it one flat white; brighter where
   // a lump faces up, darker in the hollows between lumps)
   let skyF = 0.78 + 0.22 * nf.y - 0.22 * (1.0 - clamp(lb0 / 1.1, 0.0, 1.0));
-  let streak = smoothstep(0.78, 0.95, noise(vec2f((ax + F.flow.x) * 0.6, (i.wpos.y + i.wpos.z) * 4.0)));
+  let streak = smoothstep(0.78, 0.95, noise(vec2f((ax + F.flow.x) * 0.6, (i.pp.y + i.pp.z) * 4.0)));
   let onFace = smoothstep(-1.5, -0.3, phase) * (1.0 - smoothstep(1.0, 1.4, phase)) * smoothstep(0.3, 1.5, i.wpos.y);
   foam = max(foam, streak * onFace * 0.18);
   // Face lips (wave.js faceLipAt; haleiwa-section-1/5.jpg): the upper face broken out down to i.fl.x of its height, a band of
@@ -334,7 +357,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // A hand dragging in the face (a stall by a steep face): white where it cuts the water, a short streak trailing behind it
   // (the water runs back past the hand as you go), broken up by the foam's noise (the user, 2026-11-23).
   if (F.hand.w > 0.01) {
-    let hp = dirX(i.wpos) - F.hand.xyz;
+    let hp = i.pp - F.hand.xyz;
     let behind = -hp.x * sign(F.riderVel.x + 1e-4);
     let lat = length(hp.yz);
     let trail = smoothstep(-0.12, 0.0, behind) * (1.0 - smoothstep(0.25, 1.4 + 0.4 * F.hand.w, behind));
@@ -593,8 +616,8 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
   var o: VO;
   let p = parts[ii];
-  let pp = dirX(p.pos.xyz); // (simulated in the peel frame, drawn in the world)
-  let rw = dirX(F.rider.xyz);
+  let pp = dirX(bendP(p.pos.xyz)); // (simulated in the peel frame, drawn in the world, bent with the shoulder's curve)
+  let rw = dirX(bendP(F.rider.xyz));
   if (p.pos.w <= 0.0 || p.pos.y < -5.0) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
   // (in the layer: every soft kind (lip spray 0, whitewater mist 1, barrel spit 3, the offshore plume 4); the rider's own spray (2),
   // smaller, crisper droplets, stays at full resolution)
