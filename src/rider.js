@@ -21,7 +21,7 @@
 //  - Turning back into the whitewater, high, turning as you hit: rebound.
 //    Sit in the foam too long and it takes you.
 
-import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd } from './wave.js';
+import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -1441,6 +1441,11 @@ function stepSurf(r, input, dt) {
     const vFm = vF + (Math.max(T.foamPush ?? vF, vF) - vF) * mid;
     foamW = foam * sstep(T.foamAge[0], T.foamAge[1], brokeAgo(r.xs)) * (climbingFoam(r) ? T.climbFoamDrag : 1); // climbing up the whitewater drags less
     target += (Math.min(vFm, target) - target) * foamW;
+    // (a face lip breaking out across the face where you're riding, wave.js faceLipAt: a check, the whitewater's pull for the
+    // moment you're in its band (the top `fl` of the face), never one that takes you)
+    const fl = phaseAt(r.xs) < 0.6 ? faceLipAt(r.xs) : 0;
+    r.faceLip = fl > 0 ? 1 - sstep(fl - 0.1, fl + 0.02, 1 - height) : 0;
+    if (r.faceLip > 0) target += (Math.min(vFm, target) - target) * FACE_LIP.drag * r.faceLip;
   }
   // The pocket only feeds you while you're not climbing: point up the face
   // and you slow down for real.

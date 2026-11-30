@@ -459,6 +459,17 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   none. In controlPoints after the size, and on the GPU as the slice's 7th number (mesh.js slicePhases, shaders.js
   surfacePoint), so drawn = ridden. Haleiwa (Fun): up to 9% softer / 11% steeper. `LEAN.k = 0` turns it off (console, tests).
   `node test/lean.mjs`.
+  **Step 2a, face lips (2026-11-30, the Haleiwa photos haleiwa-section-1/5.jpg in braickish/reference-images):** short pieces
+  of the upper face breaking out a little ahead of the curl, a band of white a quarter to half way down the face with a
+  scalloped, dripping lower edge and open face below (wave.js `faceLipAt`, `FACE_LIP`). Held to the reef: every 6 m cell (x
+  the wave's size) may have one, by a seeded hash, as likely as `faceLipChance` says (xi in the band of a thick, steep wave,
+  0.6-2.0, none crumbly or barrelling; more where xi changes along the reef; x `WAVE.faceLips`, default 1); each its own width
+  (4-10 m), depth (0.25-0.5 of the face), and lead (1.5-6.5 m: it breaks when the curl is that far from it, by the curl's
+  schedule, growing over 0.35 s). The GPU gets its depth as the slice's 8th number (mesh.js slicePhases); the water shader
+  works out how far down the face each point is (crest to trough of its slice) and paints the band, lace under its edge, and a
+  slight bulge. Ridden (rider.js, `r.faceLip`): in its band the whitewater's pull at FACE_LIP.drag (0.35) of its strength, a
+  check that never takes you (Haleiwa's pump bot: 1.4 s in them, 22.6 vs 23.2 mph). v1 payloads none. `FACE_LIP.on = 0`
+  turns them off. ~0.02 ms a frame. `node test/face-lips.mjs`.
   `src/waves/built.js` (hidden: in the picker only while you're on it, with "✎ Edit your break" back to the builder):
   Raglan+'s wave and riding, scaled to the breakers (scale 1.25 x H / 3.5 m), a right = `dir: -1`, regular foot, driven by
   the profile (wave.js `ridges.profile`, `profileAt`): looped, the last 20-30 m crossfade into the start (smoothstep) and

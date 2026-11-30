@@ -59,6 +59,14 @@ Game (wave.js, waves/built.js):
 
 ## 2. Sections breaking ahead with their own lips
 
+**Revised 2026-11-30 after step 1a:** with the profile every 4 m, a section's lead `e` already carries its outline along the line
+(peaked or flat) and each spot breaks with its own shape `u`, so "a section with its own lip" is mostly there. The work left
+here is the lip models.
+**2a done (2026-11-30): face lips** (wave.js faceLipAt; test/face-lips.mjs; SIM_VERSION 32): patches held to the reef, a
+quarter to half way down the face, 1.5-6.5 m ahead of the curl, 4-10 m wide, scalloped and dripping edge, lace below; a check to
+ride through. Next: the curtain, the feathering crest for every built wave (Haleiwa's W.feather), lace drifting behind, the reef
+step picking the lip.
+
 Builder: find each stretch that breaks ahead (`e` over the threshold) and describe it: where it starts and ends, its
 lead, the shape of its lead along the line (peaked in the middle: a peak that throws and opens both ways; flat and wide:
 a closeout), how square the swell hits it (`th`: square closes out, angled throws), and its own shape (`u` there). Sent

@@ -87,6 +87,7 @@ struct VO {
   @location(1) n: vec3f,
   @location(2) attr: vec4f,
   @location(3) lumpK: f32,
+  @location(4) fl: vec2f, // (a face lip: x how far down the face it has broken, y how far down the face this point is (0 crest, 1 trough))
 };
 // The water surface, built from the cross-section table (see mesh.js).
 struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, feather: f32 };
@@ -167,13 +168,21 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let sz = select(1.0, sl.w, sl.w > 0.0);
   let lq = vec2f((sl.x + F.flow.x) * 0.35, p.z * 0.45 - F.camPos.w * 0.9);
   let lump = noise(lq) + 0.5 * noise(lq * 2.3 + vec2f(3.1, 0.0)) - 0.75;
-  let pd = p + n * broken * lump * 0.3 * W.scale * sz;
+  // (a face lip, wave.js faceLipAt: how far down the face this point is, crest 0 to trough 1, and the white band's own bulge)
+  let flD = slices[i * 2u + 1u].w;
+  let cy = surfacePoint(i, 1u + 4u * (W.cols - 3u) / 15u).y;
+  let ty = surfacePoint(i, 1u + 14u * (W.cols - 3u) / 15u).y;
+  let tc0 = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
+  let fdown = select(-1.0, (cy - p.y) / max(0.3, cy - ty), tc0 > 3.5 && tc0 < 14.2);
+  let flBand = select(0.0, (1.0 - smoothstep(flD * 0.7, flD, fdown)) * smoothstep(-0.05, 0.05, fdown), flD > 0.0);
+  let pd = p + n * (broken * lump * 0.3 + flBand * (0.06 + 0.06 * lump)) * W.scale * sz;
   let pw = dirX(pd); // (built along the wave, placed in the world)
   o.pos = F.viewProj * vec4f(pw, 1.0);
   o.wpos = pw;
   o.n = dirX(n);
   o.attr = vec4f(sl.y, foam, e.w, f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u)); // (w: the place along the cross-section, t)
   o.lumpK = lumpK;
+  o.fl = vec2f(flD, fdown);
   return o;
 }
 
@@ -314,6 +323,20 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
     let crestF = smoothstep(4.6, 5.2, tcol) * (1.0 - smoothstep(5.6 + 2.2 * fpatch * fn1, 8.2, tcol)) * smoothstep(0.5, 2.0, i.wpos.y); // (from over the tip down the face, further where a patch is heavier)
     let ahead = smoothstep(-3.2, -1.8, phase) * (1.0 - smoothstep(-0.15, 0.1, phase));
     foam = max(foam, clamp(W.feather * (0.3 + 0.7 * fpatch) * crestF * ahead * (0.45 + 0.9 * fn1) - 0.1, 0.0, 1.0)); // (a light feathering all along, heavier in the patches)
+  }
+  // Face lips (wave.js faceLipAt; haleiwa-section-1/5.jpg): the upper face broken out down to i.fl.x of its height, a band of
+  // white with a scalloped, ragged lower edge (by the reef: it holds its place along the wave), open face below it with a lace
+  // of foam just under the edge.
+  if (i.fl.x > 0.0 && i.fl.y >= 0.0) {
+    let fx0 = ax + F.flow.x;
+    let scal = (noise(vec2f(fx0 * 0.7, 1.7)) - 0.5) * 0.24 + (noise(vec2f(fx0 * 2.6, 5.3 + t * 0.4)) - 0.5) * 0.1;
+    // (thin drips of water running down from the edge: narrow along the wave, falling as they go)
+    let drip = smoothstep(0.6, 0.95, noise(vec2f(fx0 * 3.2, 0.3 * t))) * (0.06 + 0.1 * fn1) * smoothstep(0.1, 0.3, i.fl.x);
+    let edge = i.fl.x + scal + drip;
+    let band = 1.0 - smoothstep(edge - 0.09 - 0.05 * fn1, edge + 0.02, i.fl.y); // (a soft, uneven edge: tumbling water, not a cut line)
+    foam = max(foam, clamp(band * (0.8 + 0.35 * fn1), 0.0, 1.0));
+    let lace = smoothstep(0.55, 0.8, noise(vec2f(fx0 * 1.6, i.fl.y * 18.0 - t * 0.7))) * smoothstep(edge - 0.02, edge + 0.02, i.fl.y) * (1.0 - smoothstep(edge + 0.04, edge + 0.22, i.fl.y));
+    foam = max(foam, lace * 0.6 * smoothstep(0.1, 0.25, i.fl.x));
   }
   // A hand dragging in the face (a stall by a steep face): white where it cuts the water, a short streak trailing behind it
   // (the water runs back past the hand as you go), broken up by the foam's noise (the user, 2026-11-23).

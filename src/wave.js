@@ -281,6 +281,40 @@ export function leanAt(xs, s) {
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
   return 1 + (Math.exp(-LEAN.k * r) - 1) * (1 - tube) * (1 - sm * sm * (3 - 2 * sm));
 }
+// Face lips (plans/2026-11-30-builder-wave-detail.md step 2; the user, 2026-11-30, with Haleiwa photos, braickish/reference-images
+// haleiwa-section-1/5.jpg: "a lot of little parts that break half way down or 1/4 down of the face a meter or two in front of the
+// curl"): on a wave that breaks steep but not hollow, short pieces of the upper face break out a little ahead of the curl, a band
+// of white hanging a quarter to half way down the face with a ragged lower edge and open face below it, often a few side by side.
+// Patches held to the reef: every FACE_LIP.cell m of it may have one (a seeded hash of the cell, so a replay is the same wave),
+// as likely as the reef says (faceLipChance: how hard it breaks there, xi in the band of a thick, steep wave, more where it
+// changes along the reef), each with its own width along the wave, depth down the face and lead: it breaks when the curl is
+// that far from it (by the curl's schedule, as phaseAt) and reaches its depth over FACE_LIP.grow s. Lengths by the wave's size.
+// Returns how far down the face (0-1 of the face's height) the patch at xs has broken, 0 for none. Built waves with xi (v2).
+// Drawn as white down the face (the GPU's slice data, mesh.js slicePhases; shaders.js) and ridden (rider.js).
+export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4, 10], depth: [0.25, 0.5], grow: 0.35, ends: 0.7, drag: 0.35 }; // (drag: how much of the whitewater's pull riding through one, rider.js)
+const hash01 = (n, k) => { let h = Math.imul(n | 0, 0x27d4eb2d) ^ Math.imul(k + 1, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function faceLipChance(X) {
+  const xi = profileAt('xi', X); if (!(xi > 0)) return 0;
+  const band = smooth(Math.min(1, Math.max(0, (xi - 0.6) / 0.3))) * (1 - smooth(Math.min(1, Math.max(0, (xi - 1.6) / 0.4))));
+  const d = 6 * (WAVE.sizeK || 1), uneven = Math.min(1, Math.abs(profileAt('xi', X + d) - profileAt('xi', X - d)) / 0.25);
+  return band * (0.45 + 0.55 * uneven) * (WAVE.faceLips ?? 1);
+}
+export function faceLipAt(xs) {
+  const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null || !FACE_LIP.on) return 0;
+  const k = WAVE.sizeK || 1, C = FACE_LIP.cell * k, X = RIDGE.c + xs, n0 = Math.floor(X / C);
+  let best = 0;
+  for (let n = n0 - 1; n <= n0 + 1; n++) {
+    const xc = (n + 0.2 + 0.6 * hash01(n, 1)) * C;
+    if (hash01(n, 0) >= FACE_LIP.rate * faceLipChance(xc)) continue;
+    const half = (FACE_LIP.width[0] + (FACE_LIP.width[1] - FACE_LIP.width[0]) * hash01(n, 2)) * k / 2;
+    const along = 1 - smooth(Math.min(1, Math.max(0, (Math.abs(X - xc) - half) / (FACE_LIP.ends * k) + 0.5))); if (!(along > 0)) continue; // (level along it, steep ends: the photos)
+    const lead = (FACE_LIP.lead[0] + (FACE_LIP.lead[1] - FACE_LIP.lead[0]) * hash01(n, 3) ** 2) * k;
+    const age = RIDE.time - curlTime(xc - lead); if (!(age > 0)) continue; // (breaks once the curl is `lead` from it)
+    const depth = FACE_LIP.depth[0] + (FACE_LIP.depth[1] - FACE_LIP.depth[0]) * hash01(n, 4);
+    best = Math.max(best, depth * along * smooth(Math.min(1, age / FACE_LIP.grow)));
+  }
+  return best;
+}
 // Whitewater keeps to the shoulder beside it (built waves; the user, 2026-11-30: where a section closed out up to a shoulder that
 // backs off, the whitewater stood beside the shoulder's wall with a cliff between them, the wall's edge standing up out of it). Along
 // the wave, no point of the water drawn may fall more than SHOULDER_DROP m per m (half a foot every ten feet) below the shoulder's: near
