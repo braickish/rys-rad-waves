@@ -1328,7 +1328,7 @@ window.addEventListener('error', (e) => showError(e.message));
 window.addEventListener('unhandledrejection', (e) => showError(e.reason?.message || e.reason));
 async function main() {
   try {
-    renderer = await createRenderer(canvas, { mistLayer: params.has('mistlayer') && (params.get('mistlayer') === '4' ? 4 : 2), timing: params.has('perf') }); // (?mistlayer: the soft spray at half resolution, ?mistlayer=4 at a quarter; ?perf: the GPU's own time; renderer.js)
+    renderer = await createRenderer(canvas, { mistLayer: params.get('mistlayer') === '0' ? false : params.get('mistlayer') === '4' ? 4 : 2, timing: params.has('perf') }); // (the soft spray at half resolution by default since 2026-11-29, ?mistlayer=4 at a quarter, ?mistlayer=0 full resolution in the scene to compare; ?perf: the GPU's own time; renderer.js)
     if (params.has('perf')) perf = startPerf(renderer.device, renderer.gpuTimes); // (?perf: where each frame's time goes, perf.js)
     const first = WAVE.surfer === 'girl' ? 'girl' : 'guy';
     await loadBody(first).loading; // (the surfer is there from the first frame)
