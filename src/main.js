@@ -1328,7 +1328,7 @@ window.addEventListener('error', (e) => showError(e.message));
 window.addEventListener('unhandledrejection', (e) => showError(e.reason?.message || e.reason));
 async function main() {
   try {
-    renderer = await createRenderer(canvas);
+    renderer = await createRenderer(canvas, { mistLayer: params.has('mistlayer') }); // (?mistlayer: the mist at half resolution, renderer.js)
     if (params.has('perf')) perf = startPerf(renderer.device); // (?perf: where each frame's time goes, perf.js)
     const first = WAVE.surfer === 'girl' ? 'girl' : 'guy';
     await loadBody(first).loading; // (the surfer is there from the first frame)

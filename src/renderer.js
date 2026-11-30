@@ -1,7 +1,7 @@
 // WebGPU setup and drawing: sky, water mesh, solid objects (surfer), and GPU
 // particles (simulated in a compute shader, drawn as soft billboards).
 
-import { skyWGSL, waterWGSL, solidWGSL, particleComputeWGSL, particleRenderWGSL, skinnedWGSL } from './shaders.js';
+import { skyWGSL, waterWGSL, solidWGSL, particleComputeWGSL, particleRenderWGSL, skinnedWGSL, mistCompositeWGSL, mistDepthWGSL } from './shaders.js';
 import { buildWaterTable, buildWaterIndices, slicePhases, WATER_XS, COLS, TABLE, buildLipTable, LIP, boxMesh, sphereMesh, boardMesh, cylinderMesh, BOARDS } from './mesh.js';
 import { SCALE, WAVE, SHAPE } from './wave.js';
 
@@ -30,7 +30,9 @@ function orientTriangles(v) {
   return out;
 }
 
-export async function createRenderer(canvas) {
+// opts.mistLayer (?mistlayer): draw the whitewater mist into a half-resolution layer and lay it back over the frame (2026-11-29:
+// the mist's thousands of overlapping soft blobs were nearly all the GPU's time on a laptop on battery).
+export async function createRenderer(canvas, { mistLayer = false } = {}) {
   if (!navigator.gpu) throw new Error('no-webgpu');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('no-webgpu');
@@ -155,9 +157,34 @@ export async function createRenderer(canvas) {
   const pcMod = mod(particleComputeWGSL);
   const pcPipe = device.createComputePipeline({ layout: 'auto', compute: { module: pcMod, entryPoint: 'cs' } });
   const prMod = mod(particleRenderWGSL);
+  const premult = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' } };
+  const MIST_FORMAT = 'rgba16float'; // (many faint layers: 8 bits a channel would band)
+  const mistPipe = mistLayer ? device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: prMod, entryPoint: 'vs', constants: { MIST_MODE: 2 } },
+    fragment: { module: prMod, entryPoint: 'fs', constants: { MIST_MODE: 2 }, targets: [{ format: MIST_FORMAT, blend: premult }] },
+    primitive: { topology: 'triangle-list' },
+    depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'less' },
+  }) : null;
+  const mdMod = mistLayer ? mod(mistDepthWGSL) : null;
+  const mistDepthPipe = mistLayer ? device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: mdMod, entryPoint: 'vs' },
+    fragment: { module: mdMod, entryPoint: 'fs', targets: [] },
+    primitive: { topology: 'triangle-list' },
+    depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' },
+  }) : null;
+  const compMod = mistLayer ? mod(mistCompositeWGSL) : null;
+  const compPipe = mistLayer ? device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: compMod, entryPoint: 'vs' },
+    fragment: { module: compMod, entryPoint: 'fs', targets: [{ format, blend: premult }] },
+    primitive: { topology: 'triangle-list' },
+  }) : null;
+  const mistSampler = mistLayer ? device.createSampler({ magFilter: 'linear', minFilter: 'linear' }) : null;
   const prPipe = device.createRenderPipeline({
     layout: 'auto',
-    vertex: { module: prMod, entryPoint: 'vs' },
+    vertex: { module: prMod, entryPoint: 'vs', constants: { MIST_MODE: mistLayer ? 1 : 0 } },
     fragment: {
       module: prMod, entryPoint: 'fs',
       targets: [{ format, blend: {
@@ -193,6 +220,7 @@ export async function createRenderer(canvas) {
   ]);
 
   let msTex = null, depthTex = null, size = [0, 0];
+  let mistTex = null, mistDepth = null, mistBG = null, mdBG = null, compBG = null;
   function resize() {
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     const css = canvas.clientWidth * canvas.clientHeight;
@@ -204,7 +232,23 @@ export async function createRenderer(canvas) {
     canvas.width = w; canvas.height = h;
     msTex?.destroy(); depthTex?.destroy();
     msTex = device.createTexture({ size: [w, h], sampleCount: SAMPLES, format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
-    depthTex = device.createTexture({ size: [w, h], sampleCount: SAMPLES, format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    depthTex = device.createTexture({ size: [w, h], sampleCount: SAMPLES, format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT | (mistLayer ? GPUTextureUsage.TEXTURE_BINDING : 0) });
+    if (mistLayer) {
+      mistTex?.destroy(); mistDepth?.destroy();
+      const half = [Math.ceil(w / 2), Math.ceil(h / 2)];
+      mistTex = device.createTexture({ size: half, format: MIST_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+      mistDepth = device.createTexture({ size: half, format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+      mistBG = device.createBindGroup({ layout: mistPipe.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: frameBuf } },
+        { binding: 1, resource: { buffer: partBuf } },
+        { binding: 2, resource: { buffer: camBuf } },
+      ] });
+      mdBG = device.createBindGroup({ layout: mistDepthPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: depthTex.createView() }] });
+      compBG = device.createBindGroup({ layout: compPipe.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: mistTex.createView() },
+        { binding: 1, resource: mistSampler },
+      ] });
+    }
   }
 
   const frameData = new Float32Array(68);
@@ -249,7 +293,7 @@ export async function createRenderer(canvas) {
 
     const pass = enc.beginRenderPass({
       colorAttachments: [{ view: msTex.createView(), resolveTarget: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'discard', clearValue: [0.7, 0.84, 0.92, 1] }],
-      depthStencilAttachment: { view: depthTex.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 },
+      depthStencilAttachment: { view: depthTex.createView(), depthLoadOp: 'clear', depthStoreOp: mistLayer ? 'store' : 'discard', depthClearValue: 1 }, // (the mist layer tests against it)
     });
     pass.setPipeline(skyPipe);
     pass.setBindGroup(0, skyBG);
@@ -295,6 +339,27 @@ export async function createRenderer(canvas) {
       pass.draw(24, PARTICLES); // (an octagon each, shaders.js)
     }
     pass.end();
+    if (mistLayer && opts.particles !== false) {
+      // The mist at half resolution, then laid back over the frame.
+      const dp = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } });
+      dp.setPipeline(mistDepthPipe);
+      dp.setBindGroup(0, mdBG);
+      dp.draw(3);
+      dp.end();
+      const mp = enc.beginRenderPass({
+        colorAttachments: [{ view: mistTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+        depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'load', depthStoreOp: 'discard', depthReadOnly: false },
+      });
+      mp.setPipeline(mistPipe);
+      mp.setBindGroup(0, mistBG);
+      mp.draw(24, PARTICLES);
+      mp.end();
+      const cp2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'load', storeOp: 'store' }] });
+      cp2.setPipeline(compPipe);
+      cp2.setBindGroup(0, compBG);
+      cp2.draw(3);
+      cp2.end();
+    }
     device.queue.submit([enc.finish()]);
   }
 

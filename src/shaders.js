@@ -548,6 +548,10 @@ fn cs(@builtin(global_invocation_id) gid: vec3u) {
 export const particleRenderWGSL = common + particleCommon + /* wgsl */ `
 @group(0) @binding(1) var<storage, read> parts: array<P>;
 @group(0) @binding(2) var<uniform> cam: array<vec4f, 2>; // right, up
+// The half-resolution mist layer (?mistlayer, renderer.js; 2026-11-29: the whitewater mist was nearly all the GPU's time on a
+// laptop on battery): MIST_MODE 0 draws every particle (as before), 1 all but the mist (the main pass), 2 only the mist (into
+// the half-resolution layer, against the half-resolution depth, mistDepthWGSL).
+override MIST_MODE: u32 = 0u;
 struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) a: f32, @location(2) col: vec3f };
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
   var o: VO;
@@ -555,6 +559,8 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
   let pp = dirX(p.pos.xyz); // (simulated in the peel frame, drawn in the world)
   let rw = dirX(F.rider.xyz);
   if (p.pos.w <= 0.0 || p.pos.y < -5.0) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
+  let isMist = p.vel.w == 1.0;
+  if ((MIST_MODE == 1u && isMist) || (MIST_MODE == 2u && !isMist)) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
   // (an octagon round the round blob, not a square: the same circle in 17% less area to fill; fanned from the
   // middle, 8 triangles from 24 vertices. The fragment shader still cuts it to the circle, so it looks exactly the same.)
   let tri = vi / 3u;
@@ -603,6 +609,44 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
   // no discard: that let the GPU skip work it couldn't skip otherwise)
   let a = i.a * max(0.0, 1.0 - dot(i.uv, i.uv));
   return vec4f(i.col * a, a);
+}
+`;
+
+// The scene's depth at half resolution, for the mist layer (?mistlayer): each pixel the nearest of the 2x2 below it (sample 0
+// of each), so no mist shows through the surfer or the wave; it stops at most a pixel short of their edges, which the layer's
+// smooth filtering back up softens. Then the mist is depth-tested by the GPU itself, with no lookups of its own.
+export const mistDepthWGSL = /* wgsl */ `
+@group(0) @binding(0) var sceneDepth: texture_depth_multisampled_2d;
+struct VO { @builtin(position) pos: vec4f };
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {
+  var o: VO;
+  let p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  o.pos = vec4f(p[vi], 0.0, 1.0);
+  return o;
+}
+@fragment fn fs(i: VO) -> @builtin(frag_depth) f32 {
+  let dim = vec2i(textureDimensions(sceneDepth)) - vec2i(1);
+  let base = vec2i(floor(i.pos.xy)) * 2;
+  var d = 1.0;
+  for (var k = 0; k < 4; k++) { d = min(d, textureLoad(sceneDepth, min(base + vec2i(k & 1, k >> 1), dim), 0)); }
+  return d;
+}
+`;
+
+// The mist layer back over the frame (?mistlayer): a full-screen triangle, the half-resolution layer read with smooth (linear)
+// filtering and laid over the scene as it is (premultiplied).
+export const mistCompositeWGSL = /* wgsl */ `
+@group(0) @binding(0) var mist: texture_2d<f32>;
+@group(0) @binding(1) var smp: sampler;
+struct VO { @builtin(position) pos: vec4f };
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {
+  var o: VO;
+  let p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  o.pos = vec4f(p[vi], 0.0, 1.0);
+  return o;
+}
+@fragment fn fs(i: VO) -> @location(0) vec4f {
+  return textureSampleLevel(mist, smp, i.pos.xy / (2.0 * vec2f(textureDimensions(mist))), 0.0);
 }
 `;
 

@@ -33,7 +33,13 @@ spray particles were nearly all the GPU's time, and of them the whitewater mist 
 GPU with it, 60 fps / ~9 ms without; halving the blobs' size took it to ~27 ms, so it's the blended pixels (fill), not the
 maths. Free wins taken: each blob is an octagon round its circle (17% less to fill), its colour (sun, fog, tonemap) worked out
 once per blob in the vertex shader, no discard (premultiplied 0 outside the circle), invisible ones (< half an 8-bit step)
-skipped: ~28 -> 33 fps there. `test/profile.mjs` takes PORT). `?size=1.75` (the reef this many times
+skipped: ~28 -> 33 fps there. `test/profile.mjs` takes PORT). `?mistlayer` (renderer.js `mistLayer`, 2026-11-29; the user's laptop on battery: 37 fps, GPU ~140 ms; with ?noparticles 60
+fps, ~17 ms): the whitewater mist (kind 1) drawn into a half-resolution rgba16float layer and laid back over the frame with
+linear filtering. The main pass skips the mist (shaders.js `MIST_MODE` 1) and stores its depth; a pass shrinks that depth to
+half resolution (mistDepthWGSL: the nearest of each 2x2, sample 0), the mist (MIST_MODE 2) is drawn against it by the GPU's
+own depth test, and mistCompositeWGSL lays the layer over the swapchain image (premultiplied). Headless at retina: Raglan
+~33 -> 60 fps, GPU ~147 -> ~22 ms; Pipe unchanged (~55 fps, its mist isn't the cost; the extra passes ~+7 ms). A first try
+tested each mist pixel against the four depths itself: ~94 ms, the lookups costing more than they saved. `?size=1.75` (the reef this many times
 bigger, for trying sizes; works with `?sim`): reef.js `sized()` scales the cross-section (`scale`), the
 lengths along the wave (`phase`, `pocket`, whitewater, `curlZone`, `startXs`), the peel and wave speeds by
 sqrt(size) (as sets do), the riding camera's distance (`WAVE.sizeK`) and when the barrel view ends. The barrel's
