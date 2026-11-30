@@ -33,6 +33,8 @@ export const RAYS = { gamma: 0.78, closeout: 25, backoff: 70, jump: 40, kw: 10, 
 // plunge) to 0.9, pitching to 1.5, barrelling above.
 export const BREAK_TYPES = [[0.5, 'crumbly'], [0.9, 'steep'], [1.5, 'pitching'], [Infinity, 'barrelling']];
 export const breakType = (xi) => BREAK_TYPES.find(([lim]) => xi < lim)[1];
+// (m seaward of the break: where the wave on its way in is measured, step 3)
+export const APPROACH = [10, 20, 40, 80, 160];
 // A ride (the user, 2026-11-22: hide waves whose curl shows ~0 mph): 40 m or more, peeling no faster than a closeout and no
 // slower than a back-off overall (over 70 deg the break creeps along at under a third of the wave's speed: a line running in
 // the wave's own direction, as a reformed wave reaching the beach along it, breaks at 90 deg, a curl of ~0 mph).
@@ -442,6 +444,22 @@ function walkWave(strips, ip, R, grid, { step = 20, pe = null, sharp = false } =
     if (pe) for (const p of curl) {
       const g = Math.min(1, Math.max(0, ((p.step || 0) - 0.16) / 0.08)), k = g * g * (3 - 2 * g);
       if (k > 0 && isFinite(p.Hray) && p.Hray > p.H) p.H += (p.Hray - p.H) * k;
+    }
+    // The wave on its way in (plans/2026-11-30-builder-wave-detail.md step 3: the shoulder's real height): the height model's
+    // set-wave height APPROACH m seaward of where each spot breaks, back along the wave's own way (as the reef step above), as a
+    // share of its breaker height. Ahead of the curl the game's wall is water that hasn't broken yet, still that far out: it is
+    // drawn that tall (wave.js wallAheadPhase). Bilinear in the grid; off it, the nearest cell.
+    if (pe) {
+      const { Hs, M } = pe, N = grid.N;
+      const HsAt = (x, y) => {
+        const fx = Math.min(M - 1.001, Math.max(0, (x - grid.x0) / grid.dx - 0.5)), fy = Math.min(N - 1.001, Math.max(0, (y - grid.y0) / grid.dx - 0.5));
+        const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+        return (Hs[j * M + i] * (1 - u) + Hs[j * M + i + 1] * u) * (1 - v) + (Hs[(j + 1) * M + i] * (1 - u) + Hs[(j + 1) * M + i + 1] * u) * v;
+      };
+      for (const p of curl) {
+        const th = isFinite(p.th) ? p.th : 0, cx = Math.cos(th), cy = Math.sin(th), H0 = Math.max(0.05, p.H);
+        p.app = APPROACH.map((d) => Math.min(1.2, HsAt(p.x - d * cx, p.y - d * cy) / H0));
+      }
     }
     const inRide = segs.filter((q) => q.e0 < ride && q.e0 >= step).map((q) => q.a).sort((a, b) => a - b);
     const med = inRide.length ? inRide[Math.floor(inRide.length / 2)] : NaN;

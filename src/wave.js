@@ -763,11 +763,36 @@ function holdStage(KF, ratio) {
   while (b - a > 1) { const c = (a + b) >> 1; if (T[c] >= want) a = c; else b = c; } // (T[a] >= want > T[b])
   return -(a + (T[a] - want) / Math.max(1e-6, T[a] - T[b])) * HOLD_STEP;
 }
+// The shoulder's real height (plans/2026-11-30-builder-wave-detail.md step 3a; v2 payloads): a spot ahead of the curl hasn't
+// broken yet; it breaks when the curl gets there (less a section's lead), and until then the wave there is still that long times
+// the wave's speed seaward of where it breaks. The builder's height model gives the wave's height on its way in at 10-160 m out
+// (rays.js APPROACH, the payload's a0-a4) as a share of its breaker height: the wall ahead is drawn that tall. At most
+// APPROACH_MAX of it (on Haleiwa's inside the incoming wave stands up to 1.2x the breakers it makes there, which shrink as the
+// wave wraps into the reef; drawn taller than its own breaker it would show as the breaking stage: the size along the wave,
+// sizeAt, still follows the breakers). Replaces the made-up taper (SHOULDER_*), kept for v1 payloads.
+export const APPROACH_D = [0, 10, 20, 40, 80, 160], APPROACH_MAX = 0.92;
+export function approachRatio(xs) {
+  const X = RIDGE.c + xs, tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
+  const d = tau * Math.max(0.5, profileAt('c', X)) * Math.sqrt(SIZE);
+  const v = (k) => (k === 0 ? 1 : profileAt('a' + (k - 1), X));
+  let r;
+  if (d >= APPROACH_D[APPROACH_D.length - 1]) r = v(APPROACH_D.length - 1);
+  else { let k = 1; while (APPROACH_D[k] < d) k++; const f = (d - APPROACH_D[k - 1]) / (APPROACH_D[k] - APPROACH_D[k - 1]); r = v(k - 1) + (v(k) - v(k - 1)) * smooth(f); }
+  // (past the end of a full ride's stretch nothing is known of the reef: the wave backs off there, as into a channel, easing down
+  // to a third of the height over the 40-200 m past it, rather than running on at full height to the horizon)
+  const R = WAVE.ridges; if (!R.loop && X > R.length) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - R.length - 40) / 160)));
+  return Math.min(APPROACH_MAX, r);
+}
 function wallAheadPhase(xs, s) {
   const B = WAVE.built, sw = B?.swell?.H;
   if (!(xs > 0) || !(s < 0) || !(B.H > 0) || !WAVE.shapes) return s;
-  const r0 = sw > 0 ? Math.min(0.95, sw / (B.H / (B.scaleApplied || 1))) : SHOULDER_NO_SWELL;
-  const ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, xs / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (xs - SHOULDER_FROM) / SHOULDER_LEN))));
+  let ratio;
+  const P = WAVE.ridges?.profile;
+  if (P && P[0].a0 != null) ratio = approachRatio(xs); // (v2: the wave on its way in, from the builder's height model: below)
+  else {
+    const r0 = sw > 0 ? Math.min(0.95, sw / (B.H / (B.scaleApplied || 1))) : SHOULDER_NO_SWELL;
+    ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, xs / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (xs - SHOULDER_FROM) / SHOULDER_LEN))));
+  }
   const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
   const sh = w > 1e-4 ? holdStage(SHAPES[i], ratio) * (1 - w) + holdStage(SHAPES[i + 1], ratio) * w : holdStage(SHAPES[i], ratio);
   const soft = 0.15, g = sh - s;

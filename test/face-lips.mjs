@@ -86,14 +86,20 @@ check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the
 // riding through them (the user, 2026-11-30: a check, and the board riding up onto the bulge): a pumping rider. Each frame it is in
 // one, a copy of it takes the same step with no face lips, so the difference is the face lip's own (a whole ride, with or without,
 // takes a different line from the first bump on, and a bot's ride is too chaotic to compare: 23 vs 18.7 mph either way).
+// (several riding styles, pumping between different heights: one bot's line is chance, and a change anywhere on the wave can
+// take it past every face lip)
 {
+  // (how far the board is from a cross-section: the nearest point of it, measured square to the face (on a steep face a vertical
+  // line crosses a bulge 6 inches out far higher up))
+  const distTo = (sl, z, y) => { let m = Infinity; for (let k = 1; k < sl.count; k++) { const az = sl.z[k - 1], ay = sl.y[k - 1], dz = sl.z[k] - az, dy = sl.y[k] - ay, L2 = dz * dz + dy * dy || 1e-9; const f = Math.min(1, Math.max(0, ((z - az) * dz + (y - ay) * dy) / L2)); m = Math.min(m, Math.hypot(z - az - f * dz, y - ay - f * dy)); } return m; };
+  let inLip = 0, wipedNear = false, extra = [], sits = [], i = 0, rides = [];
+  for (const [lo, hi] of [[0.15, 0.8], [0.3, 0.95], [0.05, 0.6], [0.4, 0.75]]) {
   applyBuilt(RIDE); R.useWave('built'); S.seedSea(1); S.nextWave();
   const r = R.createRider(); R.resetRider(r); r.events = []; R.stepRider(r, {}, 0);
-  const yAt = (xs, z) => { const h = W.verticalHits(W.slice(xs), z).filter((q) => q.ny > 0); return h.length ? Math.max(...h.map((q) => q.y)) : NaN; };
-  let up = false, inLip = 0, lastLip = -Infinity, wipedNear = false, extra = [], sits = [], i = 0;
+  let up = false, lastLip = -Infinity; i = 0;
   for (; i < 40 / dt; i++) {
     S.stepSea(dt);
-    if (up && r.height > 0.8) up = false; if (!up && r.height < 0.15) up = true;
+    if (up && r.height > hi) up = false; if (!up && r.height < lo) up = true;
     const inp = Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 };
     const twin = W.faceLipAt(r.xs) > 0 ? structuredClone(r) : null;
     if (twin) { W.FACE_LIP.on = 0; R.stepRider(twin, inp, dt); W.FACE_LIP.on = 1; }
@@ -101,14 +107,16 @@ check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the
     if (r.faceLip > 0.3) {
       inLip += dt; lastLip = i * dt;
       if (twin) extra.push((twin.speed - r.speed) / dt * 2.237);
-      if (r.mode === 'surf') { const yb = yAt(r.xs, r.pos[2]); W.FACE_LIP.on = 0; const yp = yAt(r.xs, r.pos[2]); W.FACE_LIP.on = 1; if (yb - yp > 0.02) sits.push(Math.abs((r.pos[1] - yp) - (yb - yp))); }
+      if (r.mode === 'surf' && !r.tube) { const sb = W.slice(r.xs); W.FACE_LIP.on = 0; const sp = W.slice(r.xs); W.FACE_LIP.on = 1; const onB = distTo(sb, r.pos[2], r.pos[1]), onP = distTo(sp, r.pos[2], r.pos[1]); if (onP > 0.04) sits.push(onB); }
     }
     if (r.mode === 'wipe' && i * dt - lastLip < 1) wipedNear = true;
     if (r.mode === 'wipe' || r.stepOff) break;
   }
+  rides.push(`${(i * dt).toFixed(0)} s`);
+  }
   extra.sort((a, b) => a - b);
   const p90 = extra[Math.floor(extra.length * 0.9)] ?? 0, off = sits.length ? Math.max(...sits) : NaN;
-  console.log(`pump bot: ${(i * dt).toFixed(1)} s, ${inLip.toFixed(2)} s in face lips; their own slowing ${p90.toFixed(1)} mph/s (p90 of ${extra.length} frames), at most ${(extra.at(-1) ?? 0).toFixed(1)}; on the bulge in ${sits.length} frames, the board within ${(off / 0.0254).toFixed(2)} in of it`);
+  console.log(`pump bots (${rides.join(', ')}): ${inLip.toFixed(2)} s in face lips; their own slowing ${p90.toFixed(1)} mph/s (p90 of ${extra.length} frames), at most ${(extra.at(-1) ?? 0).toFixed(1)}; on the bulge in ${sits.length} frames, the board within ${(off / 0.0254).toFixed(2)} in of it`);
   check(inLip > 0, 'the rider rides through some');
   check(!wipedNear, 'never the face lips that take you (no wipeout in one or within a second of it)');
   check(p90 < 3 && (extra.at(-1) ?? 0) < 8, 'a check: a few mph a second while you\'re in one');

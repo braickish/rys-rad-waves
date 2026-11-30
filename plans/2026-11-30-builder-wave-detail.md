@@ -109,6 +109,11 @@ rider can make the throw and can't make the closeout without going around.
 
 ## 3. The real wall ahead, from the height model
 
+**3a done (2026-11-30):** the height (rays.js APPROACH, payload a0-a4, wave.js approachRatio; test/shoulder-height.mjs;
+SIM_VERSION 35). Haleiwa's wall 160 m ahead ~2.2 m (the taper's 0.9 m), no steps (0.155 m/m), backing off past the stretch.
+Capped at 0.92 of the breaker (the incoming wave on Haleiwa's inside stands up to 1.2x the breakers it makes there). **3b next:**
+the curve.
+
 Builder (pewave.js / rays.js): for each spot, the unbroken wave's height on its way in, seaward of where it breaks (e.g. at
 0, 10, 20, 40, 80 m before the break), from the height map `Hs`. Sent per spot as a few more columns.
 

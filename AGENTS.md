@@ -482,7 +482,15 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   wave.js `surface` and `slice` push the face out by it, so the board sits on it (test: within 0.03 in); the shader uses the same
   formula (keep them the same), its lumps the look only (+-35%). FACE_LIP.drag 0.25 (with the climb onto it, a check of
   ~1 mph/s). test/face-lips.mjs measures the face lip's own effect by stepping a copy of the rider without it each frame (a
-  pump bot's whole ride with and without takes a different line from the first bump, too chaotic to compare). The curtain (a stretch pitching at once) already comes from the
+  pump bot's whole ride with and without takes a different line from the first bump, too chaotic to compare).
+  **Step 3a, the shoulder's real height (2026-11-30):** the payload carries, per spot, the wave on its way in: the height model's
+  set-wave height 10 / 20 / 40 / 80 / 160 m seaward of where it breaks, back along its own direction (rays.js `APPROACH`, per
+  curl point `app`; payload `a0`-`a4`, as a share of the breaker). wave.js `approachRatio`: a spot ahead of the curl breaks when
+  the curl gets there (less its lead), so the wave there is still (that time x the wave's speed) out; the wall ahead holds the
+  stage that stands that share tall (wallAheadPhase, in place of the SHOULDER_* taper, which v1 payloads keep), at most 0.92
+  (on Haleiwa's inside the incoming wave stands up to 1.2x the breakers it makes there; taller than its own breaker it would
+  draw as the breaking stage). Past the end of a full ride's stretch it backs off, to a third over 40-200 m beyond. Haleiwa:
+  the wall 160 m ahead ~2.2 m (the taper had 0.9 m), drawn within 4% of the data. `node test/shoulder-height.mjs`. The curtain (a stretch pitching at once) already comes from the
   4 m leads. Note: the shader source is a JS template string, so no backticks in its comments.
   **The end of a built wave:** past its stretch (wave.js profileAt) every value holds its last reading but the curl's speed and a
   section's lead, which fade over 30 m. Dropping them to 0 stopped Haleiwa's curl dead at its end for ~1 s (its inside breaks
