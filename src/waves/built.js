@@ -1,15 +1,16 @@
 // Your break: a wave from the wave builder (builder.html, DROP IN; the user, 2026-11-22). The builder hands over the
-// stretch you chose (the whole ride, or a loop to surf forever) as a profile every 10 m: the curl's speed along the crest,
+// stretch you chose (the whole ride, or a loop to surf forever) as a profile every 4 m (v2; older links every 10 m): the curl's speed along the crest,
 // where the fast sections are, and the breaker height (src/builder/loop.js wavePayload). The wave is Raglan+'s (its shape,
 // its steeper section shape, its shortboard riding), driven by that profile instead of random ridges (wave.js
 // `ridges.profile`), sized to the breakers, peeling the way you chose.
-// The payload comes in the page's hash (#built=<base64 JSON>, so a link carries the wave) or, failing that, from
+// The payload comes in the page's hash (#built=z<gzipped, packed>, or older links' <base64 JSON>; built-link.js) or, failing that, from
 // localStorage (the last break you dropped into). With neither, a plain Raglan+-like wall at 17 mph.
 import raglanPlus, { KF_SECTION, KF_CRUMBLY } from './raglan-plus.js';
 import point from './point.js';
 import reef from './reef.js';
 import { KF_PIPE_HEAD, KF_ALMOND_HEAD, sstep, withBore, matchTs } from './shapes.js';
 import { funPayload } from '../builder/fun.js';
+import { unpackBuilt } from './built-link.js';
 // (the wave model's shape state and tubeAt, handed over by wave.js once it has them: importing wave.js here would loop,
 // since it loads the wave list, which loads this)
 export const env = { SHAPE: { a: 0 }, tubeAt: () => 0, setTube: (a) => (a === 3 ? 1 : 0) };
@@ -35,8 +36,11 @@ export const OUTFITS = [[54, 'hood', 'wetsuit + hood'], [63, 'wetsuit', 'wetsuit
 export const outfitFor = (f) => OUTFITS.find(([max]) => f <= max);
 
 export function readBuilt() {
+  // (a packed link, `#built=z...`: boot.js unpacks it before the game loads, gzip being async; built-link.js)
+  const pre = typeof globalThis !== 'undefined' && globalThis.__builtFromLink;
+  if (pre) { try { localStorage.setItem(BUILT_KEY, JSON.stringify(pre)); } catch {} return pre; }
   try {
-    const m = typeof location !== 'undefined' && location.hash.match(/built=([^&]+)/);
+    const m = typeof location !== 'undefined' && location.hash.match(/built=([^&z][^&]*)/);
     if (m) {
       const data = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
       try { localStorage.setItem(BUILT_KEY, JSON.stringify(data)); } catch {}
@@ -46,7 +50,8 @@ export function readBuilt() {
   try { const j = typeof localStorage !== 'undefined' && localStorage.getItem(BUILT_KEY); if (j) return JSON.parse(j); } catch {}
   return FALLBACK;
 }
-export const encodeBuilt = (data) => encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(data)))));
+// (the link's text after `#built=`: packed and gzipped, so async; built-link.js)
+export { encodeLink as encodeBuilt } from './built-link.js';
 
 // (hidden: not on the title screen's list). Shapes on a scale by how it breaks (plan step 3): crumbly (spilling), Raglan's
 // wall (a mild plunge), Raglan+'s section shape (pitching); the profile's `u` (0-2) places each spot on it.
@@ -99,6 +104,7 @@ const GUN = {
   airs: false,
 };
 function applyBuilt(data) {
+  data = unpackBuilt(data); // (packed, as a link carries it: built-link.js)
   delete wave.dir; delete wave.stance;
   // The size override (the surfable-waves plan step 1, the user, 2026-11-24: the swell drives the model, this scales the wave
   // you ride): the breakers x `scale`, and the wave's speeds (the curl's, the wave's, the leads in time) x sqrt(scale), as a

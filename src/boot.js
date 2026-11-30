@@ -11,7 +11,7 @@ if (id && !/built=/.test(location.hash)) {
     if (b?.ride) {
       q.set('wave', 'built');
       if (q.has('pick')) q.delete('pick'); else q.set('play', ''); // (?pick: picked from Free surf's list, so it waits for DROP IN)
-      history.replaceState(null, '', `${location.pathname}?${q.toString().replace(/play=(&|$)/, 'play$1')}#built=${encodeBuilt(b.ride)}`);
+      history.replaceState(null, '', `${location.pathname}?${q.toString().replace(/play=(&|$)/, 'play$1')}#built=${await encodeBuilt(b.ride)}`);
     } else note = b ? `“${b.name}” doesn't make a wave you can ride yet.` : "That break is private, or it's gone.";
   } catch (e) { console.warn('break', e); note = "Couldn't load that break. Check your connection."; }
 }
@@ -46,7 +46,7 @@ if (code && (q.has('go') || q.has('heat'))) {
       const jersey = entries.find((x) => x.entrant_id === mine.id)?.jersey;
       if (jersey) q.set('jersey', jersey);
       if (spot.wave) { q.set('wave', spot.wave); acct.allowWave(spot.wave); }
-      else { q.set('wave', 'built'); hash = `#built=${encodeBuilt(spot.ride)}`; }
+      else { q.set('wave', 'built'); hash = `#built=${await encodeBuilt(spot.ride)}`; }
       q.set('play', '');
       live = true;
       window.__contestHeat = {
@@ -63,5 +63,7 @@ if (code && (q.has('go') || q.has('heat'))) {
   if (!live) { for (const k of ['heat', 'seed', 'bots', 'judge', 'jersey', 'play']) q.delete(k); hash = ''; } // (to the lobby)
   history.replaceState(null, '', `${location.pathname}?${q.toString().replace(/(play|judge)=(&|$)/g, '$1$2')}${hash}`);
 }
+// (a packed built-wave link, #built=z...: unpacked here, before the game loads, as gzip is async; built.js readBuilt takes it)
+{ const m = location.hash.match(/built=(z[^&]+)/); if (m) { const { decodeLink } = await import('./waves/built-link.js'); globalThis.__builtFromLink = await decodeLink(m[1]); } }
 await import('./main.js');
 if (note) { const el = document.getElementById('lock-note'); if (el) { el.textContent = note; el.hidden = false; } }

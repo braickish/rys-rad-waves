@@ -217,8 +217,11 @@ function layRidges() {
 // runs once and past its end the wave backs off (the curl slows to a stop over 30 m) and the ride ends.
 function profileAt(key, X) {
   const R = WAVE.ridges, P = R.profile, L = R.length;
+  // (evenly spaced, as the builder sends it: straight to the step; v2 has 2.5x v1's points and this runs per vertex)
+  const ds = P.ds ??= P.length > 1 && P.every((p, i) => Math.abs(p.s - i * (P[1].s - P[0].s)) < 1e-6) ? P[1].s - P[0].s : 0;
   const lin = (u) => {
     if (u <= 0) return P[0][key] ?? 0;
+    if (ds > 0) { if (u >= P[P.length - 1].s) return P[P.length - 1][key] ?? 0; const i = Math.floor(u / ds) + 1, f = (u - P[i - 1].s) / ds; return (P[i - 1][key] ?? 0) + ((P[i][key] ?? 0) - (P[i - 1][key] ?? 0)) * f; }
     for (let i = 1; i < P.length; i++) if (u <= P[i].s) { const f = (u - P[i - 1].s) / Math.max(1e-6, P[i].s - P[i - 1].s); return (P[i - 1][key] ?? 0) + ((P[i][key] ?? 0) - (P[i - 1][key] ?? 0)) * f; }
     return P[P.length - 1][key] ?? 0; // (keys a point leaves out, `e`, are 0)
   };

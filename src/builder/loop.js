@@ -75,7 +75,7 @@ export function loopInfo(side, a, b, step = 10) {
     const xw = side.sharp ? 10 : 20;
     let xs = 0, xn = 0, ss = 0, sn = 0; for (let d = -xw; d <= xw; d += 5) { const q2 = curlAt(side.curl, Math.min(b, Math.max(a, s + d))); if (q2 && isFinite(q2.xi)) { xs += q2.xi; xn++; } if (q2 && isFinite(q2.step)) { ss += q2.step; sn++; } }
     // (early: how long before the curl gets here this spot breaks on its own: a section breaking ahead; 0 almost everywhere)
-    prof.push({ s: s - a, v, peel, c: p.c, H: p.H, xi: xn ? xs / xn : NaN, step: sn ? ss / sn : 0, kind: p.kind, early: isFinite(p.tb) ? Math.max(0, p.t - p.tb) : 0 }); // (xi: how it breaks, averaged over +-20 m)
+    prof.push({ s: s - a, v, peel, c: p.c, H: p.H, xi: xn ? xs / xn : NaN, step: sn ? ss / sn : 0, xiAt: p.xi, stepAt: p.step ?? 0, kind: p.kind, early: isFinite(p.tb) ? Math.max(0, p.t - p.tb) : 0 }); // (xi: how it breaks, averaged over +-20 m; xiAt / stepAt: at the spot itself)
   }
   const vs = prof.map((p) => p.v), mean = vs.reduce((x, y) => x + y, 0) / vs.length;
   let sections = 0, inSec = false;
@@ -151,8 +151,12 @@ export function shapeIndex(xi, step = 0) {
   return u + (4 - u) * k;
 }
 export const ledgeK = (step) => { const g = Math.min(1, Math.max(0, ((step || 0) - 0.16) / 0.08)); return g * g * (3 - 2 * g); };
+// The payload's spacing (m): the curl's own resolution (one curl point per 4 m strip of beach, rays.js analyse `binM`, 4-7 m
+// apart along the line; the depth and height grids are 4 m cells). v1 payloads (older links, saved breaks, replays) are every
+// 10 m and ride as they did. (plans/2026-11-30-builder-wave-detail.md step 1)
+export const PAYLOAD_DS = 4;
 export function wavePayload(side, which, mode, a, b, swell, board = 'shortboard') {
-  const I = loopInfo(side, a, b);
+  const I = loopInfo(side, a, b, PAYLOAD_DS);
   const plain = I.profile.filter((p) => p.kind !== 'section').map((p) => p.peel).sort((x, y) => x - y);
   const all = I.profile.map((p) => p.peel).sort((x, y) => x - y);
   const base = (plain.length ? plain : all)[Math.floor((plain.length ? plain : all).length / 2)];
@@ -160,9 +164,12 @@ export function wavePayload(side, which, mode, a, b, swell, board = 'shortboard'
   return {
     // (H: the reference height the wave is sized to, and per point the size along it (plan step 2); c: the wave's speed
     // toward the shore at breaking, for the game's wave speed; the takeoff speed is the curl's at the stretch's start)
-    v: 1, mode, side: which, length: I.length, base, H: med('H'), c: med('c'), swell, board, ...(side.sharp ? { sharp: true } : {}), // (sharp reef edges: Fun lets the wave change faster, fun.js)
+    v: 2, mode, side: which, length: I.length, base, H: med('H'), c: med('c'), swell, board, ...(side.sharp ? { sharp: true } : {}), // (sharp reef edges: Fun lets the wave change faster, fun.js)
     // (the curl's speed along the crest no slower than a back-off's, c / tan 70 deg: where the break barely moves along the reef
     // (v <= c) it came out 0, and the game's curl, which advances by it, stopped there for good)
-    profile: I.profile.map((p) => ({ s: p.s, peel: +Math.max(p.peel, p.c / Math.tan(BACKOFF * Math.PI / 180)).toFixed(2), k: p.kind === 'section' ? 1 : 0, H: +p.H.toFixed(2), c: +p.c.toFixed(2), u: +shapeIndex(p.xi, p.step).toFixed(3), ...(p.early > 0.05 ? { e: +p.early.toFixed(2) } : {}) })),
+    profile: I.profile.map((p) => ({ s: p.s, peel: +Math.max(p.peel, p.c / Math.tan(BACKOFF * Math.PI / 180)).toFixed(2), k: p.kind === 'section' ? 1 : 0, H: +p.H.toFixed(2), c: +p.c.toFixed(2), u: +shapeIndex(p.xi, p.step).toFixed(3), ...(p.early > 0.05 ? { e: +p.early.toFixed(2) } : {}),
+      // (v2: how hard it breaks (Iribarren xi) and the reef step under it at the spot itself, not averaged or folded into u:
+      // for the face's steepness within its shape and the lip models, plan steps 1-2)
+      xi: isFinite(p.xiAt) ? +p.xiAt.toFixed(2) : 0, st: +(p.stepAt || 0).toFixed(3) })),
   };
 }

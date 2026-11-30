@@ -442,6 +442,14 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   along the crest, sqrt(v^2 - c^2) = c / tan(alpha), from the curl's speed v along the reef and the wave's speed c at
   breaking; section strength 1 where it's a section; breaker height; base pace = median peel outside sections; side;
   loop or full) goes to `index.html?wave=built&play#built=<base64 JSON>` (also kept in localStorage, `rys-rad-waves-built`).
+  **v2 (2026-11-30, plans/2026-11-30-builder-wave-detail.md step 1):** a point every 4 m (`PAYLOAD_DS`: the curl's own
+  resolution, one curl point per 4 m strip of beach, 4-7 m apart along the line), each also carrying `xi` (how hard it breaks
+  at the spot itself) and `st` (the reef step under it), not only folded into `u`. The link is packed and gzipped
+  (`src/waves/built-link.js`: the profile as one array per field, `#built=z<base64url>`, ~2.4 K characters for a 700 m line
+  where v1 took 5.3 K); boot.js unpacks it before the game loads (gzip is async) and readBuilt takes it from there. Older
+  links (`#built=ey...`), saved breaks and replays (v1, every 10 m) ride as they did; `encodeBuilt` is async now.
+  `node test/built-link.mjs`, `node test/built-link-browser.mjs`. The swell's angle at each spot isn't sent (peel = c / tan
+  of it already) nor the depth it breaks in (both models break at a fixed height / depth, so it says nothing H doesn't).
   `src/waves/built.js` (hidden: in the picker only while you're on it, with "✎ Edit your break" back to the builder):
   Raglan+'s wave and riding, scaled to the breakers (scale 1.25 x H / 3.5 m), a right = `dir: -1`, regular foot, driven by
   the profile (wave.js `ridges.profile`, `profileAt`): looped, the last 20-30 m crossfade into the start (smoothstep) and

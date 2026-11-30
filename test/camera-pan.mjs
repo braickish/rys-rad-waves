@@ -14,7 +14,7 @@ for (let x = 0; x <= 300; x += 10) { const w0 = Math.max(0, Math.min(x - 20, 260
 const data = { v: 1, mode: 'full', side: process.argv[5] || 'left', length: 300, base: 8, H: 3, c, profile: prof };
 const b = await openBrowser({ shots: process.argv[6] && process.argv[6] + '/' + tag });
 await b.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: W < H });
-await b.go(`${b.base}index.html?wave=built&play&auto&campan#built=${encodeBuilt(data)}`);
+await b.go(`${b.base}index.html?wave=built&play&auto&campan#built=${await encodeBuilt(data)}`);
 await b.waitFor('window.__dbg && __dbg.state === "play"', 30000);
 const fov = W < H ? 1.15 : 0.95;
 let worst = 0, n = 0, shot = 0, maxSp = 0;

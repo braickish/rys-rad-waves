@@ -620,11 +620,11 @@ function ridePayload() { // (what DROP IN hands the game, or null: also saved wi
   const L = state.loop, st = rideStretch(); if (!st) return null;
   return { ...wavePayload(cur()[L.side], L.side, L.on ? 'loop' : 'full', st.a, st.b, state.swell, state.board), water: state.water, fun: state.fun, scale: state.scale }; // (the water's temperature: the outfit; Fun / Real and the size override: the surfable-waves plan)
 }
-function dropIn() {
+async function dropIn() {
   const data = ridePayload(); if (!data) return;
   try { localStorage.setItem(BUILT_KEY, JSON.stringify(data)); } catch {}
   save();
-  location.href = `index.html?wave=built&play#built=${encodeBuilt(data)}`;
+  location.href = `index.html?wave=built&play#built=${await encodeBuilt(data)}`; // (packed and gzipped: built-link.js)
 }
 function showRide() {
   const el = $('ride'), L = state.loop; el.innerHTML = '';
