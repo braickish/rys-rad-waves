@@ -450,6 +450,15 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   links (`#built=ey...`), saved breaks and replays (v1, every 10 m) ride as they did; `encodeBuilt` is async now.
   `node test/built-link.mjs`, `node test/built-link-browser.mjs`. The swell's angle at each spot isn't sent (peel = c / tan
   of it already) nor the depth it breaks in (both models break at a fixed height / depth, so it says nothing H doesn't).
+  **Step 1b (2026-11-30):** the breaker's height on its own slope (loop.js `breakerK`: both models break at a flat beach's
+  height for the depth; Weggel's 1972 breaker index on the slope from xi, Hb ~ gamma^(1/5) by Green's law, never lower, at most
+  x1.15: Haleiwa x1.13 at the takeoff, x1.10 on the wall, x1.06 inside; its H 2.31 -> 2.52 m). And how steep the face stands
+  within its shape (wave.js `leanAt`): where the spot breaks harder than its shape `u` stands for, the cross-section is
+  narrower across the wave about the crest, the same height (steeper); softer, wider: exp(-0.35 log(xi / the shape's xi)), the
+  log within +-0.4 (x0.87-1.15). None on a barrel (faded over u 2.3-2.8), eased to 1 behind the curl as sizeFor; v1 payloads
+  none. In controlPoints after the size, and on the GPU as the slice's 7th number (mesh.js slicePhases, shaders.js
+  surfacePoint), so drawn = ridden. Haleiwa (Fun): up to 9% softer / 11% steeper. `LEAN.k = 0` turns it off (console, tests).
+  `node test/lean.mjs`.
   `src/waves/built.js` (hidden: in the picker only while you're on it, with "✎ Edit your break" back to the builder):
   Raglan+'s wave and riding, scaled to the breakers (scale 1.25 x H / 3.5 m), a right = `dir: -1`, regular foot, driven by
   the profile (wave.js `ridges.profile`, `profileAt`): looped, the last 20-30 m crossfade into the start (smoothstep) and

@@ -262,6 +262,25 @@ export function sizeFor(xs, s) {
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
   return 1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm));
 }
+// How steep the face stands within its shape (plans/2026-11-30-builder-wave-detail.md step 1b): the builder's shape scale `u`
+// picks the shape from how hard the wave breaks (Iribarren xi, averaged over +-20 m, and Fun snaps it to the nearest kind); a
+// v2 payload also carries xi at each spot. Where the spot breaks harder than its shape stands for, the cross-section is drawn
+// (and ridden) narrower across the wave, the same height: a steeper face; softer, wider. By exp(-LEAN.k x log(xi / the shape's
+// xi)), the log within +-LEAN.max (so within ~+-13%). Measured on Haleiwa: Real within ~+-5% (its shape follows xi closely),
+// Fun up to ~8% (snapping the shape to its kind lost the difference: the 100-200 m wall drawn as the steep section, its reef
+// a little softer than that). Not on a barrel (its tube has to fit you: faded out over shape 2.3-2.8, as tubeAt), and eased
+// to 1 behind the curl as the whitewater ages, as sizeFor. v1 payloads (no xi): 1.
+export const LEAN = { k: 0.35, max: 0.4 }; // (an object: tests and the console can turn it off, LEAN.k = 0)
+const xiOfU = (u) => (u <= 0 ? 0.4 : u <= 1 ? 0.4 + 0.4 * u : u <= 2 ? 0.8 + 0.5 * (u - 1) : 1.3 + 0.4 * (u - 2)); // (loop.js shapeIndex, inverted)
+export function leanAt(xs, s) {
+  const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null) return 1;
+  if (!LEAN.k) return 1;
+  const xi = profileAt('xi', RIDGE.c + xs); if (!(xi > 0)) return 1;
+  const u = shapeU(xs), tube = smooth(Math.min(1, Math.max(0, (u - 2.3) / 0.5)));
+  const r = Math.max(-LEAN.max, Math.min(LEAN.max, Math.log(xi / xiOfU(u))));
+  const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
+  return 1 + (Math.exp(-LEAN.k * r) - 1) * (1 - tube) * (1 - sm * sm * (3 - 2 * sm));
+}
 // Whitewater keeps to the shoulder beside it (built waves; the user, 2026-11-30: where a section closed out up to a shoulder that
 // backs off, the whitewater stood beside the shoulder's wall with a cliff between them, the wall's edge standing up out of it). Along
 // the wave, no point of the water drawn may fall more than SHOULDER_DROP m per m (half a foot every ten feet) below the shoulder's: near
@@ -706,6 +725,9 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
     // (everything but the trough's depth: the water in front of the wave is the fixed reference (the user, 2026-11-24): scaled
     // with the rest, a size that halves within 10 m left a step along the base of the wave across the flats)
     if (f !== 1) { const ty = out[I.TROUGH * 2 + 1]; for (let i = 0; i < NP * 2; i++) out[i] *= f; out[I.TROUGH * 2 + 1] = ty; }
+    // (how steep the face stands within its shape: narrower across the wave about the crest (z 0), leanAt above)
+    const kz = leanAt(xs, s);
+    if (kz !== 1) for (let i = 0; i < NP * 2; i += 2) out[i] *= kz;
     return out;
   }
   if (SHAPES.length === 1) return kfPoints(KF, s, out, scale);

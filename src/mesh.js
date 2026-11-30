@@ -1,7 +1,7 @@
 // Geometry: the water's cross-section table, a lip lookup table for the GPU
 // particle emitters, and simple primitives for the surfer and board.
 
-import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend } from './wave.js';
+import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend, leanAt } from './wave.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -75,7 +75,7 @@ export function slicePhases(out = new Float32Array(WATER_XS.length * 8)) {
   for (let i = 0; i < WATER_XS.length; i++) {
     const x = WATER_XS[i], s = phaseAt(x), sb = WAVE.built ? shoulderBlend(x) : null, k = i * 8;
     out[k] = x; out[k + 1] = s; out[k + 2] = shapeSet(shapeU(x)); out[k + 3] = sizeFor(x, s); // (eased behind the curl, as wave.js controlPoints)
-    out[k + 4] = sb ? sb.s2 : s; out[k + 5] = sb ? sb.w : 0; out[k + 6] = 0; out[k + 7] = 0;
+    out[k + 4] = sb ? sb.s2 : s; out[k + 5] = sb ? sb.w : 0; out[k + 6] = leanAt(x, s); out[k + 7] = 0; // (6: how steep within its shape, wave.js leanAt)
   }
   return out;
 }

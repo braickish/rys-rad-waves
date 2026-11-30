@@ -92,7 +92,7 @@ struct VO {
 struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, feather: f32 };
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
-@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, 0, 0] (mesh.js slicePhases)
+@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, 0] (mesh.js slicePhases)
 
 fn tableSet(si: u32, s: f32, j: u32) -> vec4f {
   let f = clamp((s - W.sMin) / (W.sMax - W.sMin), 0.0, 1.0) * f32(W.rows - 1u);
@@ -132,7 +132,8 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   // height; eased in from the face's foot (t 13) to the trough (t 14), and the flats beyond (t 14-15) stay unscaled)
   let tc = f32(j - 1u) / f32((W.cols - 3u) / 15u);
   let szy = mix(sz, 1.0, smoothstep(13.0, 14.0, tc));
-  return vec3f(sl.x, e.y * W.scale * szy, e.x * W.scale * sz);
+  let lz = slices[i * 2u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
+  return vec3f(sl.x, e.y * W.scale * szy, e.x * W.scale * sz * kz);
 }
 
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {

@@ -36,7 +36,10 @@ is constant). Tests: built-link.mjs, built-link-browser.mjs; built, fun, haleiwa
 builder, camera-pan pass (sections' one failure is older). What 4 m shows that 10 m hid: a section's lead builds over 92-124 m
 (2.0 s at 92 m, where 10 m read 0.7 s at 90 m); sections flagged over their real extent; Haleiwa's plain wall 24 mph (the
 median over more of it; was 32), 15-25 as ridden in Fun.
-**1b next:** steepness within a shape from `xi`, the lip from the reef step.
+**1b done (2026-11-30):** the breaker a little taller on a steep bottom (loop.js `breakerK`, Weggel's breaker index:
+Haleiwa x1.06-1.13, its H 2.31 -> 2.52 m); the face steeper or softer within its shape by xi against the shape's (wave.js
+`leanAt`, narrower or wider across the wave, same height; Haleiwa Fun up to 9% softer / 11% steeper; none on a barrel), CPU
+and GPU alike; SIM_VERSION 31; test/lean.mjs. The reef step's effect on the lip moves to step 2 (it picks the lip model).
 
 Builder (loop.js, rays.js):
 - Sample every 4 m. Per spot: `peel`, `c`, `H` (before the 5-point median), `e`, `k` as now, plus
