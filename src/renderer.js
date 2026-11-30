@@ -46,7 +46,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
   // includes waiting on the one before, and they added up to far more than the frame.) One frame measured at a time: while its
   // numbers are being read back, frames go unmeasured.
   const PASSES = ['sim', 'main', 'mistDepth', 'mist', 'composite'];
-  const gpuTimes = { ok: canTime, n: 0, ms: 0 };
+  const gpuTimes = { ok: canTime, n: 0, ms: 0, max: 0, maxPasses: null };
   const qs = canTime ? device.createQuerySet({ type: 'timestamp', count: PASSES.length * 2 }) : null;
   const qResolve = canTime ? device.createBuffer({ size: PASSES.length * 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }) : null;
   const qRead = canTime ? device.createBuffer({ size: PASSES.length * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) : null;
@@ -385,8 +385,13 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
       qRead.mapAsync(GPUMapMode.READ).then(() => {
         const t = new BigInt64Array(qRead.getMappedRange());
         let a = null, b = null;
-        PASSES.forEach((k, i) => { if (ran.has(k)) { const s0 = t[i * 2], s1 = t[i * 2 + 1]; if (a === null || s0 < a) a = s0; if (b === null || s1 > b) b = s1; } });
-        if (a !== null && b > a) { gpuTimes.ms += Number(b - a) / 1e6; gpuTimes.n++; }
+        const each = {};
+        PASSES.forEach((k, i) => { if (ran.has(k)) { const s0 = t[i * 2], s1 = t[i * 2 + 1]; if (a === null || s0 < a) a = s0; if (b === null || s1 > b) b = s1; if (s1 > s0) each[k] = Number(s1 - s0) / 1e6; } });
+        if (a !== null && b > a) {
+          const f = Number(b - a) / 1e6;
+          gpuTimes.ms += f; gpuTimes.n++;
+          if (f > gpuTimes.max) { gpuTimes.max = f; gpuTimes.maxPasses = each; } // (the slowest timed frame since perf.js last read it, and its passes)
+        }
         qRead.unmap(); qBusy = false;
       }).catch(() => { qBusy = false; });
     }
