@@ -6,9 +6,12 @@ import * as W from '../src/wave.js';
 
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
-const run = (profile, secs) => {
+const run = (profile, secs, keepFar = false) => {
   applyBuilt({ v: 1, mode: 'full', side: 'left', length: 400, base: 7.6, H: 3.5, profile });
   W.setWave('built');
+  // (the time rule on its own: a built wave's whitewater, once the lip has landed, goes through its stages BROKEN_SLOW times
+  // slower (built.js phase.behindFar), checked at the end)
+  if (!keepFar) delete W.WAVE.phase.behindFar;
   for (let i = 0; i < secs * 120; i++) W.stepRide(1 / 120);
 };
 const old = (xs) => -xs / (W.WAVE.phase.behind + (W.WAVE.phase.ahead - W.WAVE.phase.behind) * (() => { const f = Math.min(1, Math.max(0, (xs + 4) / 8)); return f * f * (3 - 2 * f); })());
@@ -40,5 +43,18 @@ check(Math.abs(at(40) - at(60) - 20 / W.WAVE.phase.behind) < 0.05, `before it, t
   console.log(`section: breaks with the curl at ${seen.c.toFixed(0)} m; phase lowest between it and the curl / at 100 / at 130 m: ${seen.near.toFixed(2)} / ${seen.mid.toFixed(2)} / ${seen.far.toFixed(2)}`);
   check(seen.c < 85, 'section ahead: it breaks before the curl gets near (curl 15+ m short of it)');
   check(seen.near < -0.2 && seen.far < -0.5, 'section ahead: either side of it is still unbroken (open at both ends; the near side peeling back to meet the curl)');
+}
+// The broken wave keeps its size longer (the user, 2026-11-29): once the lip has landed (phase BROKEN_FROM) a built wave's
+// whitewater goes through its stages BROKEN_SLOW times slower, so it stands taller for longer; before that, unchanged.
+{
+  const { BROKEN_SLOW, BROKEN_FROM } = await import('../src/waves/built.js');
+  run([{ s: 0, peel: 7.6, k: 0, H: 3.5 }, { s: 400, peel: 7.6, k: 0, H: 3.5 }], 10);
+  const plain = []; for (let xs = 0; xs >= -60; xs -= 10) plain.push(W.phaseAt(xs));
+  run([{ s: 0, peel: 7.6, k: 0, H: 3.5 }, { s: 400, peel: 7.6, k: 0, H: 3.5 }], 10, true);
+  const slow = []; for (let xs = 0; xs >= -60; xs -= 10) slow.push(W.phaseAt(xs));
+  console.log(`phase at 0/-10/.../-60 m, by time / with the slower whitewater: ${plain.map((x) => x.toFixed(2)).join(' ')} / ${slow.map((x) => x.toFixed(2)).join(' ')}`);
+  check(plain.every((p, i) => p > BROKEN_FROM + 0.3 || Math.abs(slow[i] - p) < 1e-6), `the slower whitewater: unchanged before the lip has landed (phase < ${BROKEN_FROM})`);
+  const far = plain.length - 1;
+  check(Math.abs((slow[far] - BROKEN_FROM) / (plain[far] - BROKEN_FROM) - 1 / BROKEN_SLOW) < 0.05, `the slower whitewater: well past it, the stages go ${BROKEN_SLOW}x slower (${((plain[far] - BROKEN_FROM) / (slow[far] - BROKEN_FROM)).toFixed(2)}x)`);
 }
 process.exit(fails ? 1 : 0);

@@ -571,33 +571,44 @@ const smooth = (f) => f * f * (3 - 2 * f);
 // drawn at a stage earlier than the one where it first stands as tall as the incoming swell (the builder's swell against its
 // breaker, swell.H / H, at most 0.95, of its height at the curl): it holds that stage, its own shape, unstretched (scaling the
 // earlier stages up to it blew a gentle swell up nearly 5x, tall and wide, an odd shoulder on the horizon, the user, same day).
-// Held with a soft max (no corner), and let go between 60 and 120 m ahead, back to the far swell. In phaseAt, so the wave drawn
-// and the wave ridden agree. Built breaks only (they have a swell).
+// Held with a soft max (no corner). The shoulder then tapers off gradually (the user, 2026-11-29: the shoulder dropped off
+// wonkily fast, "definitely the one that doesn't have the weird bump"; it was let go between 60 and 120 m, straight back to
+// stages that are flat, and a barrel's earlier stages fall to the swell's height within ~20 m, a step down the line): the height
+// it holds eases from SHOULDER_NEAR of its height at the curl down to the swell's over SHOULDER_EASE m, and from SHOULDER_FROM m
+// ahead on down to nothing over SHOULDER_LEN m, each spot drawn at the stage that stands that tall (or its own stage, if that's
+// taller: near the curl of an open-faced wave its own stages stand taller anyway; on a barrel the wall ahead now stands tall,
+// so you can race further ahead of a closing section). In phaseAt, so the wave drawn and the wave ridden agree. Built breaks
+// only (they have a swell; one without, an old link, holds SHOULDER_NO_SWELL, a typical one).
+export const SHOULDER_NEAR = 0.85, SHOULDER_EASE = 100, SHOULDER_FROM = 60, SHOULDER_LEN = 180, SHOULDER_NO_SWELL = 0.5;
 const _crest0 = new WeakMap(), _w0 = new Float64Array(NP * 2), _hold = new WeakMap();
 function crestAtCurl(KF) { let c = _crest0.get(KF); if (c == null) { kfPoints(KF, 0, _w0, 1, true); c = _w0[I.CREST * 2 + 1] - _w0[I.TROUGH * 2 + 1]; _crest0.set(KF, c); } return c; }
 const _ws = new Float64Array(NP * 2);
 function stageHeight(KF, s) { kfPoints(KF, s, _ws, 1, true); return _ws[I.CREST * 2 + 1] - _ws[I.TROUGH * 2 + 1]; }
-// (the earliest stage, going back from the curl, at which a shape still stands `ratio` of its height at the curl)
+// (the earliest stage, going back from the curl, at which a shape still stands `ratio` of its height at the curl: from a table
+// of the lowest it has stood going back, every HOLD_STEP of phase to its first keyframe, made once per shape)
+const HOLD_STEP = 0.02;
 function holdStage(KF, ratio) {
-  let m = _hold.get(KF); if (!m) _hold.set(KF, (m = new Map()));
-  const key = Math.round(ratio * 1000); if (m.has(key)) return m.get(key);
-  const want = ratio * crestAtCurl(KF); let sh = 0, prev = stageHeight(KF, 0);
-  for (let q = -0.02; q >= -9; q -= 0.02) {
-    const h = stageHeight(KF, q);
-    if (h < want) { sh = q + 0.02 * (want - h) / Math.max(1e-6, prev - h); break; }
-    prev = h; sh = q;
+  let T = _hold.get(KF);
+  if (!T) {
+    const n = Math.ceil(-KF[0].s / HOLD_STEP) + 1, lo = new Float64Array(n); let m = Infinity;
+    for (let j = 0; j < n; j++) { m = Math.min(m, stageHeight(KF, -j * HOLD_STEP)); lo[j] = m; }
+    _hold.set(KF, (T = lo));
   }
-  m.set(key, sh); return sh;
+  const want = ratio * crestAtCurl(KF);
+  if (T[0] < want) return 0;
+  let a = 0, b = T.length - 1; if (T[b] >= want) return -b * HOLD_STEP;
+  while (b - a > 1) { const c = (a + b) >> 1; if (T[c] >= want) a = c; else b = c; } // (T[a] >= want > T[b])
+  return -(a + (T[a] - want) / Math.max(1e-6, T[a] - T[b])) * HOLD_STEP;
 }
 function wallAheadPhase(xs, s) {
   const B = WAVE.built, sw = B?.swell?.H;
-  if (!(xs > 0) || !(s < 0) || !(sw > 0) || !(B.H > 0) || !WAVE.shapes) return s;
-  const ratio = Math.min(0.95, sw / (B.H / (B.scaleApplied || 1)));
+  if (!(xs > 0) || !(s < 0) || !(B.H > 0) || !WAVE.shapes) return s;
+  const r0 = sw > 0 ? Math.min(0.95, sw / (B.H / (B.scaleApplied || 1))) : SHOULDER_NO_SWELL;
+  const ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, xs / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (xs - SHOULDER_FROM) / SHOULDER_LEN))));
   const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
   const sh = w > 1e-4 ? holdStage(SHAPES[i], ratio) * (1 - w) + holdStage(SHAPES[i + 1], ratio) * w : holdStage(SHAPES[i], ratio);
-  const soft = 0.15, g = sh - s, held = g <= -soft ? s : g >= soft ? sh : s + (g + soft) * (g + soft) / (4 * soft);
-  const far = 1 - smooth(Math.min(1, Math.max(0, (xs - 60) / 60)));
-  return s + (held - s) * far;
+  const soft = 0.15, g = sh - s;
+  return g <= -soft ? s : g >= soft ? sh : s + (g + soft) * (g + soft) / (4 * soft);
 }
 // Control points for a phase, as a Float64Array [z0, y0, z1, y1, ...], scaled.
 const _cpB = new Float64Array(NP * 2);

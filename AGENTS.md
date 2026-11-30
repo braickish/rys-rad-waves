@@ -311,6 +311,18 @@ Trestles wave any way we can"). Research, simulations and the pipeline for new r
   easing, main.js `keepRiderInView` turns the classic camera toward the surfer just enough to keep them inside the middle
   VIEW_KEEP (60%) of the frame either way, on any screen shape. `?campan` holds the swung camera all ride, to see its
   framing. HUD and camera only, so replays are unchanged by it.
+- **The shoulder tapers gradually; the broken wave keeps its size longer** (2026-11-29, the user: the shoulder's wonkiness and
+  how quickly it drops off, "much more gradual and realistic"; "definitely the one that doesn't have the weird bump"). Built
+  waves only. Ahead (wave.js `wallAheadPhase`): the wall ahead holds a height that eases from SHOULDER_NEAR (85%) of the curl's
+  down to the swell's (swell.H / H; SHOULDER_NO_SWELL 0.5 for old links) over SHOULDER_EASE 100 m, then from SHOULDER_FROM 60 m
+  fades to nothing over SHOULDER_LEN 180 m, each spot at the stage that stands that tall, or its own if taller (`holdStage`, now
+  a per-shape table of the lowest it stands going back). It was let go between 60 and 120 m, straight back to flat stages, and a
+  barrel's earlier stages fall to the swell's height within ~20 m: a step down the line. A 1.6 m swell on a 3 m barrel, now
+  4.1 / 3.3 / 2.9 / 1.8 / 0.9 m at 0 / 10 / 40 / 100 / 160 m ahead (was 4.1 / 3.0 / 2.1 / 0.03 / 0). **This changes riding**:
+  on a barrel the wall ahead now stands tall, so you can race on ahead of a closing section; test/closeouts.mjs' riders wait
+  in the pocket (cut back once 6 m ahead) to meet it. Behind (built.js `phase.behindFar`): once the lip has landed in every
+  shape (phase BROKEN_FROM 1.8) the whitewater goes through its stages BROKEN_SLOW (2x) slower, so the bore stands taller for
+  longer: 2.4 m at 120 m back on a 3 m wave (was 1.6). Before 1.8 (barrel, lip, landing) unchanged. SIM_VERSION 28.
 - **Getting through a closing section** (2026-11-29, the user: barrel through the closeout, or ride up and over the
   whitewater; "skill, but forgiving"). Trestles' and built waves' sections (wave.js `sectionGrace`: the curl running across
   a stretch that broke at once, at up to 25 m/s) left everyone 25 m+ behind it, so the lip's curtain, the whitewater or the

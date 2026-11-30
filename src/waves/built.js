@@ -27,6 +27,7 @@ export const KF_TUBE = withBore(KF_ALMOND_HEAD.map(({ s, p }) => ({ s, p: p.map(
 const pipeFaceTop = (s) => 5.3 + (11.9 - 5.3) * sstep(-0.3, 0.2, s); // (Pipe's classic: the rideable face tops out under the roof once the lip throws)
 
 const FALLBACK = { v: 1, mode: 'loop', side: 'left', length: 200, base: 7.6, H: 2.1, profile: [{ s: 0, peel: 7.6, k: 0, H: 2.1 }, { s: 200, peel: 7.6, k: 0, H: 2.1 }] };
+export const BROKEN_SLOW = 2, BROKEN_FROM = 1.8;
 export const BUILT_KEY = 'rys-rad-waves-built';
 // What the surfer wears by the water's temperature (the user, 2026-11-22: Build a Break's Water slider; looks only), °F:
 // [up to, outfit (main.js bodyColors), name]. Usual surf guides' bands.
@@ -115,7 +116,9 @@ export function applyBuilt(data) {
     built: data,
     sizeK: k, // (the riding camera pulls back with it, main.js)
     scale: raglanPlus.scale * k,
-    phase: { ...p, ahead: p.ahead * k, behind: p.behind * k },
+    // (the broken wave keeps its size longer, the user, 2026-11-29: once the lip has landed in every shape, phase BROKEN_FROM, it goes
+    // through its stages of whitewater BROKEN_SLOW times slower, so the bore behind the curl stands taller for longer; wave.js phaseAt)
+    phase: { ...p, ahead: p.ahead * k, behind: p.behind * k, behindFar: p.behind * k * BROKEN_SLOW, farFrom: BROKEN_FROM },
     // (the pocket: Raglan+'s, which ends at the curl; where the shape has a tube, Pipe's, which carries on in behind the curl:
     // in a barrel you ride behind the curl, and on Raglan+'s pocket the wave fed you nothing there; the user, 2026-11-22:
     // hard to make it back out of the tube)

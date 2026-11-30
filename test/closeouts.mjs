@@ -54,13 +54,17 @@ function wave(lead) {
   return { v: 1, mode: 'full', side: 'left', length: 300, base: 8, H: 3, c, profile: prof };
 }
 const built = (pol) => { applyBuilt(wave(3)); R.useWave('built'); S.seedSea(1); S.nextWave(); return ride(pol, 30); };
-const mid = built(line(0.45)), high = built(line(0.75));
+// (waiting for the section in the pocket, as you would: along the line at height h, cutting back once 6 m ahead of the curl
+// until 3 m ahead. Since the shoulder ahead of a barrel stands tall (wave.js wallAheadPhase, 2026-11-29) a plain line races
+// on ahead of the section, past it before it goes)
+const pocket = (h) => { let back = false; return (r) => { if (r.xs > 6) back = true; if (r.xs < 3) back = false; return { aim: [back ? -0.6 : 1, Math.max(-0.6, Math.min(0.6, 3 * (h - r.height)))] }; }; };
+const mid = built(pocket(0.45)), high = built(pocket(0.75));
 console.log(`built barrel section, mid-face: ${mid.how} at ${mid.t.toFixed(1)} s | ${mid.ev.join(' ') || '-'} | top ${mph(mid.vmax)} mph`);
 console.log(`built barrel section, high: ${high.how} at ${high.t.toFixed(1)} s | ${high.ev.join(' ') || '-'} | top ${mph(high.vmax)} mph`);
 check(mid.ev.includes('closeout:barrel') && mid.ev.includes('barrelOut') && mid.how === 'riding', 'built: mid-face under the section, into its barrel and spat out the far end, riding on');
 check(high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float') && high.how === 'riding', 'built: high on the face, up over the section and back out on the open face, riding on');
 // ... in its barrel and stalling (heading up toward the roof and back off the line) it takes you
-const stall = built((r) => (r.tube ? { aim: [0.2, 0.98] } : line(0.45)(r)));
+const stall = built(((p) => (r) => (r.tube ? { aim: [0.2, 0.98] } : p(r)))(pocket(0.45)));
 console.log(`built barrel section, stalling in it: ${stall.how} at ${stall.t.toFixed(1)} s | ${stall.ev.join(' ') || '-'}`);
 check(stall.ev.includes('closeout:barrel') && !stall.ev.includes('barrelOut') && stall.r.mode === 'wipe', 'built: stalling up in the closeout barrel, it takes you');
 

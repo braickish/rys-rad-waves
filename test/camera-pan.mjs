@@ -21,7 +21,7 @@ let worst = 0, n = 0, shot = 0, maxSp = 0;
 for (let i = 0; i < 60; i++) {
   await sleep(250);
   const d = await b.evaluate('JSON.stringify(window.__dbg)'); if (!d) continue; const g = JSON.parse(d);
-  if (g.mode !== "surf") continue;
+  if (g.mode !== 'surf' || g.shot !== 'surf') continue; // (the classic camera's frames: the barrel view is its own shot)
   const sub = (a, q) => a.map((v, k) => v - q[k]), dot = (a, q) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2];
   const nrm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); }, cr = (a, q) => [a[1] * q[2] - a[2] * q[1], a[2] * q[0] - a[0] * q[2], a[0] * q[1] - a[1] * q[0]];
   const f = nrm(sub(g.ct, g.cam)), r = nrm(cr(f, [0, 1, 0])), u = cr(r, f), s = sub([g.pos[0], g.pos[1] + 0.9, g.pos[2]], g.cam), z = dot(s, f);
