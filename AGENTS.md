@@ -474,7 +474,15 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   Face lips keep coming down: once broken out to their depth the water carries on down the face at FACE_LIP.fall (0.45 of the
   face a second), gathering pace (accel 1.2/s^2), to the bottom, building as it goes (the shader's bulge grows with it, thickest
   at the leading edge), fading as the curl's whitewater reaches it (phase 0.1-0.6, in faceLipAt). The slice data is 3 vec4s
-  (mesh.js `SLICE_STRIDE` 12; the third free for step 3's bend). The curtain (a stretch pitching at once) already comes from the
+  (mesh.js `SLICE_STRIDE` 12; the third's x is the bulge's size, the rest free for step 3's bend).
+  **The bulge under a face lip is ridden (2026-11-30, the user: "even 4-6 inches of bulge under that white water"):**
+  wave.js `faceLipBulge(fdown, D)`, metres out from the face along its normal: a low hump under the white (eased in over the
+  top fifth of the face: a sharp start at the crest stood up as a ridge the board ran into) and a thicker roll at its leading
+  edge, ~4 in as it breaks out building to ~6 in at the bottom, x `faceLipBulgeK` (sqrt of the wave's size, 0.6-1.4).
+  wave.js `surface` and `slice` push the face out by it, so the board sits on it (test: within 0.03 in); the shader uses the same
+  formula (keep them the same), its lumps the look only (+-35%). FACE_LIP.drag 0.25 (with the climb onto it, a check of
+  ~1 mph/s). test/face-lips.mjs measures the face lip's own effect by stepping a copy of the rider without it each frame (a
+  pump bot's whole ride with and without takes a different line from the first bump, too chaotic to compare). The curtain (a stretch pitching at once) already comes from the
   4 m leads. Note: the shader source is a JS template string, so no backticks in its comments.
   **The end of a built wave:** past its stretch (wave.js profileAt) every value holds its last reading but the curl's speed and a
   section's lead, which fade over 30 m. Dropping them to 0 stopped Haleiwa's curl dead at its end for ~1 s (its inside breaks

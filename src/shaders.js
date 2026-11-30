@@ -174,10 +174,13 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let ty = surfacePoint(i, 1u + 14u * (W.cols - 3u) / 15u).y;
   let tc0 = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
   let fdown = select(-1.0, (cy - p.y) / max(0.3, cy - ty), tc0 > 3.5 && tc0 < 14.2);
-  let flBand = select(0.0, (1.0 - smoothstep(flD * 0.7, flD, fdown)) * smoothstep(-0.05, 0.05, fdown), flD > 0.0);
-  // (the water building as it comes down: more of it the further it has fallen, and thickest at its leading edge, where it rolls)
-  let flFront = flBand * smoothstep(flD - 0.22, flD - 0.03, fdown);
-  let pd = p + n * (broken * lump * 0.3 + (flBand * (0.04 + 0.05 * flD) + flFront * (0.06 + 0.14 * flD)) * (0.7 + 0.6 * lump)) * W.scale * sz;
+  // (its bulge, in metres: wave.js faceLipBulge, the same formula, so the board rides up onto what you see; a low hump under the
+  // white and a thicker roll at its leading edge, building as the water comes down; x the wave's size, slicePhases' bulgeK. The
+  // lumps are the look only, +-25%)
+  let flBand = select(0.0, (1.0 - smoothstep(flD - 0.06, flD, fdown)) * smoothstep(-0.02, min(0.2, 0.5 * flD), fdown), flD > 0.0 && fdown > -0.05);
+  let flFront = flBand * smoothstep(flD - 0.25, flD - 0.04, fdown);
+  let flBulge = (flBand * (0.03 + 0.03 * flD) + flFront * (0.045 + 0.06 * flD)) * slices[i * 3u + 2u].x;
+  let pd = p + n * (broken * lump * 0.3 * W.scale * sz + flBulge * (1.0 + 0.35 * lump));
   let pw = dirX(pd); // (built along the wave, placed in the world)
   o.pos = F.viewProj * vec4f(pw, 1.0);
   o.wpos = pw;

@@ -68,7 +68,8 @@ ride through.
 **2b (2026-11-30, the user):** feathering taken out ("lets take out the earlier feathering across the lip ... and keep improving
 this approach"); face lips keep coming down the face to the bottom and build as they go ("water doesn't just stop like that ... it
 doesn't thin as it goes since the water keeps building"). Also the end of Haleiwa: no stop and lurch past the stretch's end
-(test/built-end.mjs). SIM_VERSION 33. The curtain needs nothing of its own (a stretch with a flat lead breaks at once, white the
+(test/built-end.mjs). SIM_VERSION 33. Then the water under a face lip bulges out 3-6 inches and is ridden as drawn ("even 4-6 inches
+of bulge under that white water"; wave.js faceLipBulge in surface and slice, the same formula in the shader), SIM_VERSION 34. The curtain needs nothing of its own (a stretch with a flat lead breaks at once, white the
 full height, checked on the builder test's pinnacle); the reef step already picks the heaviest lip (the ledge shape).
 
 Builder: find each stretch that breaks ahead (`e` over the threshold) and describe it: where it starts and ends, its
