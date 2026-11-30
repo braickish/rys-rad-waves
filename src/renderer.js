@@ -30,7 +30,7 @@ function orientTriangles(v) {
   return out;
 }
 
-// opts.mistLayer (on by default, ?mistlayer=0 off): draw the whitewater mist into a half-resolution layer and lay it back over the frame (2026-11-29:
+// opts.mistLayer (on by default at a quarter resolution, ?mistlayer=2 half, ?mistlayer=0 off): draw the whitewater mist into a lower-resolution layer and lay it back over the frame (2026-11-29:
 // the mist's thousands of overlapping soft blobs were nearly all the GPU's time on a laptop on battery).
 // opts.timing (?perf): measure each pass on the GPU itself (timestamp queries, where the browser offers them), in gpuTimes.
 // (mistLayer: false, or how many of the scene's pixels each of the layer's spans across and down: 2 half resolution, 4 quarter)
