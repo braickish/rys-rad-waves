@@ -32,11 +32,23 @@ function orientTriangles(v) {
 
 // opts.mistLayer (?mistlayer): draw the whitewater mist into a half-resolution layer and lay it back over the frame (2026-11-29:
 // the mist's thousands of overlapping soft blobs were nearly all the GPU's time on a laptop on battery).
-export async function createRenderer(canvas, { mistLayer = false } = {}) {
+// opts.timing (?perf): measure each pass on the GPU itself (timestamp queries, where the browser offers them), in gpuTimes.
+export async function createRenderer(canvas, { mistLayer = false, timing = false } = {}) {
   if (!navigator.gpu) throw new Error('no-webgpu');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('no-webgpu');
-  const device = await adapter.requestDevice();
+  const canTime = timing && adapter.features.has('timestamp-query');
+  const device = await adapter.requestDevice(canTime ? { requiredFeatures: ['timestamp-query'] } : undefined);
+  // The GPU's time on a frame (ms, summed over the frames measured since perf.js last read it): from the start of its first
+  // pass to the end of its last. (Not per pass: the GPU overlaps one pass with the next, so each pass's own start-to-end time
+  // includes waiting on the one before, and they added up to far more than the frame.) One frame measured at a time: while its
+  // numbers are being read back, frames go unmeasured.
+  const PASSES = ['sim', 'main', 'mistDepth', 'mist', 'composite'];
+  const gpuTimes = { ok: canTime, n: 0, ms: 0 };
+  const qs = canTime ? device.createQuerySet({ type: 'timestamp', count: PASSES.length * 2 }) : null;
+  const qResolve = canTime ? device.createBuffer({ size: PASSES.length * 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }) : null;
+  const qRead = canTime ? device.createBuffer({ size: PASSES.length * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) : null;
+  let qBusy = false;
   const ctx = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
   ctx.configure({ device, format, alphaMode: 'opaque' });
@@ -285,7 +297,9 @@ export async function createRenderer(canvas, { mistLayer = false } = {}) {
     if (n) device.queue.writeBuffer(objBuf, 0, objData, 0, n * 64);
 
     const enc = device.createCommandEncoder();
-    const cp = enc.beginComputePass();
+    const timed = canTime && !qBusy, ran = new Set();
+    const tw = (name) => { if (!timed) return undefined; ran.add(name); const k = PASSES.indexOf(name) * 2; return { querySet: qs, beginningOfPassWriteIndex: k, endOfPassWriteIndex: k + 1 }; };
+    const cp = enc.beginComputePass({ timestampWrites: tw('sim') });
     cp.setPipeline(pcPipe);
     cp.setBindGroup(0, pcBG);
     cp.dispatchWorkgroups(Math.ceil(PARTICLES / 64));
@@ -294,6 +308,7 @@ export async function createRenderer(canvas, { mistLayer = false } = {}) {
     const pass = enc.beginRenderPass({
       colorAttachments: [{ view: msTex.createView(), resolveTarget: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'discard', clearValue: [0.7, 0.84, 0.92, 1] }],
       depthStencilAttachment: { view: depthTex.createView(), depthLoadOp: 'clear', depthStoreOp: mistLayer ? 'store' : 'discard', depthClearValue: 1 }, // (the mist layer tests against it)
+      timestampWrites: tw('main'),
     });
     pass.setPipeline(skyPipe);
     pass.setBindGroup(0, skyBG);
@@ -341,7 +356,7 @@ export async function createRenderer(canvas, { mistLayer = false } = {}) {
     pass.end();
     if (mistLayer && opts.particles !== false) {
       // The mist at half resolution, then laid back over the frame.
-      const dp = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } });
+      const dp = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 }, timestampWrites: tw('mistDepth') });
       dp.setPipeline(mistDepthPipe);
       dp.setBindGroup(0, mdBG);
       dp.draw(3);
@@ -349,18 +364,30 @@ export async function createRenderer(canvas, { mistLayer = false } = {}) {
       const mp = enc.beginRenderPass({
         colorAttachments: [{ view: mistTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
         depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'load', depthStoreOp: 'discard', depthReadOnly: false },
+        timestampWrites: tw('mist'),
       });
       mp.setPipeline(mistPipe);
       mp.setBindGroup(0, mistBG);
       mp.draw(24, PARTICLES);
       mp.end();
-      const cp2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'load', storeOp: 'store' }] });
+      const cp2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'load', storeOp: 'store' }], timestampWrites: tw('composite') });
       cp2.setPipeline(compPipe);
       cp2.setBindGroup(0, compBG);
       cp2.draw(3);
       cp2.end();
     }
+    if (timed) { enc.resolveQuerySet(qs, 0, PASSES.length * 2, qResolve, 0); enc.copyBufferToBuffer(qResolve, 0, qRead, 0, PASSES.length * 16); }
     device.queue.submit([enc.finish()]);
+    if (timed) {
+      qBusy = true;
+      qRead.mapAsync(GPUMapMode.READ).then(() => {
+        const t = new BigInt64Array(qRead.getMappedRange());
+        let a = null, b = null;
+        PASSES.forEach((k, i) => { if (ran.has(k)) { const s0 = t[i * 2], s1 = t[i * 2 + 1]; if (a === null || s0 < a) a = s0; if (b === null || s1 > b) b = s1; } });
+        if (a !== null && b > a) { gpuTimes.ms += Number(b - a) / 1e6; gpuTimes.n++; }
+        qRead.unmap(); qBusy = false;
+      }).catch(() => { qBusy = false; });
+    }
   }
 
   // The skinned body (body.js): set once its model has loaded; drawn when render() gets opts.body.
@@ -401,5 +428,5 @@ export async function createRenderer(canvas, { mistLayer = false } = {}) {
     waterBG = makeWaterBG();
   }
 
-  return { render, device, rebuildWave, setBody };
+  return { render, device, rebuildWave, setBody, gpuTimes };
 }

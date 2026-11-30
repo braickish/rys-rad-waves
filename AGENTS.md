@@ -39,7 +39,13 @@ linear filtering. The main pass skips the mist (shaders.js `MIST_MODE` 1) and st
 half resolution (mistDepthWGSL: the nearest of each 2x2, sample 0), the mist (MIST_MODE 2) is drawn against it by the GPU's
 own depth test, and mistCompositeWGSL lays the layer over the swapchain image (premultiplied). Headless at retina: Raglan
 ~33 -> 60 fps, GPU ~147 -> ~22 ms; Pipe unchanged (~55 fps, its mist isn't the cost; the extra passes ~+7 ms). A first try
-tested each mist pixel against the four depths itself: ~94 ms, the lookups costing more than they saved. `?size=1.75` (the reef this many times
+tested each mist pixel against the four depths itself: ~94 ms, the lookups costing more than they saved. Then (the user's laptop with it:
+low 50s fps) every soft kind went into the layer: lip spray 0, mist 1, spit 3, plume 4; only the rider's own spray (2) stays full
+resolution. ?perf now reads the GPU's own time per frame with timestamp queries (renderer.js `timing`, `gpuTimes`: the span from
+the first pass's start to the last's end; per pass they overlap, each including waits on the one before, and summed to far more
+than the frame) and keeps running totals in window.__perfTotals for tests. Averaged over a 10 s headless ride at retina: Raglan
+29.7 ms a frame without the layer, 11.3 with the mist kinds in it, 4.4 with the lip spray too; Pipe ~9.6, Queens 2.8 (a
+quarter-resolution layer was tried: 10.0, barely better than half). `?size=1.75` (the reef this many times
 bigger, for trying sizes; works with `?sim`): reef.js `sized()` scales the cross-section (`scale`), the
 lengths along the wave (`phase`, `pocket`, whitewater, `curlZone`, `startXs`), the peel and wave speeds by
 sqrt(size) (as sets do), the riding camera's distance (`WAVE.sizeK`) and when the barrel view ends. The barrel's

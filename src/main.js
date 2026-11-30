@@ -1328,8 +1328,8 @@ window.addEventListener('error', (e) => showError(e.message));
 window.addEventListener('unhandledrejection', (e) => showError(e.reason?.message || e.reason));
 async function main() {
   try {
-    renderer = await createRenderer(canvas, { mistLayer: params.has('mistlayer') }); // (?mistlayer: the mist at half resolution, renderer.js)
-    if (params.has('perf')) perf = startPerf(renderer.device); // (?perf: where each frame's time goes, perf.js)
+    renderer = await createRenderer(canvas, { mistLayer: params.has('mistlayer'), timing: params.has('perf') }); // (?mistlayer: the mist at half resolution; ?perf: GPU time per pass; renderer.js)
+    if (params.has('perf')) perf = startPerf(renderer.device, renderer.gpuTimes); // (?perf: where each frame's time goes, perf.js)
     const first = WAVE.surfer === 'girl' ? 'girl' : 'guy';
     await loadBody(first).loading; // (the surfer is there from the first frame)
     loadBody(first === 'girl' ? 'guy' : 'girl');

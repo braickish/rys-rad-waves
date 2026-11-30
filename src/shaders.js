@@ -549,7 +549,7 @@ export const particleRenderWGSL = common + particleCommon + /* wgsl */ `
 @group(0) @binding(1) var<storage, read> parts: array<P>;
 @group(0) @binding(2) var<uniform> cam: array<vec4f, 2>; // right, up
 // The half-resolution mist layer (?mistlayer, renderer.js; 2026-11-29: the whitewater mist was nearly all the GPU's time on a
-// laptop on battery): MIST_MODE 0 draws every particle (as before), 1 all but the mist (the main pass), 2 only the mist (into
+// laptop on battery): MIST_MODE 0 draws every particle (as before), 1 all but the layer's (the main pass), 2 only the layer's (into
 // the half-resolution layer, against the half-resolution depth, mistDepthWGSL).
 override MIST_MODE: u32 = 0u;
 struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) a: f32, @location(2) col: vec3f };
@@ -559,7 +559,9 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
   let pp = dirX(p.pos.xyz); // (simulated in the peel frame, drawn in the world)
   let rw = dirX(F.rider.xyz);
   if (p.pos.w <= 0.0 || p.pos.y < -5.0) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
-  let isMist = p.vel.w == 1.0;
+  // (in the layer: every soft kind (lip spray 0, whitewater mist 1, barrel spit 3, the offshore plume 4); the rider's own spray (2),
+  // smaller, crisper droplets, stays at full resolution)
+  let isMist = p.vel.w != 2.0;
   if ((MIST_MODE == 1u && isMist) || (MIST_MODE == 2u && !isMist)) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
   // (an octagon round the round blob, not a square: the same circle in 17% less area to fill; fanned from the
   // middle, 8 triangles from 24 vertices. The fragment shader still cuts it to the circle, so it looks exactly the same.)
