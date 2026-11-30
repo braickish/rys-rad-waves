@@ -26,7 +26,14 @@ src/lobby.js, src/contests.js; accounts plan task 11). Build a reef and Compete 
 URL options: `?wave=point|reef|queens|trestles` (older `?wave=barrel` / `crumble` still work), `?play` (skip the
 title), `?auto` (autopilot works the pocket; a test can set `window.__manual = true` to take over the keys), `?xs=-4` (start behind the peel), `?cam=1` (chase
 camera), `?cam=3` (testing: fixed out in the channel, looking at the curl side-on, like a photo
-from the channel; used to compare the reef with reference photos), `?noparticles`. `?size=1.75` (the reef this many times
+from the channel; used to compare the reef with reference photos), `?noparticles`. `?perf` (src/perf.js, 2026-11-29: a readout of fps, the gap between
+frames (average, worst), JS and physics steps per frame and GPU time per frame (submit to done); it flags a steady ~33 ms gap
+with little work as a browser cap, e.g. Chrome's Energy Saver on battery. Measured then, headless at MacBook retina size: the
+spray particles were nearly all the GPU's time, and of them the whitewater mist (kind 1) almost alone: Raglan 28 fps / ~170 ms
+GPU with it, 60 fps / ~9 ms without; halving the blobs' size took it to ~27 ms, so it's the blended pixels (fill), not the
+maths. Free wins taken: each blob is an octagon round its circle (17% less to fill), its colour (sun, fog, tonemap) worked out
+once per blob in the vertex shader, no discard (premultiplied 0 outside the circle), invisible ones (< half an 8-bit step)
+skipped: ~28 -> 33 fps there. `test/profile.mjs` takes PORT). `?size=1.75` (the reef this many times
 bigger, for trying sizes; works with `?sim`): reef.js `sized()` scales the cross-section (`scale`), the
 lengths along the wave (`phase`, `pocket`, whitewater, `curlZone`, `startXs`), the peel and wave speeds by
 sqrt(size) (as sets do), the riding camera's distance (`WAVE.sizeK`) and when the barrel view ends. The barrel's

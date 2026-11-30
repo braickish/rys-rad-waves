@@ -292,7 +292,7 @@ export async function createRenderer(canvas) {
     if (opts.particles !== false) {
       pass.setPipeline(prPipe);
       pass.setBindGroup(0, prBG);
-      pass.draw(6, PARTICLES);
+      pass.draw(24, PARTICLES); // (an octagon each, shaders.js)
     }
     pass.end();
     device.queue.submit([enc.finish()]);

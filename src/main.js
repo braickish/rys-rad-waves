@@ -20,6 +20,7 @@ import { cachedProfile, onPlan, waveLocked, onAccount, SALES_OPEN, currentUser, 
 import { myBreaks } from './breaks.js';
 import { openPaywall, startPaywall } from './paywall.js';
 import { initLobby, leaveLobby } from './lobby.js';
+import { startPerf } from './perf.js';
 
 const params = new URLSearchParams(location.search);
 // Competition judging (?judge; the user, 2026-11-22): every wave scored by a five-judge panel (judging.js), the score sheet
@@ -1316,7 +1317,7 @@ function worldRider() {
 }
 
 // ---------- main ----------
-let renderer, frameMs = 16;
+let renderer, frameMs = 16, perf = null;
 function showError(msg) {
   const el = $('err');
   if (!el.hidden) return;
@@ -1328,6 +1329,7 @@ window.addEventListener('unhandledrejection', (e) => showError(e.reason?.message
 async function main() {
   try {
     renderer = await createRenderer(canvas);
+    if (params.has('perf')) perf = startPerf(renderer.device); // (?perf: where each frame's time goes, perf.js)
     const first = WAVE.surfer === 'girl' ? 'girl' : 'guy';
     await loadBody(first).loading; // (the surfer is there from the first frame)
     loadBody(first === 'girl' ? 'guy' : 'girl');
@@ -1462,6 +1464,7 @@ async function main() {
   };
   const restoreDrawn = () => { if (drawn && rider.pos === drawn.pos) rider.pos = drawn.phys; drawn = null; };
   function tick(now) {
+    perf?.begin(now);
     restoreDrawn(); // (the physics' own position back, before anything steps it)
     const dt = vid ? 1 / VIDEO.fps : Math.min(0.05, (now - last) / 1000); // (making a video: one video frame of ride per frame drawn)
     last = now;
@@ -1478,7 +1481,7 @@ async function main() {
         const inp = player ? (lastInput = playerStep(player, rider)) : input;
         if (recording) recordStep(recording, inp, rider);
         stepSea(STEP);
-        stepFrom = rider.pos;
+        stepFrom = rider.pos; perf?.step();
         stepRider(rider, inp, STEP);
         if (!player) input.walk = 0; // (a press counts once, not once per physics step this frame)
         handleEvents();
@@ -1524,7 +1527,7 @@ async function main() {
     if (state === 'title') {
       // Attract mode: the autopilot surfs behind the title card.
       acc += dt;
-      while (acc >= STEP) { stepSea(STEP); lastInput = autopilot(); stepFrom = rider.pos; stepRider(rider, lastInput, STEP); acc -= STEP; }
+      while (acc >= STEP) { stepSea(STEP); lastInput = autopilot(); stepFrom = rider.pos; perf?.step(); stepRider(rider, lastInput, STEP); acc -= STEP; }
       if (rider.mode === 'wipe' && rider.wipeTimer <= 0) { if (WAVE.bar) nextWave(); resetRider(rider); } // (Trestles: the demo starts again from the peak)
     }
 
@@ -1621,6 +1624,7 @@ async function main() {
     }
     if (recap) { recap.step(dt); recap.draw(); } // (the recap's director and graphics, on the game's own time)
     arriving(now);
+    perf?.end();
     if (vid && !vid.p) videoFrame().then(() => { if (vid) vid.p = null; requestAnimationFrame(tick); }); // (the next frame once the encoder's ready for it)
     else requestAnimationFrame(tick);
   }

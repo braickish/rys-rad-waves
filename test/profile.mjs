@@ -35,7 +35,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window._
   GPUQueue.prototype.submit = function (b) { const a = performance.now(); sub.call(this, b);
     this.onSubmittedWorkDone().then(() => { if (window.__gpuOn) { window.__gpu.ms += performance.now() - a; window.__gpu.n++; } }); };
 })()` });
-await send('Page.navigate', { url: `http://127.0.0.1:8765/?${query}` });
+await send('Page.navigate', { url: `http://127.0.0.1:${process.env.PORT || 8765}/?${query}` });
 await sleep(3000);
 // count frames and time spent inside requestAnimationFrame callbacks
 await evalJS(`(() => { window.__pf = { n: 0, busy: 0, t0: performance.now() };

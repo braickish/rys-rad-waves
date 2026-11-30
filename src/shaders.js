@@ -548,15 +548,20 @@ fn cs(@builtin(global_invocation_id) gid: vec3u) {
 export const particleRenderWGSL = common + particleCommon + /* wgsl */ `
 @group(0) @binding(1) var<storage, read> parts: array<P>;
 @group(0) @binding(2) var<uniform> cam: array<vec4f, 2>; // right, up
-struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) a: f32, @location(2) wpos: vec3f, @location(3) kind: f32 };
+struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) a: f32, @location(2) col: vec3f };
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
   var o: VO;
   let p = parts[ii];
   let pp = dirX(p.pos.xyz); // (simulated in the peel frame, drawn in the world)
   let rw = dirX(F.rider.xyz);
   if (p.pos.w <= 0.0 || p.pos.y < -5.0) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
-  var corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
-  let corner = corners[vi];
+  // (an octagon round the round blob, not a square: the same circle in 17% less area to fill; fanned from the
+  // middle, 8 triangles from 24 vertices. The fragment shader still cuts it to the circle, so it looks exactly the same.)
+  let tri = vi / 3u;
+  let k = vi % 3u;
+  let R = 1.0823922; // (1 / cos(22.5 deg): the octagon's corners, so its edges just touch the unit circle)
+  var corner = vec2f(0.0, 0.0);
+  if (k != 0u) { let a = (f32(tri) + f32(k - 1u)) * 0.7853982 + 0.3926991; corner = vec2f(cos(a), sin(a)) * R; }
   let age = 1.0 - p.pos.w / max(p.extra.x, 0.001);
   // Skip particles right in front of the camera, and cap how big any one can
   // get on screen: big translucent sprites near the lens are what cost the
@@ -583,19 +588,21 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
     let u = clamp(dot(pp - F.camPos.xyz, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
     o.a *= smoothstep(0.6, 2.2, length(pp - (F.camPos.xyz + ab * u)) - size);
   }
-  o.wpos = w;
-  o.kind = kind;
+  // (nothing to draw: so faint it can't change a pixel (under half a step of 8-bit colour even at its middle), fading in or
+  // out, or faded near the lens or the surfer; skip it here rather than filling its whole blob with nothing)
+  if (o.a < 0.5 / 255.0) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
+  // The blob's colour, once for the whole blob, here (2026-11-29, ?perf: worked out for every pixel of every overlapping blob
+  // it was nearly all the GPU's time on Raglan at retina). It's the same across one blob to well under a step of 8-bit colour:
+  // the fog changes <0.5% a metre at these distances, the sun's glint barely at all, so it's taken at the blob's middle.
+  let sun = max(dot(normalize(F.camPos.xyz - pp), -F.sunDir.xyz), 0.0);
+  o.col = tonemap(fogMix(vec3f(0.86, 0.93, 0.97) + vec3f(0.14, 0.1, 0.05) * pow(sun, 3.0), pp));
   return o;
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
-  let r2 = dot(i.uv, i.uv);
-  if (r2 > 1.0) { discard; }
-  let soft = 1.0 - r2;
-  let sun = max(dot(normalize(F.camPos.xyz - i.wpos), -F.sunDir.xyz), 0.0);
-  var col = vec3f(0.86, 0.93, 0.97) + vec3f(0.14, 0.1, 0.05) * pow(sun, 3.0);
-  col = fogMix(col, i.wpos);
-  let a = i.a * soft;
-  return vec4f(tonemap(col) * a, a);
+  // (soft round falloff; outside the circle it's 0, which with premultiplied blending leaves the pixel exactly as it was, so
+  // no discard: that let the GPU skip work it couldn't skip otherwise)
+  let a = i.a * max(0.0, 1.0 - dot(i.uv, i.uv));
+  return vec4f(i.col * a, a);
 }
 `;
 
