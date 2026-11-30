@@ -2,7 +2,8 @@
 // turn started at the very bottom is a slash, mid-face in the pocket a layback, at the lip a snap; out on the shoulder
 // mid-face it's just a turn, and without a bottom turn there's no layback. Reports what each gives, the speed it costs,
 // how far the board slides and how much it turns.
-import { createRider, resetRider, stepRider, useWave, TUNE, setBacksideSource } from '../src/rider.js';
+import { createRider, resetRider, stepRider, useWave, TUNE, setBacksideSource, setLayback } from '../src/rider.js';
+setLayback(true); // (behind ?layback in the game)
 
 const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(0), deg = (a) => (a * 57.3).toFixed(0);
 let fails = 0;
@@ -66,6 +67,11 @@ setBacksideSource(() => true);
 useWave('point');
 { const m = run('point backside, Right at 0.4 up', 0.4); expect(m.move !== 'layback', 'no layback backside'); }
 setBacksideSource(null);
+// Behind ?layback: without it the same turn is the ordinary one it was before.
+setLayback(false);
+useWave('point');
+{ const m = run('point without ?layback, Right at 0.4 up', 0.4); expect(m.move !== 'layback', 'no layback without the flag'); }
+setLayback(true);
 // No bottom turn: little S-turns mid-face in the pocket never layback.
 useWave('point');
 {

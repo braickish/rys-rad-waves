@@ -1,5 +1,5 @@
 import { createRenderer } from './renderer.js';
-import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource } from './rider.js';
+import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback } from './rider.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
@@ -39,6 +39,7 @@ let rideLog = null;
 let savedWave = null;
 try { savedWave = localStorage.getItem('rys-rad-waves-wave'); } catch {}
 useWave(params.get('wave') || savedWave || 'point');
+setLayback(params.has('layback')); // (the layback snap, behind ?layback for now; a replay reloads with its recording's)
 // The surfer: the skinned MakeHuman body (body.js), the only body since 2026-11-18 (the parts surfer was dropped).
 const BODY_FILES = { guy: 'assets/body/guy.glb', girl: 'assets/body/girl.glb' };
 const bodies = {}; // which -> { body, loading }
@@ -557,7 +558,7 @@ let lastInput = {};
 let recording = null, lastRecording = null, player = null;
 let replayFrom = null; // ('results': a heat's best wave, watched from the results card; the replay goes back there)
 // (the URL options that change the physics: a recording keeps them, and a replay reloads with them if they differ)
-const PHYS_PARAMS = ['size', 'map', 'moveaccel', 'nosea', 'ridet'];
+const PHYS_PARAMS = ['size', 'map', 'moveaccel', 'nosea', 'ridet', 'layback'];
 const physicsParams = () => { const o = {}; for (const k of PHYS_PARAMS) if (params.has(k)) o[k] = params.get(k); return o; };
 
 // Play a recording: the wave from its address (a built break from its payload), the inputs from the recording.

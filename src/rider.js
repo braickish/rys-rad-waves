@@ -212,6 +212,10 @@ export const TUNE = {};
 // layback snap). The game and the server's re-run (ride-check.js) say, from the stance being ridden (a replay's own).
 let isBackside = () => false;
 export function setBacksideSource(fn) { isBackside = fn || (() => false); }
+// The layback snap is behind a URL flag for now (the user, 2026-11-29: `?layback`; main.js and ride-check.js set it, a
+// recording keeps it in its params). Off, a Right turn mid-face in the pocket is the ordinary turn it was before.
+let laybackOn = false;
+export function setLayback(on) { laybackOn = !!on; }
 let waveRef = null; // cached trough/crest heights for waveHeightFrac
 
 // Make a wave active for riding: its shape (wave.js) and its settings.
@@ -1128,7 +1132,7 @@ function stepSurf(r, input, dt) {
     r.slash = { time: 0, released: false, tube: !!inTube };
   }
   // --- layback snap: the same, started higher, in the pocket ---
-  if (!r.slash && !r.slide && !r.lipSnap && !inTube && !T.pivotRate && steer < 0 && !isBackside() // (frontside only) && r.rightHeld <= T.slashWindow && r.moveCooldown === 0
+  if (!r.slash && !r.slide && !r.lipSnap && !inTube && !T.pivotRate && steer < 0 && laybackOn && !isBackside() // (frontside only; behind ?layback) && r.rightHeld <= T.slashWindow && r.moveCooldown === 0
     && !r.assist && !r.floater && !r.fakie && r.speed > T.slashMinSpeed
     && height >= T.laybackLow && r.t > snapZoneT(r.xs, top) // (higher up, at the lip, it's a snap)
     && r.time - (r.steepDropTime ?? -9) < T.laybackDropRecent // (out of a real bottom turn)

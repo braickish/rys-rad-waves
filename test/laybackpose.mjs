@@ -2,7 +2,8 @@
 // hand turning, hips and shoulders staying in line with the board): drives a layback on Raglan, takes the pose at its
 // deepest, checks it and draws stick figures front-on and from the side to test/out/laybackpose.png.
 //   node test/laybackpose.mjs
-import { createRider, resetRider, stepRider, useWave, frameAt, v3 } from '../src/rider.js';
+import { createRider, resetRider, stepRider, useWave, frameAt, v3, setLayback } from '../src/rider.js';
+setLayback(true); // (behind ?layback in the game)
 import { createPose, surferObjects } from '../src/surfer.js';
 import { writeFileSync, mkdirSync } from 'node:fs'; import { execSync } from 'node:child_process';
 const out = process.argv[2] || 'test/out/laybackpose.png';
