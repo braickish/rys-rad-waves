@@ -16,6 +16,7 @@ struct Frame {
   // that in the world; rider/riderVel/spray stay in the peel frame, camPos and everything drawn is in the world.)
   flow: vec4f,      // x: how far the water texture has flowed along the wave (m): the peel speed added up frame by frame;
                     // y: the peel speed beyond its smoothed value (m/s; main.js camPeel), for the spray
+                    // z: how far it has flowed in toward the wave and up its face (m): the wave's speed added up (main.js flowIn)
                     // (not time x peel speed: on Trestles the speed changes, and that made the whole texture lurch)
   hand: vec4f,      // xyz: where a dragging hand touches the face (peel frame), w: how much (0 = not dragging; rider.js handDrag)
   bend: vec4f,      // the shoulder's curve, wave.js BEND: phi(x) = x (k1 + x (k2 + x k3)) over BEND_X0-X1; w 1 when bent
@@ -231,7 +232,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
 }
 
 fn ripple(q: vec2f, t: f32) -> f32 {
-  return noise(q * 0.7) * 0.5 + noise(q * 1.9 + vec2f(t * 0.4, 0.0)) * 0.3 + noise(q * 4.7 - vec2f(0.0, t * 0.6)) * 0.15;
+  return noise(q * 0.7) * 0.5 + noise(q * 1.9 + vec2f(t * 0.4, 0.0)) * 0.3 + noise(q * 4.7 + vec2f(0.0, t * 0.6)) * 0.15; // (the fine octave drifting in toward the wave too, with the flow: was - t, out and away, 2026-12-01)
 }
 
 // Coarse water texture for the wave seen from further off: streaky ribs plus a
@@ -250,9 +251,14 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
 
   // Water texture flows backward along x (the peel runs away from it) and
   // up the face (the wave moves through it).
+  // (across the wave: z - y, which falls steadily from the flats in front (+z) up the face (-z, +y) whatever its steepness, flowing
+  // with F.flow.z, the wave's speed added up: the water streams in toward the wave and up its face as the wave moves through it.
+  // Was z + y - 1.5 t: on a face steeper than 45 deg z + y rises going up, so it flowed down the face and away across the flats, a
+  // fixed 1.5 m/s on every wave; the user, 2026-12-01: "it almost looks like the wave is moving back out to sea")
   let rk = F.misc.y; // (ripples sized to the wave: finer on a small one)
   let ax = i.pp.x; // (along the wave, ahead of the curl, in its own frame: the texture flows with the peel whichever way it runs, bent or not)
-  let q = vec2f(ax + F.flow.x, i.pp.z * 0.9 + i.pp.y * 0.9 - t * 1.5) * 1.8 * rk;
+  let up = (i.pp.z - i.pp.y + F.flow.z) * 0.9; // (in toward the wave and up its face)
+  let q = vec2f(ax + F.flow.x, up) * 1.8 * rk;
   let e = 0.06;
   let h0 = ripple(q, t);
   let gx = (ripple(q + vec2f(e, 0.0), t) - h0) / e;
@@ -272,7 +278,7 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // the fine ripples above carry it, so this fades in with distance.
   // (slanted a little, the way the water draws up and along the wall)
   let fx = ax + F.flow.x;
-  let fy = i.pp.z * 0.9 + i.pp.y * 0.9 - t * 1.5;
+  let fy = up;
   let qc = vec2f((fx + fy * 0.35) * 1.3, fy * 0.6) * rk;
   let rib = coarseTex(qc, t);
   let ec = 0.05;
