@@ -15,6 +15,7 @@ function spill(s, t) {
   return sstep(-0.1, 0.4, s) * sstep(3.6, 4.6, t) * (1 - sstep(reach - 1.2, reach + 0.6, t));
 }
 const whitewater = (s, t) => sstep(0.8, 1.4, s) * sstep(3.5, 5.0, t);
+const whitewaterTop = (s, t) => sstep(0.8, 1.4, s) * sstep(2.9, 4.1, t); // (as drawn, over the top of the bore too: point.js)
 
 export default {
   id: 'queens',
@@ -40,7 +41,7 @@ export default {
   foam: (s, t) => Math.max(spill(s, t), whitewater(s, t)),
   foamVisual: (s, t, xs) => Math.max(
     spill(s, t),
-    whitewater(s, t) * (1 - sstep(10, 40, -xs) * 0.5),
+    whitewaterTop(s, t) * (1 - sstep(10, 40, -xs) * 0.5),
     Math.exp(-(((t - 4.8) / 0.7) ** 2)) * sstep(-0.6, -0.1, s) * 0.3,
   ),
   thin: (s, t) => Math.exp(-(((t - 6.5) / 2.2) ** 2)) * sstep(-1.6, -0.4, s) * (1 - sstep(0.1, 0.6, s)) * 0.9,

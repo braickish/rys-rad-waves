@@ -26,6 +26,9 @@ function spill(s, t) {
   return sstep(-0.15, 0.35, s) * sstep(3.6, 4.6, t) * (1 - sstep(reach - 1.2, reach + 0.6, t));
 }
 const whitewater = (s, t) => sstep(0.8, 1.4, s) * sstep(3.5, 5.0, t);
+// (as drawn: over the top of the bore too, from a little behind its crest (t 4); the physics' foam (above) starts at the front. The
+// rounded top shows from the channel and showed the water's glow through it; the user, 2026-11-30: whitewater white)
+const whitewaterTop = (s, t) => sstep(0.8, 1.4, s) * sstep(2.9, 4.1, t);
 
 export default {
   id: 'point',
@@ -50,7 +53,7 @@ export default {
   // feathering along the crest just ahead of the curl.
   foamVisual: (s, t, xs) => Math.max(
     spill(s, t),
-    whitewater(s, t) * (1 - sstep(10, 40, -xs) * 0.5),
+    whitewaterTop(s, t) * (1 - sstep(10, 40, -xs) * 0.5),
     Math.exp(-(((t - 4.8) / 0.7) ** 2)) * sstep(-0.6, -0.1, s) * 0.35,
   ),
   // Thin water that glows when backlit (top of the steepening face).

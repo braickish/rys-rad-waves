@@ -144,7 +144,10 @@ fn sliceAt(i: u32, j: u32) -> vec4f {
   let e = tableAt(sl.y, j, sl.z);
   let sb = slices[i * 3u + 1u];
   if (sb.y <= 0.0) { return e; }
-  return mix(e, tableAt(sb.x, j, sl.z), sb.y);
+  // (the shape only: its own foam and glow stay. Blended toward an unbroken shoulder's, whitewater went see-through, its foam
+  // toward none (the user, 2026-11-30: whitewater white); the physics' foam (wave.js foam) never took the blend)
+  let m = mix(e, tableAt(sb.x, j, sl.z), sb.y);
+  return vec4f(m.x, m.y, e.z, e.w);
 }
 fn surfacePoint(i: u32, j: u32) -> vec3f {
   let sl = slices[i * 3u];
@@ -322,12 +325,19 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // Whitewater (2026-11-23): thins out across the apron ahead of the bore instead of ending in a line, and goes patchy
   // as it ages (holes and streaks opening up), in place of a flat fade by distance.
   let broken = i.lumpK * smoothstep(0.2, 0.6, foamAmt);
-  let age = smoothstep(3.0, 12.0, phase);
+  let age = smoothstep(5.0, 16.0, phase); // (later than it was, 3-12: whitewater stays white well behind the curl, the user, 2026-11-30)
   // (the apron, from the curl on: thinning past the bore's foam apron (t 12.5) to nothing by the toe (t 14.2), not painted
   // on across the open flats in front of the wave: there it ended in a long straight edge right at the curl, jutting out
   // toward the camera when you fell behind; the user, 2026-11-23. Ragged by the foam's own noise.)
-  let fA = foamAmt * (1.0 - smoothstep(0.8, 1.4, phase) * smoothstep(12.3 + 0.6 * fn1, 14.2, tcol));
-  var foam = clamp(fA * 1.6 - (1.0 - fn1) * (0.9 + 0.8 * age), 0.0, 1.0);
+  let apron = 1.0 - smoothstep(0.8, 1.4, phase) * smoothstep(12.3 + 0.6 * fn1, 14.2, tcol);
+  let fA = foamAmt * apron;
+  // (opaque white while it's young, like real whitewater (the user, 2026-11-30: the broken part was see-through, the water's blue
+  // showing through 30% wherever the noise ran low); holes and streaks open up only as it ages, and even the oldest stays mostly
+  // white, open only where the noise runs low. Was fA x 1.6 less (1 - noise) x (0.9 + 0.8 age), age over phase 3-12)
+  let foamBroken = clamp(fA * 2.2 - (1.0 - fn1) * (0.45 + 1.4 * age + 1.4 * (1.0 - smoothstep(0.4, 0.95, fA))), 0.0, 1.0); // (where it thins out (its edges down the face, the apron over the flats) as ragged as it was: only the full foam opaque)
+  // (only the broken whitewater (broken: behind the curl, on a barrel once it has collapsed): the lip and a barrel's thrown curtain
+  // keep their see-through froth, as before (opaque, Pipe's curtain was a flat grey slab))
+  var foam = mix(clamp(fA * 1.6 - (1.0 - fn1) * (0.9 + 0.8 * age), 0.0, 1.0), foamBroken, smoothstep(0.0, 0.5, broken));
   // ... and rough: its own lumpy light (bigger bumps rolling toward the shore), a little uneven brightness.
   let lb = vec2f((ax + F.flow.x) * 0.9, i.pp.z * 0.9 + i.pp.y * 0.5 - t * 1.6) * F.misc.y;
   let lb0 = noise(lb) + 0.5 * noise(lb * 2.7);
@@ -337,7 +347,8 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   let diffF = max(dot(nf, sun), 0.0);
   // (lit mostly by the sky: the sun is usually behind the wave, so sunlight alone left it one flat white; brighter where
   // a lump faces up, darker in the hollows between lumps)
-  let skyF = 0.78 + 0.22 * nf.y - 0.22 * (1.0 - clamp(lb0 / 1.1, 0.0, 1.0));
+  // (brighter, whiter (the user, 2026-11-30): was 0.78 + 0.22 up - 0.22 in the hollows, a grey-blue white)
+  let skyF = 0.9 + 0.14 * nf.y - 0.14 * (1.0 - clamp(lb0 / 1.1, 0.0, 1.0));
   let streak = smoothstep(0.78, 0.95, noise(vec2f((ax + F.flow.x) * 0.6, (i.pp.y + i.pp.z) * 4.0)));
   let onFace = smoothstep(-1.5, -0.3, phase) * (1.0 - smoothstep(1.0, 1.4, phase)) * smoothstep(0.3, 1.5, i.wpos.y);
   foam = max(foam, streak * onFace * 0.18);

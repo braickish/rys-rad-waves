@@ -32,9 +32,8 @@ const reef = {
 
   foam: (s, t) => ((s > 1.5 && t > 9.5) || (s > 1.6 && t > 4.5) ? 1 : 0), // (from 1.65 the tube has collapsed into a foam wall: its whole front, t 4.5+)
   foamVisual: (s, t, xs) => {
-    const front = sstep(3.5, 5.5, t); // the front half of the wave, not the back
     return Math.max(
-      sstep(1.25, 1.55, s) * front * (1 - sstep(10, 40, -xs) * 0.5), // whitewater behind the barrel (from as the tube collapses)
+      sstep(1.25, 1.55, s) * sstep(2.9, 4.1, t) * (1 - sstep(10, 40, -xs) * 0.5), // whitewater behind the barrel (from as the tube collapses), over the top of the bore too (point.js whitewaterTop)
       Math.exp(-(((t - 8.1) / 0.7) ** 2)) * sstep(0.45, 0.75, s) * (1 - sstep(1.7, 2.5, s)) * 0.95, // the lip crashing onto the water
       sstep(13.6, 14.3, t) * sstep(0.9, 1.3, s) * (1 - sstep(3, 6, s)) * 0.55, // where it lands
       sstep(4.0, 5.2, t) * (1 - sstep(8.6, 9.3, t)) * sstep(0.05, 0.3, s) * (1 - sstep(1.4, 1.8, s)) * 0.9, // the thrown lip: white and frothy across its outside and the curtain
