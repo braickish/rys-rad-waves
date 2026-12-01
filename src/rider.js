@@ -1911,12 +1911,12 @@ function stepAir(r, input, dt) {
   const steer = clamp(input.turn || 0, -1, 1);
   if (!steer) r.spinArmed = true;
   const spin = r.spinArmed ? steer * 7.5 * dt : 0;
-  // Flip end over end with a fresh Up/Down press (the user, 2026-11-30: a backflip off the lip): Up the nose comes up and over
-  // backwards (a backflip, + here), Down it goes down and over (a front flip). Up/Down used to spin you like Left/Right. As the
+  // Flip end over end with a fresh Up/Down press (the user, 2026-11-30: a backflip off the lip): Down the nose comes up and over
+  // backwards (a backflip, + here), Up it goes down and over (a front flip). Up/Down used to spin you like Left/Right. As the
   // keys are on the screen, whichever way the wave breaks (main.js hands tilt over turned by the wave's direction: undone here).
   // Turning over eases in and out (`airFlipRate` rad/s at full press, ~1.25 s a whole flip): drawn rotated (surfer.js), landed
   // only within `airLandFlip` of whole flips.
-  const pitch = clamp((input.tilt || 0) * waveDir(), -1, 1);
+  const pitch = clamp(-(input.tilt || 0) * waveDir(), -1, 1); // (Down a backflip, Up a front flip: the user, 2026-11-30)
   if (!pitch) r.flipArmed = true;
   const wantRate = r.flipArmed ? pitch * (TUNE.airFlipRate ?? 5) : 0;
   r.flipRate += (wantRate - r.flipRate) * (1 - Math.exp(-dt * 10));
