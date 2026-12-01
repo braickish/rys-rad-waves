@@ -489,6 +489,14 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   on a bulge than elsewhere in a typical frame (median 8 deg/s both; it was 23 vs 6). Fading the bulge out as the curl comes
   up was tried and dropped: that is where riders meet face lips (in the pocket), and it left none. And the board is drawn on
   a lightly smoothed face normal (main.js `drawN`, ~60 ms; drawing only).
+- **Frame cost (2026-11-30, the user: JS up to 30 ms worst with ?perf):** ~60% of a built wave's JS was the floor rule's search for
+  the lowest water (wave.js `lowIn`, up to 4 passes x 60 curve points per cross-section, and built waves build several per slice:
+  two shape sets blended, the shoulder blend), each point working its knot spans out from scratch. `lowIn` now works each
+  segment's spans out once and reads heights with crPoint's own cubic Hermite (the form it uses on those stretches); `footBend`
+  reads its 12 points a segment at a time (`crSeg` / `crSegPoint`); a face lip's cell (its place, size, lead, depth) is worked
+  out once per wave (`faceLipCell`), not ~900 times a frame. All bit for bit the old numbers (`node test/perf-exact.mjs`: 141k
+  searches, 98k points, every wave), so rides replay unchanged. Haleiwa in node: 5.4 -> 2.0 ms a frame (worst 12.3 -> 7.4);
+  in headless Chrome's ?perf, JS 3.2-5.8 -> 1.2-2.4 ms (worst 2.5-8 -> 1.3-3).
   **Step 3a, the shoulder's real height (2026-11-30):** the payload carries, per spot, the wave on its way in: the height model's
   set-wave height 10 / 20 / 40 / 80 / 160 m seaward of where it breaks, back along its own direction (rays.js `APPROACH`, per
   curl point `app`; payload `a0`-`a4`, as a share of the breaker). wave.js `approachRatio`: a spot ahead of the curl breaks when

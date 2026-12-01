@@ -341,19 +341,33 @@ export function faceLipChance(X) {
   const d = 6 * (WAVE.sizeK || 1), uneven = Math.min(1, Math.abs(profileAt('xi', X + d) - profileAt('xi', X - d)) / 0.25);
   return band * (0.45 + 0.55 * uneven) * (WAVE.faceLips ?? 1);
 }
+// (each cell's patch, worked out once per wave: where it is, whether it has one, its size, lead and depth, and the time the curl
+// reaches its breaking point; ~900 lookups a frame (every slice, three cells each) asked all of that every time)
+const _flCells = new Map(); let _flKey = null;
+function faceLipCell(n, C, k) {
+  const key = WAVE.ridges.profile;
+  if (_flKey !== key || _flCells.kC !== C || _flCells.size > 5000) { _flCells.clear(); _flKey = key; _flCells.kC = C; }
+  let c = _flCells.get(n);
+  if (c === undefined) {
+    const xc = (n + 0.2 + 0.6 * hash01(n, 1)) * C;
+    if (hash01(n, 0) >= FACE_LIP.rate * faceLipChance(xc)) c = null;
+    else c = { xc, half: (FACE_LIP.width[0] + (FACE_LIP.width[1] - FACE_LIP.width[0]) * hash01(n, 2)) * k / 2,
+      lead: (FACE_LIP.lead[0] + (FACE_LIP.lead[1] - FACE_LIP.lead[0]) * hash01(n, 3) ** 2) * k,
+      depth: FACE_LIP.depth[0] + (FACE_LIP.depth[1] - FACE_LIP.depth[0]) * hash01(n, 4) };
+    _flCells.set(n, c);
+  }
+  return c;
+}
 export function faceLipAt(xs, s = phaseAt(xs)) {
   const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null || !FACE_LIP.on) return 0;
   const gone = smooth(Math.min(1, Math.max(0, (s - 0.1) / 0.5))); if (gone >= 1) return 0; // (the curl's own whitewater takes over, phase 0.1-0.6)
   const k = WAVE.sizeK || 1, C = FACE_LIP.cell * k, X = RIDGE.c + xs, n0 = Math.floor(X / C);
   let best = 0;
   for (let n = n0 - 1; n <= n0 + 1; n++) {
-    const xc = (n + 0.2 + 0.6 * hash01(n, 1)) * C;
-    if (hash01(n, 0) >= FACE_LIP.rate * faceLipChance(xc)) continue;
-    const half = (FACE_LIP.width[0] + (FACE_LIP.width[1] - FACE_LIP.width[0]) * hash01(n, 2)) * k / 2;
+    const cell = faceLipCell(n, C, k); if (!cell) continue;
+    const { xc, half, lead, depth } = cell;
     const along = 1 - smooth(Math.min(1, Math.max(0, (Math.abs(X - xc) - half) / (FACE_LIP.ends * k) + 0.5))); if (!(along > 0)) continue; // (level along it, steep ends: the photos)
-    const lead = (FACE_LIP.lead[0] + (FACE_LIP.lead[1] - FACE_LIP.lead[0]) * hash01(n, 3) ** 2) * k;
     const age = RIDE.time - curlTime(xc - lead); if (!(age > 0)) continue; // (breaks once the curl is `lead` from it)
-    const depth = FACE_LIP.depth[0] + (FACE_LIP.depth[1] - FACE_LIP.depth[0]) * hash01(n, 4);
     const a = Math.max(0, age - FACE_LIP.grow), down = Math.min(1, depth * smooth(Math.min(1, age / FACE_LIP.grow)) + FACE_LIP.fall * a + 0.5 * FACE_LIP.accel * a * a);
     best = Math.max(best, down * along);
   }
@@ -830,10 +844,11 @@ function holdStage(KF, ratio) {
 // wave wraps into the reef; drawn taller than its own breaker it would show as the breaking stage: the size along the wave,
 // sizeAt, still follows the breakers). Replaces the made-up taper (SHOULDER_*), kept for v1 payloads.
 export const APPROACH_D = [0, 10, 20, 40, 80, 160], APPROACH_MAX = 0.92;
+const A_KEYS = ['a0', 'a1', 'a2', 'a3', 'a4']; // (made once: building them per call was a string per lookup)
 export function approachRatio(xs) {
   const X = RIDGE.c + xs, tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
   const d = tau * Math.max(0.5, profileAt('c', X)) * Math.sqrt(SIZE);
-  const v = (k) => (k === 0 ? 1 : profileAt('a' + (k - 1), X));
+  const v = (k) => (k === 0 ? 1 : profileAt(A_KEYS[k - 1], X));
   let r;
   if (d >= APPROACH_D[APPROACH_D.length - 1]) r = v(APPROACH_D.length - 1);
   else { let k = 1; while (APPROACH_D[k] < d) k++; const f = (d - APPROACH_D[k - 1]) / (APPROACH_D[k] - APPROACH_D[k - 1]); r = v(k - 1) + (v(k) - v(k - 1)) * smooth(f); }
@@ -987,10 +1002,18 @@ const SCOOP_K = 3, SLIDE_K = 0.3, _sc = [0, 0];
 // places along the curve, so it changes as smoothly as the curve does: the tightest spot anywhere jumped about where a
 // collapsing face is nearly flat; the control points' own angle missed bends the curve packs in right at the foot)
 const _b0 = [0, 0], _b1 = [0, 0], _b2 = [0, 0];
+// (its 12 points fall in two segments of the curve: each one's knot spans worked out once (crSeg), the points read with crPoint's
+// own arithmetic (crSegPoint): bit for bit the same, test/perf-exact.mjs)
+const _segA = new Float64Array(16), _segB = new Float64Array(16);
 function footBend(p) {
-  let sum = 0;
+  let sum = 0, ia = -1, ib = -1;
+  const at = (t, out) => {
+    let i = Math.floor(t); if (i < 0) i = 0; if (i > NP - 2) i = NP - 2;
+    if (i !== ia && i !== ib) { if (ia < 0 || ib >= 0) { crSeg(p, i, _segA); ia = i; ib = -1; } else { crSeg(p, i, _segB); ib = i; } }
+    return crSegPoint(i === ia ? _segA : _segB, i, t, out);
+  };
   for (const t of [12.8, 13.0, 13.2, 13.4]) {
-    crPoint(p, t - 0.04, _b0); crPoint(p, t, _b1); crPoint(p, t + 0.04, _b2);
+    at(t - 0.04, _b0); at(t, _b1); at(t + 0.04, _b2);
     const ab = Math.hypot(_b1[0] - _b0[0], _b1[1] - _b0[1]), bc = Math.hypot(_b2[0] - _b1[0], _b2[1] - _b1[1]), ca = Math.hypot(_b0[0] - _b2[0], _b0[1] - _b2[1]);
     const cross = Math.abs((_b1[0] - _b0[0]) * (_b2[1] - _b0[1]) - (_b1[1] - _b0[1]) * (_b2[0] - _b0[0]));
     const k = ab * bc * ca > 1e-12 ? (2 * cross) / (ab * bc * ca) : 0;
@@ -1051,7 +1074,36 @@ function runOut(p, KF, scale, s) {
 // the foot of the face, a hard edge where the flats meet the barrel; the user, same day.)
 const _fo = [0, 0];
 // (the lowest water in front, from the face's foot to the trough, and behind, from the far flats to the back of the crest)
-function lowIn(p, t0, t1) { let lo = Infinity; for (let k = 0, n = Math.round((t1 - t0) / 0.05); k <= n; k++) lo = Math.min(lo, crPoint(p, t0 + (t1 - t0) * k / n, _fo)[1]); return lo; }
+// (the hottest path in the game, ~60% of a built wave's frame: up to 4 passes x 60 samples per cross-section. Each knot span is
+// worked out once per segment, not per sample, and the height read with crPoint's own cubic Hermite (the form it uses on these
+// stretches, 1-3 behind and 12-15 in front), the same arithmetic in the same order: bit for bit crPoint's, so rides replay)
+function lowIn(p, t0, t1) {
+  const n = NP - 1;
+  let lo = Infinity, seg = -1, p1y = 0, p2y = 0, h = 0, m1 = 0, m2 = 0;
+  for (let k = 0, N = Math.round((t1 - t0) / 0.05); k <= N; k++) {
+    const t = t0 + (t1 - t0) * k / N;
+    let i = Math.floor(t);
+    if (i < 0) i = 0;
+    if (i > n - 1) i = n - 1;
+    if (!(i <= 2 || i >= I.FACE_UP)) { lo = Math.min(lo, crPoint(p, t, _fo)[1]); continue; }
+    if (i !== seg) {
+      const q = i * 2;
+      const p1z = p[q], p2z = p[q + 2];
+      p1y = p[q + 1]; p2y = p[q + 3];
+      const p0z = i < 1 ? 2 * p[0] - p[2] : p[q - 2], p0y = i < 1 ? 2 * p[1] - p[3] : p[q - 1];
+      const p3z = i + 2 > n ? 2 * p[n * 2] - p[(n - 1) * 2] : p[q + 4], p3y = i + 2 > n ? 2 * p[n * 2 + 1] - p[(n - 1) * 2 + 1] : p[q + 5];
+      const d01 = knot(p0z, p0y, p1z, p1y), d12 = knot(p1z, p1y, p2z, p2y), d23 = knot(p2z, p2y, p3z, p3y);
+      const ta = 0 + d01, tb = ta + d12;
+      h = tb - ta; m1 = slopeY(i, p0y, p1y, p2y, d01, d12); m2 = slopeY(i + 1, p1y, p2y, p3y, d12, d23);
+      seg = i;
+    }
+    const f = Math.min(1, Math.max(0, t - i)), f2 = f * f, f3 = f2 * f;
+    lo = Math.min(lo, (2 * f3 - 3 * f2 + 1) * p1y + (f3 - 2 * f2 + f) * h * m1 + (-2 * f3 + 3 * f2) * p2y + (f3 - f2) * h * m2);
+  }
+  return lo;
+}
+function lowInRef(p, t0, t1) { let lo = Infinity; for (let k = 0, n = Math.round((t1 - t0) / 0.05); k <= n; k++) lo = Math.min(lo, crPoint(p, t0 + (t1 - t0) * k / n, _fo)[1]); return lo; }
+export const _lowInCheck = { lowIn, lowInRef }; // (test/perf-exact.mjs: the fast one gives crPoint's numbers exactly)
 function onFloor(p) {
   // (the trough sets the level: on 0, up or down. The wave behind can't go under 0 either, so if it would, it's lifted by that.
   // Raising the wave bends the runs out to the far flats, which can move the lowest point: a few passes settle it)
@@ -1127,6 +1179,43 @@ export function crPoint(c, t, out) {
   }
   return out;
 }
+
+// (one segment of crPoint's curve, worked out once: its four points, knot spans and the height slopes at its ends; crSegPoint then
+// reads points on it with exactly crPoint's arithmetic. For callers that read many points of one segment: footBend)
+function crSeg(c, i, S) {
+  const n = NP - 1, q = i * 2;
+  S[0] = i < 1 ? 2 * c[0] - c[2] : c[q - 2]; S[1] = i < 1 ? 2 * c[1] - c[3] : c[q - 1];
+  S[2] = c[q]; S[3] = c[q + 1]; S[4] = c[q + 2]; S[5] = c[q + 3];
+  S[6] = i + 2 > n ? 2 * c[n * 2] - c[(n - 1) * 2] : c[q + 4]; S[7] = i + 2 > n ? 2 * c[n * 2 + 1] - c[(n - 1) * 2 + 1] : c[q + 5];
+  const d01 = knot(S[0], S[1], S[2], S[3]), d12 = knot(S[2], S[3], S[4], S[5]), d23 = knot(S[4], S[5], S[6], S[7]);
+  const t0 = 0, t1 = t0 + d01, t2 = t1 + d12, t3 = t2 + d23;
+  S[8] = d01; S[9] = d12; S[10] = d23; S[11] = t1; S[12] = t2; S[13] = t3;
+  if (i <= 2 || i >= I.FACE_UP) { S[14] = slopeY(i, S[1], S[3], S[5], d01, d12); S[15] = slopeY(i + 1, S[3], S[5], S[7], d12, d23); }
+  return S;
+}
+function crSegPoint(S, i, t, out) {
+  const n = NP - 1;
+  const f = Math.min(1, Math.max(0, t - i));
+  const p0z = S[0], p0y = S[1], p1z = S[2], p1y = S[3], p2z = S[4], p2y = S[5], p3z = S[6], p3y = S[7];
+  const t0 = 0, t1 = S[11], t2 = S[12], t3 = S[13];
+  const u = t1 + (t2 - t1) * f;
+  {
+    const A1 = lerpK(p0z, p1z, t0, t1, u), A2 = lerpK(p1z, p2z, t1, t2, u), A3 = lerpK(p2z, p3z, t2, t3, u);
+    const B1 = lerpK(A1, A2, t0, t2, u), B2 = lerpK(A2, A3, t1, t3, u);
+    out[0] = lerpK(B1, B2, t1, t2, u);
+  }
+  if (i <= 2 || i >= I.FACE_UP) {
+    const f2 = f * f, f3 = f2 * f, h = t2 - t1;
+    out[1] = (2 * f3 - 3 * f2 + 1) * p1y + (f3 - 2 * f2 + f) * h * S[14] + (-2 * f3 + 3 * f2) * p2y + (f3 - f2) * h * S[15];
+  } else {
+    const A1 = lerpK(p0y, p1y, t0, t1, u), A2 = lerpK(p1y, p2y, t1, t2, u), A3 = lerpK(p2y, p3y, t2, t3, u);
+    const B1 = lerpK(A1, A2, t0, t2, u), B2 = lerpK(A2, A3, t1, t3, u);
+    out[1] = lerpK(B1, B2, t1, t2, u);
+  }
+  void n;
+  return out;
+}
+export const _crSegCheck = { crSeg, crSegPoint, footBend };
 
 const _cp = new Float64Array(NP * 2);
 const _o = [0, 0];
