@@ -10,7 +10,7 @@
 import { createBuiltWave } from './built.js';
 import { RIDE } from './haleiwa-ride.js';
 
-const wave = createBuiltWave({ id: 'haleiwa', name: 'Haleiwa', hidden: true }); // (hidden: ?wave=haleiwa, off the title screen's list for now)
+const wave = createBuiltWave({ id: 'haleiwa', name: 'Haleiwa' }); // (on the title screen's list since 2026-12-01, waves/index.js)
 // (a foot bigger than the reef's ride on the preset's swell, the user, 2026-12-01: x1.085, the face at the curl ~11.9 -> ~12.9 ft
 // (x1.25, ~15 ft, was a little too big); the speeds by sqrt, as a bigger wave on the same reef, built.js applyBuilt's scale)
 export const HALEIWA_SCALE = 1.085;
