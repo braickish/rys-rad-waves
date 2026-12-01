@@ -190,13 +190,26 @@ export function surferObjects(pose, rider, info, dt) {
     f = v3.norm(rotateAbout(f, ax, sg * a));
   }
 
+  // Spinning in the air you turn about your own middle, between your feet, and the board swings round under you (the user,
+  // 2026-11-30: "like you aren't rotating through center"): the board turned about its own middle, ~0.3 m ahead of your hips,
+  // so you orbited a circle 0.6 m across. Each frame the board moves by however far the turn would carry your middle, held
+  // through the air, easing back out once you've landed (~0.3 s). Drawing only.
+  const stMid = (boardShape().stance[0] + boardShape().stance[1]) / 2; // (your middle along the board, m from its middle: behind it)
+  if (rider.mode === 'air' && !rider.overTheBack) {
+    if (pose.airF) pose.airOff = v3.add(pose.airOff || [0, 0, 0], v3.mul(v3.sub(pose.airF, f), stMid));
+    pose.airF = f.slice();
+  } else {
+    pose.airF = null;
+    if (pose.airOff) { pose.airOff = v3.mul(pose.airOff, Math.exp(-dt * 8)); if (v3.len(pose.airOff) < 0.002) pose.airOff = null; }
+  }
+  if (pose.airOff) p = v3.add(p, pose.airOff);
   // A flip in the air (rider.js stepAir airFlip: + a backflip): the board and you turn over end over end, about the board's
   // own crosswise axis (nose up and over backwards for +), held exactly (no smoothing lag while it turns over).
   const flipA = rider.mode === 'air' ? rider.airFlip || 0 : 0;
   if (flipA) {
     const ax = v3.norm(v3.cross(f, n)); // (turning f about it by + brings the nose up toward the deck's side)
     if (v3.len(ax) > 0.5) {
-      const c = v3.mul(n, 0.9); // (about your middle, ~0.9 m over the deck, not the board: the board swings round under you)
+      const c = v3.add(v3.mul(n, 0.9), v3.mul(f, stMid)); // (about your middle, ~0.9 m over the deck between your feet, not the board: the board swings round under you)
       p = v3.add(p, v3.sub(c, rotateAbout(c, ax, flipA)));
       f = v3.norm(rotateAbout(f, ax, flipA)); n = v3.norm(rotateAbout(n, ax, flipA));
     }
@@ -305,7 +318,7 @@ export function surferObjects(pose, rider, info, dt) {
   let kneeT = 0.25 + 0.45 * turnAmt + 0.15 * clamp(vUp / 3, 0, 1) + 0.2 * (rider.hard || 0);
   if (info.pump) kneeT = vUp > 0.3 ? 0.75 : 0.05; // compress going up, extend driving down
   if (rider.crouch && !rider.tube) kneeT = 0.85;
-  const tailStall = (rider.stallK || 0) * (1 - (rider.handDrag || 0)); // (by a steep face the stall is a hand in it, below, not sitting back)
+  const tailStall = rider.mode === 'surf' ? (rider.stallK || 0) * (1 - (rider.handDrag || 0)) : 0; // (not in the air: the stall's weight holds still there, rider.js, the user, 2026-11-30) // (by a steep face the stall is a hand in it, below, not sitting back)
   if (tailStall > 0.01) kneeT = Math.max(kneeT, 0.35 + 0.35 * tailStall); // (the stall: knees bent, sitting back on the tail)
   // The hand-drag stall (frontside-barrel-stall / backside-barrel-stall in braickish/reference-images, 2026-11-23): a deep
   // crouch, the torso fairly upright, head up down the line. Frontside (the wave on the toe side): the back hand out to the

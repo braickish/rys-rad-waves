@@ -1835,7 +1835,7 @@ function stepSurf(r, input, dt) {
       if (WAVE.bar) { let tc = r.t, yc = -1e9; for (let t = 2; t <= r.t; t += 0.02) { const y = surface(r.xs, t)[1]; if (y > yc) { yc = y; tc = t; } } r.t = tc; }
       f = frameAt(r.xs, r.t);
       r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
-      r.airAxis = f.n; // spins in the air turn the same way as on the face
+      r.airAxis = [0, 1, 0]; // spins in the air turn about straight up, through your middle, the same way as on the face (the user, 2026-11-30: "like you aren't rotating through center": about the face's normal at the lip, ~30 deg off vertical, the board wobbled nose up and down through a spin)
       r.airAlong = cosp >= 0 ? 1 : -1; // (which way along the line the board settles, before any spin)
       r.pos = f.P;
       // Near the curl you always get an air (if you're moving); out on the
