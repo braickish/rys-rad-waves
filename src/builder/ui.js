@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -373,7 +373,7 @@ function handle(b) {
 // (the user, 2026-11-27: drag a handle down past the map's edge, up to 1000 m in from the beach line it starts on, so the beach
 // can run diagonally out across the bottom. COAST_X: how far a handle can go, m cross-shore; the map ends at VIEW.x1 (1262), the
 // beach past that is off it. A handle off the map is drawn at its edge, with an arrow, to grab it there.)
-const COAST_X = [700, BAY.shoreX + 1000]; // (1000 m: the user, same day, for more of a diagonal coast)
+const COAST_X = [300, BAY.shoreX + 1000]; // (1000 m: the user, same day, for more of a diagonal coast) (300: was 700; Raglan's coast runs ~30 deg across the map, out to sea toward Indicators, blocks.js RAGLAN)
 function coastSpot(k) {
   const [x, y] = state.coast.pts[k], X = px(y), Y = py(x), top = view.top, bot = view.top + view.mh;
   const off = Y > bot ? 1 : Y < top ? -1 : 0; // (only when it's really off the map: the beach line starts just inside its bottom edge)
@@ -782,6 +782,13 @@ const startHaleiwa = () => {
   Object.assign(state.swell, HALEIWA.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
 $('haleiwa').onclick = () => { startHaleiwa(); syncSwell(); showCoast(); showSel(); schedule(); };
+// Raglan (blocks.js RAGLAN: the coast traced from aerial photos, Indicators to Manu Bay point, and a boulder shelf along it; a long
+// left, test/raglan.mjs). Cold water: a wetsuit.
+const startRaglan = () => {
+  state.coast = structuredClone(RAGLAN.coast); state.blocks = raglanPreset(); state.sel = null; state.water = 60;
+  Object.assign(state.swell, RAGLAN.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true;
+};
+$('raglan').onclick = () => { startRaglan(); syncSwell(); showCoast(); showSel(); schedule(); };
 $('reset').onclick = () => { state.coast = reefCoast(); showCoast(); state.blocks = dynamicPreset(); state.sel = null; state.dirty = true; showSel(); schedule(); };
 $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = true; showSel(); schedule(); };
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
@@ -794,6 +801,7 @@ restore();
 if (new URLSearchParams(location.search).get('preset') === 'stacked') { state.coast = reefCoast(); state.blocks = stackedPreset(); Object.assign(state.swell, { H: 3, T: 15, dir: 0 }); syncSwell(); state.dirty = true; } // (?preset=stacked: testing)
 if (new URLSearchParams(location.search).get('preset') === 'pipeline') startPipeline(); // (?preset=pipeline: testing)
 if (new URLSearchParams(location.search).get('preset') === 'haleiwa') startHaleiwa(); // (?preset=haleiwa)
+if (new URLSearchParams(location.search).get('preset') === 'raglan') startRaglan(); // (?preset=raglan)
 if (new URLSearchParams(location.search).get('preset') === 'beach') { state.coast = defaultCoast(); state.coast.face = 20; state.blocks = beachPreset(); state.swell.T = 12; syncSwell(); } // (?preset=beach: testing)
 { const q = new URLSearchParams(location.search).get('loop'); if (q) { state.loop.on = true; state.loop.side = q === 'left' ? 'left' : 'right'; } } // (?loop=right|left: start looped, for testing)
 syncSwell();

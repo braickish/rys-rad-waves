@@ -232,3 +232,22 @@ export function haleiwaPreset(P = HALEIWA) {
   const arms = [[-1, k.right], [1, k.left]].map(([side, a]) => Object.assign(newBlock('arm', k.x, k.y), { side, ...a }, common));
   return [pk, ...arms, ...P.extra.map((e) => Object.assign(newBlock(e.type, e.x, e.y), e))];
 }
+
+// Raglan (the user, 2026-12-01: start backing the game's Raglan with a coast and reef from the builder). Laid out from aerial
+// imagery (research/raglan: Esri World Imagery, the coast traced from Indicators past Manu Bay point). The frame: y' along
+// bearing 40 (+ toward the NE, the way the left peels), x' toward the shore (bearing 130), Manu Bay point at y' ~1000; the
+// coast runs at bearing ~70 there, so it sits ~30 deg across the frame, out to sea toward Whale Bay and Indicators. The swell
+// in the photo travels ~90-105 deg near shore (from the W), crests ~60-80 deg to the coast, wrapping in: Direction -40 here.
+// The boulder shelf off the coast is two broad Arms (2.5x, 1:10, the edge ~3.5 m down, deep water in front), found by a search
+// (research/raglan search2.mjs) for Raglan's wave: on the preset's swell (2.5 m, 13 s) a left peeling ~500 m along the coast,
+// the curl along the crest ~1.5 x the wave's speed (the game's Raglan: 7.6 m/s at 5.0, ~33 deg) at 15-19 mph, breaking as
+// Raglan's wall (u ~1, a mild plunge) the whole way, with a ~400 m stretch even enough to loop (test/raglan.mjs).
+export const RAGLAN = {
+  coast: { face: 35, deep: true, pts: [[363, -90], [513, 40], [557, 184], [834, 368], [901, 552], [1016, 736], [1116, 856], [1235, 1000], [1653, 1130]] },
+  swell: { H: 2.5, T: 13, dir: -40 },
+  arms: [{ x: 380, y: 200, angle: 50 }, { x: 700, y: 550, angle: 45 }],
+  shelf: { side: 1, length: 280, slope: '1:10', size: 2.5, depth: 0.467, front: 6 }, // (depth: the edge 3.5 m down at 2.5x)
+};
+export function raglanPreset(P = RAGLAN) {
+  return P.arms.map((a) => Object.assign(newBlock('arm', a.x, a.y), P.shelf, { angle: a.angle }));
+}
