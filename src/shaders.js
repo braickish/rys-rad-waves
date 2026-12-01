@@ -157,7 +157,8 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   // (the trough's depth isn't scaled: the flats in front are the fixed reference, as wave.js controlPoints keeps point 14's
   // height; eased in from the face's foot (t 13) to the trough (t 14), and the flats beyond (t 14-15) stay unscaled)
   let tc = f32(j - 1u) / f32((W.cols - 3u) / 15u);
-  let szy = mix(sz, 1.0, smoothstep(13.0, 14.0, tc));
+  let ball = select(1.0, slices[i * 3u + 2u].z, slices[i * 3u + 2u].z > 0.0); // (a barrel end's ball: taller only, wave.js ballFor)
+  let szy = mix(sz * ball, 1.0, smoothstep(13.0, 14.0, tc));
   let lz = slices[i * 3u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
   return vec3f(sl.x, e.y * W.scale * szy, e.x * W.scale * sz * kz);
 }

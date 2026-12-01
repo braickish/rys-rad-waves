@@ -285,10 +285,16 @@ export function sizeAt(xs) {
 }
 // The size the cross-section at xs is drawn at, at phase s: sizeAt, eased to the ride's own (1) as the whitewater behind the
 // curl ages (phase 1.3 -> 3; controlPoints). The GPU's water gets this too (mesh.js slicePhases), so what you see matches.
-export function sizeFor(xs, s) {
+export function sizeFor(xs, s) { return sizeWide(xs, s) * ballFor(xs, s); } // (how tall: the size and a barrel end's ball)
+// (the size alone, across the wave as well as up)
+export function sizeWide(xs, s) {
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
-  return (1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm))) * (1 + BARREL_END.ball * barrelBall(xs, s));
+  return 1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm));
 }
+// (a barrel end's ball of whitewater stands taller, not wider: drawn wider too (x1.35 across the wave) its foot pushed 4-5 m out
+// over the flats within ~6 m along the wave where the barrel ends, a bump jutting out from the wave across the flats (the user,
+// 2026-12-01: "that ridge coming out from the wave out into the flats ... with the transition from barrel to the other section"))
+export const ballFor = (xs, s) => 1 + BARREL_END.ball * barrelBall(xs, s);
 // (a barrel's end, collapsing (BARREL_END, below), as a ball of whitewater: as its lip comes down (phase 0.7 -> 1.5) the water
 // there is drawn and ridden bigger, so the heap stands about as tall as the lip did (the barrel's bore stands ~1.1 m below its
 // lip: landing right behind the curl that was a cliff down from it), then it shrinks back as it ages (phase 2.2 -> 5.7))
@@ -1032,10 +1038,11 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
     // (a built wave's size along its stretch. Behind the curl, as the whitewater ages (phase 1.3 -> 3), it eases to the ride's own
     // size (1): at the curl the wave stands up at its local size, but further back the local size kept reshaping the bore's foam
     // apron over the flats, a bump along the broken part where the wave that broke there was bigger; the user, 2026-11-24)
-    const f = sizeFor(xs, s);
+    const f = sizeWide(xs, s), fb = ballFor(xs, s);
     // (everything but the trough's depth: the water in front of the wave is the fixed reference (the user, 2026-11-24): scaled
-    // with the rest, a size that halves within 10 m left a step along the base of the wave across the flats)
-    if (f !== 1) { const ty = out[I.TROUGH * 2 + 1]; for (let i = 0; i < NP * 2; i++) out[i] *= f; out[I.TROUGH * 2 + 1] = ty; }
+    // with the rest, a size that halves within 10 m left a step along the base of the wave across the flats. A barrel end's ball:
+    // heights only, ballFor)
+    if (f !== 1 || fb !== 1) { const ty = out[I.TROUGH * 2 + 1]; for (let i = 0; i < NP * 2; i++) out[i] *= i & 1 ? f * fb : f; out[I.TROUGH * 2 + 1] = ty; }
     // (how steep the face stands within its shape: narrower across the wave about the crest (z 0), leanAt above)
     const kz = leanAt(xs, s);
     if (kz !== 1) for (let i = 0; i < NP * 2; i += 2) out[i] *= kz;
