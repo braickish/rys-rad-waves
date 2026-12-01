@@ -146,7 +146,7 @@ export function surferObjects(pose, rider, info, dt) {
   if (rider.mode === 'wipe' && !rider.falls && !rider.stepOff && rider.wipeAge > 0.3) return [];
   const sOff = rider.stepOff;
   if (sOff && sOff.splashT != null && (sOff.kind === 'dive' ? sOff.time - sOff.splashT > STEP_OFF.diveHide : sOff.under || sOff.time - sOff.splashT > STEP_OFF.hide + 1)) return []; // (stepped off: you and the board go from view once you're in, the user; stepping or jumping off, once you've sunk all the way under, 2026-11-29: the head and shoulders were still above the water)
-  const p = rider.pos;
+  let p = rider.pos;
   let f = rider.heading;
   const k = 1 - Math.exp(-dt * 12);
   // Vertical snap (vertical-snap-1..5, the user, 2026-11-25; rider.vSnap: time since it started): vsUp while the board
@@ -190,7 +190,19 @@ export function surferObjects(pose, rider, info, dt) {
     f = v3.norm(rotateAbout(f, ax, sg * a));
   }
 
+  // A flip in the air (rider.js stepAir airFlip: + a backflip): the board and you turn over end over end, about the board's
+  // own crosswise axis (nose up and over backwards for +), held exactly (no smoothing lag while it turns over).
+  const flipA = rider.mode === 'air' ? rider.airFlip || 0 : 0;
+  if (flipA) {
+    const ax = v3.norm(v3.cross(f, n)); // (turning f about it by + brings the nose up toward the deck's side)
+    if (v3.len(ax) > 0.5) {
+      const c = v3.mul(n, 0.9); // (about your middle, ~0.9 m over the deck, not the board: the board swings round under you)
+      p = v3.add(p, v3.sub(c, rotateAbout(c, ax, flipA)));
+      f = v3.norm(rotateAbout(f, ax, flipA)); n = v3.norm(rotateAbout(n, ax, flipA));
+    }
+  }
   // Board orientation follows the surface, smoothed.
+  if (flipA) pose.boardUp = n.slice(); else
   for (let i = 0; i < 3; i++) pose.boardUp[i] += (n[i] - pose.boardUp[i]) * k;
   let u = v3.norm(v3.rej(pose.boardUp, f));
   // A longboard sits mostly level on a steep face, its wave-side rail cut into the wave, instead of
@@ -215,7 +227,8 @@ export function surferObjects(pose, rider, info, dt) {
   pose.landAge = (pose.landAge ?? 9) + dt;
   const sAir = flying ? rider.vel[1] / pose.airVy0 : 0;
   const aStretch = flying ? sstepS(0.4, 0.8, sAir) : 0;
-  const aTuck = flying ? sstepS(0.75, 0.3, sAir) * (1 - sstepS(-0.1, -0.5, sAir)) : 0;
+  const aFlip = flying ? sstepS(0.5, 3, Math.abs(rider.flipRate || 0)) : 0; // (turning over: tucked up tight)
+  const aTuck = flying ? Math.max(aFlip, sstepS(0.75, 0.3, sAir) * (1 - sstepS(-0.1, -0.5, sAir))) : 0;
   const aReach = flying ? sstepS(-0.1, -0.5, sAir) : 0;
   const aLand = rider.mode === 'surf' ? 1 - sstepS(0.12, 0.5, pose.landAge) : 0;
   // Rail roll: in a hard turn the board banks onto its inside rail. Harder

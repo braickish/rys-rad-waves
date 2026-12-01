@@ -33,7 +33,7 @@ export function logStep(log, r, dt, curl) {
     else if (e.type === 'launch') log.launch = { ...at(), big: !!e.big };
     else if (e.type === 'land') {
       const L = log.launch || at();
-      log.moves.push({ kind: 'air', t: log.time, speed: L.speed, pocket: L.pocket, height: L.height, stalled: !!L.stalled, spins: e.spins || 0, big: !!e.big, backwards: !!e.backwards, airTime: e.airTime || 0 });
+      log.moves.push({ kind: 'air', t: log.time, speed: L.speed, pocket: L.pocket, height: L.height, stalled: !!L.stalled, spins: e.spins || 0, flips: e.flips || 0, big: !!e.big, backwards: !!e.backwards, airTime: e.airTime || 0 });
       log.launch = null;
     } else if (e.type === 'barrelEnter') log.tubeIn = log.time;
     else if (e.type === 'barrelExit' && e.time > 0.4) { log.moves.push({ kind: 'barrel', ...at(), time: e.time, depth: e.avgDepth || 0, made: true }); log.tubeIn = null; }
@@ -56,10 +56,14 @@ export const MOVE_VALUES = {
 };
 const AIR_VALUES = { 0: 4.0, 180: 6.5, 360: 9, 540: 11, 720: 13 };
 const RARE = new Set(['rebound180', 'air360', 'air540', 'air720', 'barrelSlash']);
+// (a flip, rider.js stepAir airFlip: a backflip or front flip, the user, 2026-11-30: rarer than any spin; each whole flip on top
+// of the air's spins: a straight backflip above an air 720)
+const FLIP_VALUE = 10;
+const flipName = (m) => (m.flips ? `${Math.abs(m.flips) > 1 ? `${Math.abs(m.flips)}x ` : ''}${m.flips > 0 ? 'backflip' : 'frontflip'}` : '');
 const CATEGORY = (m) => (m.kind === 'air' ? 'air' : m.kind === 'barrel' ? 'barrel' : ['snap', 'verticalSnap', 'reentry', 'slash', 'layback', 'roundhouse', 'rebound', 'rebound180', 'lip180'].includes(m.kind) ? 'power' : 'other');
-const keyOf = (m) => (m.kind === 'air' ? `air${Math.min(720, m.spins)}` : m.kind === 'slash' && m.tube ? 'barrelSlash' : m.kind);
+const keyOf = (m) => (m.kind === 'air' ? `air${Math.min(720, m.spins)}${m.flips ? `flip${Math.sign(m.flips)}` : ''}` : m.kind === 'slash' && m.tube ? 'barrelSlash' : m.kind);
 function baseValue(m) {
-  if (m.kind === 'air') return AIR_VALUES[Math.min(720, m.spins)] * (m.big ? 1.25 : 1);
+  if (m.kind === 'air') return (AIR_VALUES[Math.min(720, m.spins)] + FLIP_VALUE * Math.min(2, Math.abs(m.flips || 0))) * (m.big ? 1.25 : 1);
   if (m.kind === 'barrel') return Math.min(16, (2.5 + 2.6 * m.time) * (0.7 + 0.9 * m.depth)) * (m.made ? 1 : 0.3); // (time in the tube, more the deeper; caught inside: a little)
   if (m.kind === 'noseride') return Math.min(6, 0.8 * m.time + 0.8 * m.ten);
   if (m.kind === 'slash' && m.tube) return 4.5;
@@ -101,7 +105,7 @@ export function scoreRide(log, { size = 1, seed = 1, seen = new Set() } = {}) {
     const variety = [1, 0.7, 0.4, 0.2][rep] ?? 0; // (a second critical snap is normal in a good ride; a third adds little, a fifth nothing)
     // innovation: new this session, and rare
     const isNew = !seen.has(k) && !firsts.has(k) && base >= 2; if (!seen.has(k)) firsts.add(k);
-    const innov = (isNew ? 1.1 : 1) * (RARE.has(k) || (m.kind === 'barrel' && m.depth > 0.5 && m.made) ? 1.1 : 1);
+    const innov = (isNew ? 1.1 : 1) * (RARE.has(k) || m.flips || (m.kind === 'barrel' && m.depth > 0.5 && m.made) ? 1.1 : 1);
     // combination: linked within 2 s; a stall breaks the chain
     // (the same maneuver again doesn't grow the chain: a combination is different maneuvers linked)
     if (major && !fell) { chain = m.t - lastMajor <= 2 && !m.stalled ? (k === lastKey ? chain : chain + 1) : 1; lastMajor = m.t; lastKey = k; }
@@ -137,7 +141,7 @@ export function shorthand(items, end) {
   const out = [];
   for (const it of items) {
     const m = it.m;
-    let s = m.kind === 'air' ? `air${m.spins ? ` ${m.spins === 180 ? 'rev' : m.spins}` : ''}${m.backwards ? ' (sketchy)' : ''}`
+    let s = m.kind === 'air' ? `${m.flips ? flipName(m) : 'air'}${m.spins ? ` ${m.spins === 180 ? 'rev' : m.spins}` : ''}${m.backwards ? ' (sketchy)' : ''}`
       : m.kind === 'barrel' ? `tube ${m.time.toFixed(1)}s${m.made ? '' : ' (caught)'}`
         : m.kind === 'noseride' ? `nose ${m.time.toFixed(1)}s`
           : m.kind === 'slash' && m.tube ? 'barrel slash' : SHORT[m.kind] || m.kind;

@@ -363,7 +363,7 @@ const STEP = 1 / 120;
 
 // ---------- input ----------
 const keys = new Set();
-const touch = { turn: 0, tilt: 0, crouch: false };
+const touch = { turn: 0, tilt: 0, vert: 0, crouch: false }; // (vert: the stick's up/down, whatever the wave: in the air it flips you)
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return; // (typing an email on the title screen)
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
@@ -374,7 +374,8 @@ addEventListener('keydown', (e) => {
   // On the longboard wave Space walks the board while riding (back -> middle -> front -> middle -> back); otherwise it drops in.
   if (e.code === 'Space' && state === 'play' && WAVE.noseride) { if (!e.repeat) walkPress = 'cycle'; }
   // On waves with `walkKeys` (all of them since 2026-11-18) Up/Down walk the board (Queens) or shuffle the feet (shortboards) instead of steering; Left/Right turn.
-  else if (WAVE.walkKeys && state === 'play' && ['ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'].includes(e.code)) { if (!e.repeat) walkPress = e.code === 'ArrowUp' || e.code === 'KeyW' ? 1 : -1; }
+  // (in the air they flip you instead, held: readInput)
+  else if (WAVE.walkKeys && state === 'play' && ['ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'].includes(e.code)) { if (!e.repeat && rider.mode !== 'air') walkPress = e.code === 'ArrowUp' || e.code === 'KeyW' ? 1 : -1; }
   else if (e.code === 'Space' || e.code === 'Enter') startOrRestart();
 });
 let walkPress = 0; // (a press of Space ('cycle') or a walk button (+1 up / -1 back), handed to the rider once)
@@ -385,6 +386,7 @@ addEventListener('blur', () => keys.clear());
 // and the ?auto test mode.
 let autoUp = false;
 function autopilot() {
+  if (rider.mode === 'air') return {}; // (Up/Down flip you in the air: hands off till you land)
   if (rider.tube) { // S-turns, staying off the roof
     const [lo, hi] = WAVE.tubeFloor ? [0.5, 0.68] : [0.08, 0.3]; // (Trestles: the tube is up on the face, above where the lip lands)
     if (autoUp && rider.height > hi) autoUp = false;
@@ -410,13 +412,15 @@ function readInput() {
   if (params.has('auto') && !window.__manual) { const walk = walkPress; walkPress = 0; return { ...autopilot(), walk }; } // (tests set __manual to take over; Space still walks the board)
   const k = (...c) => c.some((x) => keys.has(x));
   const turn = (k('ArrowLeft', 'KeyA') ? 1 : 0) - (k('ArrowRight', 'KeyD') ? 1 : 0);
-  const tilt = WAVE.walkKeys ? 0 : (k('ArrowUp', 'KeyW') ? 1 : 0) - (k('ArrowDown', 'KeyS') ? 1 : 0); // (Up/Down walk the board on walkKeys waves)
+  // (Up/Down walk the board on walkKeys waves; in the air, held, they flip you on every wave: rider.js stepAir, the user, 2026-11-30)
+  const upDown = (k('ArrowUp', 'KeyW') ? 1 : 0) - (k('ArrowDown', 'KeyS') ? 1 : 0);
+  const tilt = rider.mode === 'air' ? touch.vert || upDown : WAVE.walkKeys ? 0 : upDown;
   const walk = walkPress; walkPress = 0;
   // (The rider works along the wave, where turning up the face is a left turn going ahead. On a right (WAVE.dir
   // -1) up the face is the surfer's right, so the surfer's Left / Right go to the rider the other way round.)
   const d = waveDir();
   return {
-    turn: d * (touch.turn || turn), tilt: d * (touch.tilt || tilt),
+    turn: d * (touch.turn || turn), tilt: d * (rider.mode === 'air' ? tilt : touch.tilt || tilt),
     crouch: k('ShiftLeft', 'ShiftRight', 'KeyJ') || touch.crouch,
     walk,
     stallHold: WAVE.walkKeys && k('ArrowDown', 'KeyS'), // (holding back keeps a stall going, rider.js)
@@ -529,11 +533,12 @@ addEventListener('pointermove', (e) => {
   // Same as the keys: a sideways swipe is Left/Right, an up/down swipe is Up/Down: only a near-vertical one (VERTICAL); the rest
   // steers.
   const dz = (x) => (Math.abs(x) < 0.2 ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)));
+  touch.vert = Math.abs(dy) > VERTICAL * Math.abs(dx) ? dz(-dy) : 0;
   if (Math.abs(dy) <= VERTICAL * Math.abs(dx)) { touch.turn = dz(-dx); touch.tilt = 0; }
   else if (WAVE.walkKeys) { touch.turn = 0; touch.tilt = 0; if (!swipeWalked && Math.abs(dy) > 0.5 && state === 'play') { walkPress = dy < 0 ? 1 : -1; swipeWalked = true; } } // (a swipe up / down walks one step)
   else { touch.tilt = dz(-dy); touch.turn = 0; }
 });
-const endStick = (e) => { if (e.pointerId === stickId) { stickId = null; touch.turn = 0; touch.tilt = 0; } };
+const endStick = (e) => { if (e.pointerId === stickId) { stickId = null; touch.turn = 0; touch.tilt = 0; touch.vert = 0; } };
 addEventListener('pointerup', endStick);
 addEventListener('pointercancel', endStick);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
@@ -1001,7 +1006,9 @@ function handleEvents() {
     }
     if (e.type === 'land') {
       const table = { 0: ['Air!', 300], 180: ['Air reverse!', 600], 360: ['Air 360!', 1200], 540: ['Air 540!!', 2000], 720: ['Air 720!!!', 3200] };
-      const [name, base] = table[Math.min(720, e.spins)] || table[0];
+      let [name, base] = table[Math.min(720, e.spins)] || table[0];
+      // (a flip, rider.js stepAir: on top of the spins; the user, 2026-11-30)
+      if (e.flips) { const fl = `${Math.abs(e.flips) > 1 ? `Double ` : ''}${e.flips > 0 ? 'Backflip' : 'Front flip'}`; name = e.spins ? `${fl} ${e.spins}!!` : `${fl.toUpperCase()}!!!`; base += 4000 * Math.min(2, Math.abs(e.flips)); }
       const pts = Math.round(base * (e.big ? 1.5 : 1)); // launched right off the whitewater: bigger air
       score += pts;
       flash(e.big ? `BIG ${name.toUpperCase()}` : name, `${e.backwards ? 'landed backwards  ' : ''}+${pts}`);
@@ -1642,6 +1649,7 @@ async function main() {
     for (const el of document.querySelectorAll('.hint-walk')) el.hidden = !WAVE.walkKeys;
     for (const el of document.querySelectorAll('.hint-lb')) el.hidden = !WAVE.noseride; // (longboard: walk; shortboard: shuffle the feet)
     for (const el of document.querySelectorAll('.hint-sb')) el.hidden = !!WAVE.noseride;
+    for (const el of document.querySelectorAll('.hint-air')) el.hidden = !TUNE.airs; // (Up/Down flip you in the air, rider.js stepAir)
     $('score').textContent = Math.round(score);
     window.__speedMph = Math.round(groundSpeed(rider) * 2.237);
     // Speed readout (back on screen, the user, 2026-11-18): it glows neon pink while your speed would give a BIG AIR

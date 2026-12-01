@@ -21,7 +21,7 @@
 //  - Turning back into the whitewater, high, turning as you hit: rebound.
 //    Sit in the foam too long and it takes you.
 
-import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax } from './wave.js';
+import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -1834,7 +1834,7 @@ function stepSurf(r, input, dt) {
       // as on Raglan, where the top is the crest: from below it the pop started under the lip.)
       if (WAVE.bar) { let tc = r.t, yc = -1e9; for (let t = 2; t <= r.t; t += 0.02) { const y = surface(r.xs, t)[1]; if (y > yc) { yc = y; tc = t; } } r.t = tc; }
       f = frameAt(r.xs, r.t);
-      r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false;
+      r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
       r.airAxis = f.n; // spins in the air turn the same way as on the face
       r.airAlong = cosp >= 0 ? 1 : -1; // (which way along the line the board settles, before any spin)
       r.pos = f.P;
@@ -1908,9 +1908,19 @@ function stepAir(r, input, dt) {
   r.pos = v3.add(r.pos, v3.mul(r.vel, dt));
   r.xs = r.pos[0];
   // Spin with a fresh Left/Right press after takeoff.
-  const steer = clamp((input.turn || 0) + (input.tilt || 0), -1, 1);
+  const steer = clamp(input.turn || 0, -1, 1);
   if (!steer) r.spinArmed = true;
   const spin = r.spinArmed ? steer * 7.5 * dt : 0;
+  // Flip end over end with a fresh Up/Down press (the user, 2026-11-30: a backflip off the lip): Up the nose comes up and over
+  // backwards (a backflip, + here), Down it goes down and over (a front flip). Up/Down used to spin you like Left/Right. As the
+  // keys are on the screen, whichever way the wave breaks (main.js hands tilt over turned by the wave's direction: undone here).
+  // Turning over eases in and out (`airFlipRate` rad/s at full press, ~1.25 s a whole flip): drawn rotated (surfer.js), landed
+  // only within `airLandFlip` of whole flips.
+  const pitch = clamp((input.tilt || 0) * waveDir(), -1, 1);
+  if (!pitch) r.flipArmed = true;
+  const wantRate = r.flipArmed ? pitch * (TUNE.airFlipRate ?? 5) : 0;
+  r.flipRate += (wantRate - r.flipRate) * (1 - Math.exp(-dt * 10));
+  r.airFlip += r.flipRate * dt;
   // Same direction as the turn on the face (Left/Up = to the surfer's left).
   r.heading = rotate(r.heading, r.airAxis || [0, 0, 1], spin);
   r.airSpin += spin;
@@ -1935,12 +1945,14 @@ function stepAir(r, input, dt) {
   if (hit && r.vel[2] * hit.nz + r.vel[1] * hit.ny < 0) {
     const half = Math.round(r.airSpin / Math.PI);
     const spinErr = Math.abs(r.airSpin - half * Math.PI);
+    const flips = Math.round(r.airFlip / (2 * Math.PI)), flipErr = Math.abs(r.airFlip - flips * 2 * Math.PI);
     r.mode = 'surf';
     r.lastY = undefined; r.vy = 0; // (rising speed starts over on landing)
     r.t = clamp(hit.t, TUNE.tTop, TUNE.tBottom);
     // (the wave backing off at its end: going over the back is how you kick out, the ride ending cleanly)
     if ((hit.nz < -0.05 || r.overTheBack) && backingOff()) return startStepOff(r, 'Kicked out over the back of the wave', 'kick');
     if (hit.nz < -0.05 || r.overTheBack) return wipe(r, r.overTheBack ? 'Went over the back! (turn at the lip)' : 'Landed over the back!');
+    if (flipErr > (TUNE.airLandFlip ?? 0.7)) return wipe(r, 'Bad landing! (finish the flip)'); // (~40 deg off a whole flip)
     const fl = frameAt(r.xs, r.t);
     // Pointing down the wave always lands (`airLandDown` = [deg back toward the whitewater, deg out toward the
     // shoulder] around straight down the face; Raglan [15, 70], the user, 2026-11-18), whatever the spin; you ride
@@ -1967,7 +1979,7 @@ function stepAir(r, input, dt) {
     syncPose(r, frameAt(r.xs, r.t));
     // (a landing pointing down only scores the half-turns you've really done: 135 deg or more counts as a 180)
     const spins = downOK ? Math.floor(Math.abs(r.airSpin) / Math.PI + 0.25) * 180 : Math.abs(half) * 180;
-    r.events.push({ type: 'land', spins, airTime: r.airTime, big: !!r.bigAir, backwards: !!r.fakie });
+    r.events.push({ type: 'land', spins, flips, airTime: r.airTime, big: !!r.bigAir, backwards: !!r.fakie }); // (flips: + backflips, - front flips)
     r.bigAir = false;
     return;
   }
