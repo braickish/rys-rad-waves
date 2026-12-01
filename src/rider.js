@@ -188,6 +188,12 @@ const RIDER_TUNE = {
   // curl's speed: Raglan ~2.5 m ahead to ~1.7 m behind. Vertical snaps on gentler waves, and how far into the breaking
   // lip any snap reaches (waves with `snapIntoLip`), go by it.
   curlAhead: 0.3, curlBehind: 0.2,
+  // Foam at the top ahead of the curl (the user, 2026-11-30: snaps in the crumbles just ahead of the pocket; foamAhead): a crumble
+  // when the top is clean again within `crumbleLen` m beyond it (x the wave's size), else a full section. Measured: the curl's own
+  // crumble ahead of the pocket 0.5-5.5 m (Trestles, Haleiwa), Trestles' sections 13 m to the end. Climbing up into either
+  // diagonally (under `snapUp`) is a floater; steeper, a crumble is a lip (snaps, vertical snaps, airs as on clean water) and a
+  // section is the whitewater (a steep turn off it a re-entry, else a floater).
+  crumbleLen: 8,
   vertSnapLine: 0.9, // held this far below the top (t): higher than a snap (`snapLine`), right up under the lip
   vertSnapExit: 1.5, // ends pointing this far down (rad, ~86 deg: at the beach), not ~70 deg down the line as a snap
   vertSnapSwing: 10, // swings round a little slower than a snap (rad/s): ~0.3 s from straight up to the beach
@@ -420,6 +426,16 @@ export function curlTime(xs) {
 }
 // Within the curl's young whitewater (at most `curlBehind` s since it broke): a snap there still snaps off the lip.
 const youngLip = (xs) => curlTime(xs) <= TUNE.curlBehind;
+// Coming up steeply (at least `snapUp`): now or at any point in the last 0.35 s (climbPeak, as vertical snaps go by), so the
+// turn you start as you get there, which noses you down, doesn't make it a diagonal approach.
+const steepIn = (r, sinp) => Math.max(sinp, r.climbPeak ?? -1) >= TUNE.snapUp;
+// Foam at the top (t) at xs, ahead of the curl zone: 'crumble' (clean again within `crumbleLen` beyond), 'section', or null.
+export function foamAhead(xs, t) {
+  if (xs < TUNE.curlZone[0] || foamAt(xs, t + 0.6) <= 0.3) return null;
+  const L = TUNE.crumbleLen * (WAVE.sizeK || 1);
+  for (let d = 0.5; d <= L; d += 0.5) if (foamAt(xs + d, topOfFace(xs + d) + 0.6) <= 0.3) return 'crumble';
+  return 'section';
+}
 // The wave rules' readings where you are (see `driveAccel` in the settings): the curl's speed, smoothed, and the face's
 // steepness at your spot, re-read every 0.2 s (the wave changes as it peels; a scan every step costs too much).
 function waveRules(r, dt) {
@@ -1642,7 +1658,8 @@ function stepSurf(r, input, dt) {
   const highOnFoam = !r.floater && !r.assist && !r.lipSnap && !(r.floatCool > 0) && r.t > top && sinp > 0.2 && cosp > -0.15
     && (r.xs < T.curlZone[0] || foamAt(r.xs, r.t) > 0.3) && waveHeightFrac(r.pos[1]) > T.floaterHeight
     && !(turningNow && sinp > 0.55)
-    && !(T.snapIntoLip > 0 && youngLip(r.xs) && foamAt(r.xs, r.t) <= 0.65); // (on the lip's edge wait for the top: a turn there snaps)
+    && !(T.snapIntoLip > 0 && youngLip(r.xs) && foamAt(r.xs, r.t) <= 0.65) // (on the lip's edge wait for the top: a turn there snaps)
+    && !(steepIn(r, sinp) && foamAhead(r.xs, top)); // (steeply up into foam ahead of the curl: on to the top, where it's a lip or a section)
   if (highOnFoam && !T.floaters && !T.softFoam) return wipe(r, 'Over the falls! (too heavy to float)');
   if (highOnFoam && T.floaters) { // (softFoam waves without floaters: you just climb the foam, which slows you)
     r.floater = { time: 0, t: r.t };
@@ -1665,7 +1682,8 @@ function stepSurf(r, input, dt) {
     && r.time - (r.lastTurnTime ?? -9) < T.turnWindow && r.lastTurnDir < 0
     && (r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3
       || T.snapIntoLip > 0 && youngLip(r.xs) && foamAt(r.xs, r.t + 0.6) <= 0.65 // (snapIntoLip: a bit into the breaking lip, while it's young)
-      || vertSnapOk(r, sinp))) {
+      || vertSnapOk(r, sinp)
+      || foamAhead(r.xs, top) === 'crumble')) { // (a crumble ahead of the curl is a lip: foamAhead)
     const combo = r.time - (r.lastBottomTurn ?? -9) < T.comboWindow;
     if (vertSnapOk(r, sinp)) startVertSnap(r, top, combo);
     else if (snapAllowed(r, top)) {
@@ -1706,7 +1724,12 @@ function stepSurf(r, input, dt) {
       && r.xs >= T.curlZone[0] - T.airIntoCurl && r.xs < T.curlZone[0] + 0.5;
     const autoSnap = onLip && r.xs < T.curlZone[0] && cosp >= -0.1 && !airEdge; // (only into the breaking lip: right at the curl, not turning is an air)
     const lipEdge = onLip && (turning || autoSnap);
-    const inWhitewater = (r.xs < T.curlZone[0] || foamAt(r.xs, r.t + 0.6) > 0.3) && !lipEdge && !airEdge;
+    let inWhitewater = (r.xs < T.curlZone[0] || foamAt(r.xs, r.t + 0.6) > 0.3) && !lipEdge && !airEdge;
+    // (a crumble ahead of the curl, met steeply (foamAhead): a lip. Turning, the snaps off it; not turning, an air if you could
+    // launch one here, else still a floater (never over the back from it). Met diagonally, or a full section: the whitewater, as before)
+    if (inWhitewater && steepIn(r, sinp) && foamAhead(r.xs, r.t) === 'crumble'
+      && (turning || T.airs && riseOk && sinp > 0.4 // (the air below's own test, so it never sends you over the back instead)
+        && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed)))) inWhitewater = false;
     const combo = r.time - (r.lastBottomTurn ?? -9) < T.comboWindow;
     if (inWhitewater && !T.floaters && !T.softFoam) return wipe(r, 'Over the falls!');
     // (soft whitewater without floaters, the longboard: turn off it for a re-entry, or it knocks you off)
