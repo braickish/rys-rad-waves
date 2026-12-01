@@ -309,16 +309,16 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // Cold, green water (W.green, Raglan: raglan-1/2.png in braickish/reference-images): bottle green, the flats a
   // greyer teal-green, the face a deeper emerald.
   body = mix(body, mix(vec3f(0.02, 0.105, 0.09), vec3f(0.035, 0.21, 0.14), smoothstep(-0.5, 4.0, i.wpos.y)), W.green);
-  // Deep navy water (W.navy, Haleiwa: the user's photo, 2026-11-30): the open water a deep blue, the face a darker blue with a
-  // little teal, lighter blue toward the lip.
-  body = mix(body, mix(vec3f(0.045, 0.13, 0.2), vec3f(0.07, 0.19, 0.3), smoothstep(-0.5, 4.0, i.wpos.y)), W.navy);
+  // North Shore water (W.navy, Haleiwa: the user's photos, 2026-12-01): a soft blue-grey with a little teal, the face a shade darker,
+  // lighter toward the lip (matched as drawn: the face ~72,101,121 against the photo's 73,106,128; a first, deep navy take was too dark)
+  body = mix(body, mix(vec3f(0.4, 0.54, 0.62), vec3f(0.48, 0.61, 0.7), smoothstep(-0.5, 4.0, i.wpos.y)), W.navy);
   let diff = max(dot(n, sun), 0.0);
   body *= 0.6 + 0.4 * diff;
   // The ribs also show as lighter and darker streaks of water up the face.
   body *= 1.0 + (rib - 0.5) * 0.9 * slope * smoothstep(3.0, 12.0, dist);
   // Light shining through thin water (the lip) glows green.
   let toward = max(dot(-v, sun), 0.0);
-  let sss = mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.04, 0.13, 0.2), W.navy) * thin * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: the lip only a little lighter blue, no turquoise glow)
+  let sss = mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.08, 0.12, 0.16), W.navy) * thin * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: the lip only a little lighter, grey-blue, no turquoise glow)
   var col = body + sss;
   col = mix(col, refl, fres * (1.0 - thin * 0.5));
   let hv = normalize(sun + v);
