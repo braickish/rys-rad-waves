@@ -497,6 +497,14 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
   out once per wave (`faceLipCell`), not ~900 times a frame. All bit for bit the old numbers (`node test/perf-exact.mjs`: 141k
   searches, 98k points, every wave), so rides replay unchanged. Haleiwa in node: 5.4 -> 2.0 ms a frame (worst 12.3 -> 7.4);
   in headless Chrome's ?perf, JS 3.2-5.8 -> 1.2-2.4 ms (worst 2.5-8 -> 1.3-3).
+- **Airs on built waves (2026-11-30, the user: "launched early and more out to flats occasionally", at breaking sections):** an
+  air goes off once the nose (`noseAhead`, 0.9 m) is over the top; on Haleiwa's 2.5 m face that was three-quarters of the way up
+  (Raglan's ~86%). Now the nose's reach and the drift out from the face (1.2 m/s) go in proportion to a built wave's size below
+  Raglan's (`WAVE.sizeK`): Haleiwa's airs leave ~80% up (lowest 74%; were 76 / 72). The top they're checked against is the open
+  face's (a built wave's top line slides down the face under a barrel's roof as its lip throws: on a barrel section ahead of the
+  curl the top was mid-face); and met by that line well below the open face's top (0.5 in t), no air (it went off from mid-face
+  and out over the flats): you ride on under the lip, the barrel's rules take it (straight up into it: through the curtain).
+  Raglan unchanged (test/airs.mjs's audit identical). `node test/built-airs.mjs`.
   **Step 3a, the shoulder's real height (2026-11-30):** the payload carries, per spot, the wave on its way in: the height model's
   set-wave height 10 / 20 / 40 / 80 / 160 m seaward of where it breaks, back along its own direction (rays.js `APPROACH`, per
   curl point `app`; payload `a0`-`a4`, as a share of the breaker). wave.js `approachRatio`: a spot ahead of the curl breaks when

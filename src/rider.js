@@ -1679,11 +1679,15 @@ function stepSurf(r, input, dt) {
   // enough for an air and on the open face, you're in the air once the nose (`noseAhead` m ahead of the middle) is above the
   // lip, launching from where you are. Turns at the lip still wait for the board to get there. (Not on `bar` waves: they
   // leave from the crest itself, below.)
-  const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && r.t > top && r.t - top < 3 && sinp > 0.4
+  // (the lip an air leaves from, on the open face: a built wave's top line slides down the face under a barrel's roof as its lip
+  // throws (built.js faceTop, Pipe's), so on a barrel section breaking ahead of the curl "the top" was mid-face and airs went off
+  // from there, early and out over the flats (the user, 2026-11-30); for airs, the open face's top)
+  const airTop = WAVE.tubeScale ? Math.min(top, WAVE.faceTop(phaseAt(r.xs))) : top;
+  const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && r.t > airTop && r.t - airTop < 3 && sinp > 0.4
     && r.time - (r.lastTurnTime ?? -9) >= T.turnWindow && r.vy >= T.airMinRise && r.time - (r.lastBusy ?? -9) >= T.airMoveGap
-    && r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3 && foamAt(r.xs, top + 0.6) <= 0.3
+    && r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3 && foamAt(r.xs, airTop + 0.6) <= 0.3
     && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed))
-    && r.pos[1] + r.heading[1] * T.noseAhead >= surface(r.xs, top)[1];
+    && r.pos[1] + r.heading[1] * T.noseAhead * Math.min(1, WAVE.sizeK || 1) >= surface(r.xs, airTop)[1]; // (the nose's reach in proportion to the wave, up to Raglan's: on a smaller wave the same 0.9 m is more of the face, and built waves launched from three-quarters of the way up it, landing at its foot, out on the flats; the user, 2026-11-30)
   if (!r.tube && !r.floater && !r.assist && !r.lipSnap && (r.t <= top || earlyAir) && sinp > 0) {
     if (!earlyAir) r.t = top;
     const ph = phaseAt(r.xs);
@@ -1766,6 +1770,11 @@ function stepSurf(r, input, dt) {
         r.events.push({ type: 'move', move, speed: r.speed, combo, xs: r.xs });
         r.moveCooldown = T.moveGap;
       }
+    } else if (WAVE.tubeScale && r.t > airTop + 0.5 && !earlyAir) {
+      // (a built wave's barrel section: its top line comes down the face under the lip as it throws. Met by it well below the open
+      // face's top, you're under the lip, not at the top: no air from there (it went off from mid-face and out over the flats, the
+      // user, 2026-11-30); you ride on along under it, and the barrel's own rules take it from here)
+      r.t = top;
     } else if (T.airs && !riseOk && !inWhitewater // (any upward heading: as the nose eases round it stays on the top)
       && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed))) {
       // Fast enough for an air but not coming up the face (just off a floater or another move, or held level at the
@@ -1799,7 +1808,9 @@ function stepSurf(r, input, dt) {
         const up = scaled ? airPopFor(r.xs, r.speed)
           : T.airPop + Math.max(0, r.speed - T.airSpeed) * 0.3 + (nearWhitewater ? T.airBoostUp : 0);
         const big = scaled ? up >= T.bigAirPop : nearWhitewater;
-        r.vel = [r.speed * cosp - PEEL_SPEED, up, 1.2];
+        // (out from the face at 1.2 m/s, in proportion to the wave below Raglan's size (a built wave's sizeK): on Haleiwa's 2.5 m
+        // face the same drift carried airs to its foot, out on the flats; the user, 2026-11-30)
+        r.vel = [r.speed * cosp - PEEL_SPEED, up, 1.2 * Math.min(1, WAVE.sizeK || 1)];
         r.events.push({ type: 'launch', big, vy: r.vy, since: r.time - (r.lastBusy ?? -9) }); // (vy, since: how fast you were rising, time since the last move)
         r.bigAir = big;
         r.moveCooldown = T.moveGap;
