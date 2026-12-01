@@ -309,16 +309,18 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // Cold, green water (W.green, Raglan: raglan-1/2.png in braickish/reference-images): bottle green, the flats a
   // greyer teal-green, the face a deeper emerald.
   body = mix(body, mix(vec3f(0.02, 0.105, 0.09), vec3f(0.035, 0.21, 0.14), smoothstep(-0.5, 4.0, i.wpos.y)), W.green);
-  // North Shore water (W.navy, Haleiwa: the user's photos, 2026-12-01): a soft blue-grey with a little teal, the face a shade darker,
-  // lighter toward the lip (matched as drawn: the face ~72,101,121 against the photo's 73,106,128; a first, deep navy take was too dark)
-  body = mix(body, mix(vec3f(0.4, 0.54, 0.62), vec3f(0.48, 0.61, 0.7), smoothstep(-0.5, 4.0, i.wpos.y)), W.navy);
+  // North Shore water on a clear day (W.navy, Haleiwa, 2026-12-01: averaged from sunny photos of Haleiwa and the North Shore on
+  // Wikimedia Commons): the flats a clear mid blue (photos ~66,107,145), the face a deeper blue-teal standing up out of them (~30,78,105:
+  // darker than the flats, as the photos all have it), a little lighter and tealer toward the lip. Matched as drawn (flats 64,107,149,
+  // face 27,78,105). Earlier takes matched overcast photos: grey-blue, and the face hardly darker than the flats.
+  body = mix(body, mix(mix(vec3f(0.3, 0.46, 0.61), vec3f(0.11, 0.39, 0.52), smoothstep(0.0, 1.5, i.wpos.y)), vec3f(0.14, 0.5, 0.6), smoothstep(2.0, 4.5, i.wpos.y)), W.navy);
   let diff = max(dot(n, sun), 0.0);
   body *= 0.6 + 0.4 * diff;
   // The ribs also show as lighter and darker streaks of water up the face.
   body *= 1.0 + (rib - 0.5) * 0.9 * slope * smoothstep(3.0, 12.0, dist);
   // Light shining through thin water (the lip) glows green.
   let toward = max(dot(-v, sun), 0.0);
-  let sss = mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.08, 0.12, 0.16), W.navy) * thin * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: the lip only a little lighter, grey-blue, no turquoise glow)
+  let sss = mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.04, 0.18, 0.22), W.navy) * thin * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: a soft teal through the lip, not Queens' turquoise glow)
   var col = body + sss;
   col = mix(col, refl, fres * (1.0 - thin * 0.5));
   let hv = normalize(sun + v);

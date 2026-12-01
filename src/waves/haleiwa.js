@@ -16,6 +16,6 @@ const wave = createBuiltWave({ id: 'haleiwa', name: 'Haleiwa', hidden: true }); 
 export const HALEIWA_SCALE = 1.085;
 wave.applyBuilt({ ...RIDE, scale: HALEIWA_SCALE });
 Object.assign(wave, {
-  green: 0, turquoise: 0, navy: 1, // (North Shore water, the user's photos, 2026-12-01: a soft blue-grey, a darker face, the lip only a little lighter; was turquoise 0.35)
+  green: 0, turquoise: 0, navy: 1, // (North Shore water on a clear day, 2026-12-01, from photos of Haleiwa and the North Shore: clear blue flats, a deeper blue-teal face, soft teal toward the lip; was turquoise 0.35)
 });
 export default wave;
