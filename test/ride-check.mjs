@@ -17,9 +17,10 @@ function ride(wave, heatSeed) {
   R.useWave(wave); S.seedSea(heatSeed); S.nextWave();
   const r = R.createRider(); R.resetRider(r);
   const rec = createRecording({ wave, built: null, seed: S.SEA.seed, n: S.SEA.n, params: {} }), log = createRideLog();
-  let up = false;
+  let up = false; const k = W.WAVE.sizeK || 1; // (pumping up to 2.6 m and back down to 1 m on Raglan's old size, in proportion on a built wave: on
+  // the builder's smaller Raglan the bot never reached 2.6 m, held one input, and went idle, so any one-step change rescued its speed)
   for (let i = 0; i < 120 * 60; i++) {
-    const y = r.pos[1]; if (up && y > 2.6) up = false; if (!up && y < 1) up = true;
+    const y = r.pos[1]; if (up && y > 2.6 * k) up = false; if (!up && y < 1 * k) up = true;
     const inp = r.xs > 6 ? { aim: [-0.6, up ? 0.8 : -0.5] } : r.xs < -1 ? { aim: [1, up ? 0.5 : -0.6], pump: !up } : { tilt: up ? 0.9 : -0.8, pump: !up };
     recordStep(rec, inp, r); S.stepSea(dt); R.stepRider(r, inp, dt); logStep(log, r, dt, W.PEEL_SPEED);
     if (r.mode === 'wipe' && r.wipeTimer <= 0) break;

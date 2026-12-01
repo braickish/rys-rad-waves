@@ -12,7 +12,7 @@ python3 -m http.server 8765 --bind 127.0.0.1   # then open http://127.0.0.1:8765
 
 It needs a WebGPU browser (recent Chrome/Edge, or Safari on macOS/iOS 26+).
 
-Waves (2026-11-17 names, after real waves): **Raglan** (`point`, the crumbling point; was "Mellow Point"), **Raglan+**
+Waves (2026-11-17 names, after real waves): **Raglan** (`point`, the crumbling point; was "Mellow Point"; since 2026-12-01 a built wave off the builder's Raglan coast, see **Raglan from the builder** below), **Raglan+**
 (`raglanPlus`, Raglan with random faster sections; see below),
 **Pipe** (`reef`, the simulated barrel; was "Reef Barrel"), **Queens** (`queens`, a small longboard wave: a right, ridden regular foot; see below),
 **Trestles** (`trestles`, Lower Trestles: a right that changes as you ride it; see below), **Haleiwa** (`haleiwa`, 2026-11-29,
@@ -61,7 +61,14 @@ catch rules go by place along the curve, phase and real height in the tube, so t
 drop takes longer, so a slash needs a later bottom turn (test/slash.mjs's player-timing check only tries
 up to 0.8 s and fails at `SIM=1 SIZE=1.75`; from 1.4 s it slashes).
 
-**Raglan look** (2026-11-18, the user; raglan-1.PNG / raglan-2.PNG in braickish/reference-images): its own keyframes
+**Raglan from the builder** (2026-12-01, the user): the listed Raglan (`src/waves/raglan.js`, id `point`) is a built wave
+(built.js createBuiltWave, as Haleiwa) off the builder's Raglan preset (blocks.js `RAGLAN`, "Start from Raglan", ?preset=raglan): the
+coast traced from aerial imagery, Whale Bay to Manu Bay point, its boulder bank the reef (no blocks), 3 m 16 s from -40. Its left,
+looped by the builder's own loop (~740 m: a wall, standing up through the middle, crumbly into the point), is `raglan-ride.js`;
+regenerate with `WRITE=1 node test/raglan.mjs`. At the coast's size (~2.4 m breakers; RAGLAN_SCALE in raglan.js). The hand-built
+Raglan below (point.js) is still the base other waves build on (shapes, tune), no longer on the list. Research: ~/workspace/research/raglan.
+
+**Raglan look** (2026-11-18, the user; hand-built, point.js; raglan-1.PNG / raglan-2.PNG in braickish/reference-images): its own keyframes
 (point.js `KF_RAGLAN`, blends of the shared sections): ahead of the curl the face stays steep and nearly full height a long
 way down the line (~2.7 m tall at 35 m out, still ~2.4 at 60 m) before easing into swell; behind the curl it crumbles as
 before (`KF_CRUMBLE`, which Queens still uses). Cold green water (`green: 1`: bottle-green body, greyer teal-green flats,

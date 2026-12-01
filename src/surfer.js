@@ -730,7 +730,8 @@ export function surferObjects(pose, rider, info, dt) {
     const world = (l, sh) => add(sh, v3.mul(lf, l[0]), v3.mul(bodyUp, l[1]), v3.mul(chest, l[2]));
     const tb = loc(handBack, shBack), tf = loc(handFront, shFront);
     const snapNow = rider.mode !== 'surf' && rider.mode !== 'air' || tuck > 0 || !pose.hands;
-    const kH = snapNow ? 1 : 1 - Math.exp(-dt / 0.07);
+    const kH = snapNow ? 1 : 1 - Math.exp(-dt / (lb > 0.5 ? 0.035 : 0.07)); // (laid back, twice as quick: the layback lasts ~0.2 s, and the back hand
+    // trailed it, short of the water at its deepest on the builder's smaller Raglan, 2026-12-01)
     if (snapNow) pose.hands = { b: tb, f: tf };
     for (let i = 0; i < 3; i++) { pose.hands.b[i] += (tb[i] - pose.hands.b[i]) * kH; pose.hands.f[i] += (tf[i] - pose.hands.f[i]) * kH; }
     handBack = world(pose.hands.b, shBack); handFront = world(pose.hands.f, shFront);
