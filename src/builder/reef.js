@@ -16,6 +16,11 @@ const band = (u, a, b, fade) => smooth01((u - a) / fade + 1) * smooth01((b - u) 
 // (the model runs 300 m wider each side than the map shows, `view`: with an angled swell many waves come in from beyond the
 // map's sides, and copying its edge rows outward bent them wrong before they got there)
 export const BAY_DEEP_OFF = 25; // (deep offshore water: makeGrid({ ...BAY, offDepth: BAY_DEEP_OFF }))
+export const BAY_MID_OFF = 20; // (in between, the coast's `mid`: makeGrid({ ...BAY, offDepth: BAY_MID_OFF }))
+// The coast's offshore water: 'shelf' (the bay's own 1:66.7 beyond the beach face), 'mid' (1:40) or 'deep' (1:25). Stored as the coast's
+// `deep` (true) or `mid` (true), so a design saved before `mid` (the user, 2026-12-01) reads as it did.
+export const offshoreOf = (coast) => (coast?.deep ? 'deep' : coast?.mid ? 'mid' : 'shelf');
+export const OFFSHORE = { shelf: { outer: 66.7, off: 15, floor: false }, mid: { outer: 40, off: BAY_MID_OFF, floor: 'mid' }, deep: { outer: 25, off: BAY_DEEP_OFF, floor: true } };
 export const BAY = { view: { y0: 120, y1: 920 }, x0: 150, x1: 1262, y0: -180, y1: 1220, dx: 4, offDepth: 15, flatTo: 250, shoreX: 1250, edge: 60, blend: 4 };
 
 export function makeGrid(bay = BAY) {
@@ -187,8 +192,8 @@ export function extendCoast(coast, bay = BAY) {
 // (deep offshore water: past the beach face the bottom drops away 1:25 instead of 1:66.7, deep water close in, as at
 // Pipeline, where the reef rises out of ~15-20 m a couple of hundred metres out; on the gentle slope a big swell broke all
 // the way across the bay on the straight contours)
-function coastDepth(n, face, deep) {
-  const outer = deep ? 25 : COAST.outer;
+function coastDepth(n, face, offshore) {
+  const outer = offshore === 'deep' ? 25 : offshore === 'mid' ? 40 : COAST.outer; // (OFFSHORE)
   if (n <= 0) return Math.max(-COAST.dune, n / COAST.outer); // (up the beach)
   const nf = COAST.faceDepth * face;
   return n <= nf ? n / face : COAST.faceDepth + (n - nf) / outer;
@@ -240,7 +245,7 @@ export function buildDepth(components, grid = makeGrid(), coast = null) {
   const { M, N, dx, x0, y0, offDepth, flatTo, shoreX } = grid;
   const baseSlope = offDepth / (shoreX - flatTo);
   const cd = coast && smoothCoastDist(coast.pts, grid), fgrid = coast ? { ...grid, coastFloor: true } : grid;
-  const baseAt = coast ? (x, y, n) => Math.min(offDepth, coastDepth(n, coast.face, !!coast.deep)) : (x) => offDepth - baseSlope * Math.max(0, x - flatTo);
+  const baseAt = coast ? (x, y, n) => Math.min(offDepth, coastDepth(n, coast.face, offshoreOf(coast))) : (x) => offDepth - baseSlope * Math.max(0, x - flatTo);
   const baseGrid = new Float32Array(M * N), floorGrid = new Float32Array(M * N);
   let depth = new Float32Array(M * N);
   const shallow = components.filter((c) => c.type !== 'channel'), chans = components.filter((c) => c.type === 'channel');

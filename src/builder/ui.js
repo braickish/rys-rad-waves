@@ -4,7 +4,7 @@
 // onto peaks), the swell, crest lines every 5 s, and the curl from the fast break model (rays.js) coloured by time with
 // ticks every 5 s, marked where it sections, backs off or closes out. Circles mean "you can drag this": only the blocks'
 // handles are circles (the user, 2026-11-22); the curl's time ticks and the break's peak (a diamond) aren't.
-import { buildDepth, makeGrid, defaultCoast, extendCoast, fineDepthAt, BAY, BAY_DEEP_OFF } from './reef.js';
+import { buildDepth, makeGrid, defaultCoast, extendCoast, fineDepthAt, BAY, offshoreOf, OFFSHORE } from './reef.js';
 import { traceRays, analyse, tooSlow, isRide, isFunRide } from './rays.js';
 import { runPE } from './pewave.js';
 import { LOOP, curlAt, defaultLoop, clampLoop, loopInfo, snapEnd, bestLoop, wavePayload, takeoffStart, wholeEnd, ledgeK } from './loop.js';
@@ -55,8 +55,9 @@ let fineJob = 0, fine = null; // (fine: { grid, O } of the painted fineImg)
 // ---- the model ----
 function recompute() {
   const t0 = performance.now();
-  state.grid = buildDepth(reefComponents(state.blocks, !!state.coast.deep, state.edges), // (reef edges: sharp unless set soft)
-    makeGrid({ ...(state.coast.deep ? { ...BAY, offDepth: BAY_DEEP_OFF } : BAY), ...(state.edges === 'sharp' ? { blend: 0 } : {}) }), state.coast); // (deep offshore water: a deeper bay and shelf; sharp edges: no smoothing, so a steep face stays a wall, the user, 2026-11-28)
+  const offs = OFFSHORE[offshoreOf(state.coast)]; // (Shelf, Middle or Deep: the bay's floor and its offshore depth)
+  state.grid = buildDepth(reefComponents(state.blocks, offs.floor, state.edges), // (reef edges: sharp unless set soft)
+    makeGrid({ ...BAY, offDepth: offs.off, ...(state.edges === 'sharp' ? { blend: 0 } : {}) }), state.coast); // (deep offshore water: a deeper bay and shelf; sharp edges: no smoothing, so a steep face stays a wall, the user, 2026-11-28)
   state.rays = traceRays(state.grid, state.swell);
   state.wave = analyse(state.rays, state.grid, { sharp: state.edges === 'sharp', fun: state.fun }); repick(); // (Fun: a wave counts by its whole line, rays.js isFunRide)
   state.ms = performance.now() - t0;
@@ -742,7 +743,7 @@ window.addEventListener('pageshow', () => { resync(); draw(); });
 window.addEventListener('load', resync);
 // The coast panel: the beach face's slope (the Skeleton Bay research: it sets the hollowness, not the peel). (Reset coast,
 // which straightens it, sits by Clear the reef: the user, 2026-11-25.)
-const BEACH = [[6, 'Very steep 1:6'], [12, 'Steep 1:12'], [20, 'Medium 1:20'], [35, 'Gentle 1:35'], [66.7, 'Flat 1:67']];
+const BEACH = [[6, 'Very steep 1:6'], [9, 'Steeper 1:9'], [12, 'Steep 1:12'], [20, 'Medium 1:20'], [35, 'Gentle 1:35'], [66.7, 'Flat 1:67']]; // (1:9: the user, 2026-12-01, a step between)
 function showCoast() {
   const el = $('coast'); el.innerHTML = '';
   const row = document.createElement('div'); row.className = 'row';
@@ -750,9 +751,9 @@ function showCoast() {
   el.appendChild(row);
   const off = document.createElement('div'); off.className = 'row'; off.style.marginTop = '6px';
   const lab = document.createElement('span'); lab.textContent = 'Offshore'; lab.style.cssText = 'font-size:13px;color:var(--dim);width:70px;align-self:center'; off.appendChild(lab);
-  for (const [deep, label] of [[false, 'Shelf'], [true, 'Deep']]) { const b = document.createElement('button'); b.textContent = label; if (!!state.coast.deep === deep) b.className = 'on'; b.onclick = () => { state.coast.deep = deep; state.dirty = true; showCoast(); schedule(); }; off.appendChild(b); }
+  for (const [v, label] of [['shelf', 'Shelf'], ['mid', 'Middle'], ['deep', 'Deep']]) { const b = document.createElement('button'); b.textContent = label; if (offshoreOf(state.coast) === v) b.className = 'on'; b.onclick = () => { state.coast.deep = v === 'deep'; if (v === 'mid') state.coast.mid = true; else delete state.coast.mid; state.dirty = true; showCoast(); schedule(); }; off.appendChild(b); } // (Middle: the user, 2026-12-01, between the two)
   el.appendChild(off);
-  const note2 = document.createElement('div'); note2.className = 'note'; note2.textContent = 'Deep offshore water and Deep reef blocks let a big swell break on your reef instead of out on the shelf.'; note2.style.marginTop = '4px'; el.appendChild(note2);
+  const note2 = document.createElement('div'); note2.className = 'note'; note2.textContent = 'Deeper offshore water (Middle, Deep) and Deep reef blocks let a big swell break on your reef instead of out on the shelf.'; note2.style.marginTop = '4px'; el.appendChild(note2);
   // reef edges (the user, 2026-11-24): sharp (the default) or soft, for every piece
   const ed = document.createElement('div'); ed.className = 'row'; ed.style.marginTop = '6px';
   const edl = document.createElement('span'); edl.textContent = 'Reef edges'; edl.style.cssText = 'font-size:13px;color:var(--dim);width:70px;align-self:center'; ed.appendChild(edl);
@@ -801,7 +802,7 @@ $('queens').onclick = () => { startQueens(); syncSwell(); showCoast(); showSel()
 $('reset').onclick = () => { state.coast = reefCoast(); showCoast(); state.blocks = dynamicPreset(); state.sel = null; state.dirty = true; showSel(); schedule(); };
 $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = true; showSel(); schedule(); };
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
-$('reset-coast').onclick = () => { const face = state.coast.face, deep = state.coast.deep; state.coast = defaultCoast(); state.coast.face = face; state.coast.deep = deep; state.dirty = true; showCoast(); schedule(); };
+$('reset-coast').onclick = () => { const face = state.coast.face, deep = state.coast.deep, mid = state.coast.mid; state.coast = defaultCoast(); state.coast.face = face; state.coast.deep = deep; if (mid) state.coast.mid = true; state.dirty = true; showCoast(); schedule(); };
 window.addEventListener('resize', () => { layout(); draw(); });
 
 // View only (the user, 2026-12-01: "View reef and swell settings" on the game's end card for a wave made in the builder, index.html):

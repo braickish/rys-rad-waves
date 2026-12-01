@@ -31,6 +31,9 @@ export const FLOOR = [{ type: 'ramp', floor: true, start_depth_m: 13, end_depth_
 // Deep offshore water (the user, 2026-11-22: big swells, Pipe-like waves): the bay 25 m deep offshore and its shelf down at
 // 24 -> 16 m, so a big swell reaches the reef instead of breaking out on the shelf (a 4.5 m swell's set waves break ~10 m deep).
 export const FLOOR_DEEP = [{ type: 'ramp', floor: true, start_depth_m: 24, end_depth_m: 16, x0_m: 300, length_m: 420 }];
+// In between (the user, 2026-12-01: an offshore option between Shelf and Deep, to fine-tune): the bay 20 m deep offshore, its shelf
+// at 18 -> 12 m (reef.js BAY_MID_OFF; the coast's outer slope 1:40, coastDepth).
+export const FLOOR_MID = [{ type: 'ramp', floor: true, start_depth_m: 18, end_depth_m: 12, x0_m: 300, length_m: 420 }];
 // A block's Depth (same day): its depths x 0.7 / 1 / 1.8, so a reef can sit deep enough for a big swell to break on it.
 // (2026-11-23, the user: Pipe's three reefs, the outer ones far deeper: a slider from DEPTH_RANGE[0] to [1] x, shown as the
 // water over the block's top, TOP_DEPTH m at 1x; the three old steps are its marks)
@@ -136,7 +139,7 @@ export const reefComponents = (blocks, deep = false, edges = 'soft') => {
     if (c.type === 'focus') c.tip_radius_m = SHARP_TIP_M;
     delete c.z;
   }
-  return [...(deep ? FLOOR_DEEP : FLOOR), ...comps];
+  return [...(deep === 'mid' ? FLOOR_MID : deep ? FLOOR_DEEP : FLOOR), ...comps]; // (deep: true, false or 'mid', reef.js offshoreOf)
 };
 
 let nextId = 1;
