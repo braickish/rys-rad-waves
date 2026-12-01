@@ -215,14 +215,36 @@ function layRidges() {
 // from the stretch you marked, every 10 m along it, instead of laid-out ridges. Looped (`ridges.loop`), it repeats forever,
 // the last `seam` m crossfading into the start so the end runs smoothly back into it (the user, 2026-11-22); a full ride
 // runs once and past its end the wave backs off (the curl slows to a stop over 30 m) and the ride ends.
+function pchipSlopes(P, key) {
+  const c = P.slopes ??= {}; // (kept on the profile, as its spacing `ds`: this runs per vertex)
+  if (c[key]) return c[key];
+  const n = P.length, m = new Float64Array(n), d = new Float64Array(Math.max(0, n - 1)), v = (i) => P[i][key] ?? 0;
+  for (let i = 0; i < n - 1; i++) d[i] = (v(i + 1) - v(i)) / Math.max(1e-6, P[i + 1].s - P[i].s);
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; }
+    const h0 = P[i].s - P[i - 1].s, h1 = P[i + 1].s - P[i].s, w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+    m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+  }
+  // (the ends flat: the wave holds its last reading past them)
+  return (c[key] = m);
+}
 function profileAt(key, X) {
   const R = WAVE.ridges, P = R.profile, L = R.length;
   // (evenly spaced, as the builder sends it: straight to the step; v2 has 2.5x v1's points and this runs per vertex)
   const ds = P.ds ??= P.length > 1 && P.every((p, i) => Math.abs(p.s - i * (P[1].s - P[0].s)) < 1e-6) ? P[1].s - P[0].s : 0;
+  // (between the builder's points a monotone cubic (Fritsch-Carlson), not straight lines: a straight-line join turned a corner at
+  // each point, and where the wave goes from barrel to section (its shape scale u falling 3 -> 2 over 12 m at Haleiwa) every
+  // stage and shape built on u turned it too: a crease in the water from the wave out across the flats behind the curl, at the
+  // two ends of the change (the user, 2026-12-01). Monotone: no overshoot, so a value never goes past its neighbours)
+  const M = pchipSlopes(P, key);
+  const herm = (i, u) => { // (between points i - 1 and i)
+    const h = Math.max(1e-6, P[i].s - P[i - 1].s), t = (u - P[i - 1].s) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * (P[i - 1][key] ?? 0) + (t3 - 2 * t2 + t) * h * M[i - 1] + (-2 * t3 + 3 * t2) * (P[i][key] ?? 0) + (t3 - t2) * h * M[i];
+  };
   const lin = (u) => {
     if (u <= 0) return P[0][key] ?? 0;
-    if (ds > 0) { if (u >= P[P.length - 1].s) return P[P.length - 1][key] ?? 0; const i = Math.floor(u / ds) + 1, f = (u - P[i - 1].s) / ds; return (P[i - 1][key] ?? 0) + ((P[i][key] ?? 0) - (P[i - 1][key] ?? 0)) * f; }
-    for (let i = 1; i < P.length; i++) if (u <= P[i].s) { const f = (u - P[i - 1].s) / Math.max(1e-6, P[i].s - P[i - 1].s); return (P[i - 1][key] ?? 0) + ((P[i][key] ?? 0) - (P[i - 1][key] ?? 0)) * f; }
+    if (ds > 0) { if (u >= P[P.length - 1].s) return P[P.length - 1][key] ?? 0; return herm(Math.floor(u / ds) + 1, u); }
+    for (let i = 1; i < P.length; i++) if (u <= P[i].s) return herm(i, u);
     return P[P.length - 1][key] ?? 0; // (keys a point leaves out, `e`, are 0)
   };
   if (R.loop) {
@@ -858,9 +880,9 @@ function collapsePhase(xs, s) {
 // full from `full`) over the first `rise` of phase (the lip landing ~`rise` after the curl has passed), then it holds there as
 // whitewater, its stages going at half pace or slower until it's back in step (the ahead easing off over `back` x lead of phase):
 // the collapse lasts, a big ball of whitewater, rather than racing on through the whitewater's stages. Past the stretch, where the
-// shape holds, uTop eases down to it over `fade` m (x the wave's size), so it eases off along the wave. Phase, so the wave drawn
+// shape holds, the tube it had eases down to its own over `fade` m (x the wave's size), so it eases off along the wave. Phase, so the wave drawn
 // and ridden agree, and the foam, the spray where the lip lands (built.js lipImpact) and the tube's own collapse rules follow it.
-export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.6, fade: 8, dx: 0.5, ball: 0.35 };
+export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.6, fade: 8, dx: 0.5, ball: 0.35, blur: 4 };
 // (how far ahead in its stages a spot `s` after the curl passed is drawn and ridden, at X along the reef)
 function barrelEndLead(X, s) {
   const g = barrelEndAt(X); if (!(g > 0)) return 0;
@@ -873,17 +895,29 @@ const tubeOfU = (u) => Math.min(1, Math.max(0, u - 2));
 function barrelEndAt(X) {
   const R = WAVE.ridges; if (!WAVE.tubeScale || !R?.profile || R.profile[0].u == null) return 0;
   const kz = WAVE.sizeK || 1, dx = BARREL_END.dx;
-  if (!_be || _be.P !== R.profile || _be.k !== kz || _be.fade !== BARREL_END.fade) {
+  if (!_be || _be.P !== R.profile || _be.k !== kz || _be.fade !== BARREL_END.fade || _be.blur !== BARREL_END.blur) {
     // (a pass along the reef, every dx m; a loop goes round twice, its second lap read, so its seam carries over)
     const L = R.length, n = Math.ceil((R.loop ? 2 * L : L + 120) / dx) + 1, g = new Float32Array(n), top = Math.min((WAVE.shapes || SHAPES).length - 1, 3);
     const uAt = (x) => Math.min(top, Math.max(0, profileAt('u', x)));
-    let prev = uAt(0), uTop = prev;
+    // (eased in the tube, not in u: easing u's top down toward a shape well below the section (u 1) used up half the way before
+    // the tube began to go, the ball gone in ~3 m where Haleiwa's takes ~10)
+    let prev = uAt(0), tTop = tubeOfU(prev);
     for (let i = 0; i < n; i++) {
-      const u = uAt(i * dx);
-      if (!(u < prev - 1e-6)) uTop = Math.max(u, uTop - (uTop - u) * dx / (BARREL_END.fade * kz)); // (falling: the top holds; else it eases down)
-      g[i] = Math.max(0, tubeOfU(uTop) - tubeOfU(u)); prev = u;
+      const u = uAt(i * dx), t = tubeOfU(u);
+      if (!(u < prev - 1e-6)) tTop = Math.max(t, tTop - (tTop - t) * dx / (BARREL_END.fade * kz)); // (falling: the top holds; else it eases down)
+      else tTop = Math.max(tTop, t);
+      g[i] = Math.max(0, tTop - t); prev = u;
     }
-    _be = { P: R.profile, k: kz, fade: BARREL_END.fade, g, L, loop: R.loop };
+    // (then smoothed along the reef, two passes of a running mean BARREL_END.blur m (x the wave's size) wide: where the shape stops
+    // falling, the top started easing down at once, and where a shape crossed a tube's ends (u 2, 3) g turned a corner, a crease
+    // in the water across the flats behind the curl (the user, 2026-12-01, "for all transitions like this"))
+    const r = Math.max(1, Math.round(BARREL_END.blur * kz / 2 / dx)), tmp = new Float32Array(n);
+    for (let pass = 0; pass < 2; pass++) {
+      tmp.set(g); const at = (i) => tmp[Math.min(n - 1, Math.max(0, i))];
+      let acc = 0; for (let i = -r; i <= r; i++) acc += at(i);
+      for (let i = 0; i < n; i++) { g[i] = acc / (2 * r + 1); acc += at(i + r + 1) - at(i - r); }
+    }
+    _be = { P: R.profile, k: kz, fade: BARREL_END.fade, blur: BARREL_END.blur, g, L, loop: R.loop };
   }
   const B = _be;
   let x = X; if (B.loop) x = B.L + (((X % B.L) + B.L) % B.L);
