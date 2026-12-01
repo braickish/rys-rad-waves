@@ -228,6 +228,17 @@ function pchipSlopes(P, key) {
   // (the ends flat: the wave holds its last reading past them)
   return (c[key] = m);
 }
+// (between points i - 1 and i: the monotone cubic, profileAt)
+function profileHerm(P, key, M, i, u) {
+  const h = Math.max(1e-6, P[i].s - P[i - 1].s), t = (u - P[i - 1].s) / h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * (P[i - 1][key] ?? 0) + (t3 - 2 * t2 + t) * h * M[i - 1] + (-2 * t3 + 3 * t2) * (P[i][key] ?? 0) + (t3 - t2) * h * M[i];
+}
+function profileLin(P, key, M, ds, u) {
+  if (u <= 0) return P[0][key] ?? 0;
+  if (ds > 0) { if (u >= P[P.length - 1].s) return P[P.length - 1][key] ?? 0; return profileHerm(P, key, M, Math.floor(u / ds) + 1, u); }
+  for (let i = 1; i < P.length; i++) if (u <= P[i].s) return profileHerm(P, key, M, i, u);
+  return P[P.length - 1][key] ?? 0; // (keys a point leaves out, `e`, are 0)
+}
 function profileAt(key, X) {
   const R = WAVE.ridges, P = R.profile, L = R.length;
   // (evenly spaced, as the builder sends it: straight to the step; v2 has 2.5x v1's points and this runs per vertex)
@@ -237,30 +248,22 @@ function profileAt(key, X) {
   // stage and shape built on u turned it too: a crease in the water from the wave out across the flats behind the curl, at the
   // two ends of the change (the user, 2026-12-01). Monotone: no overshoot, so a value never goes past its neighbours)
   const M = pchipSlopes(P, key);
-  const herm = (i, u) => { // (between points i - 1 and i)
-    const h = Math.max(1e-6, P[i].s - P[i - 1].s), t = (u - P[i - 1].s) / h, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * (P[i - 1][key] ?? 0) + (t3 - 2 * t2 + t) * h * M[i - 1] + (-2 * t3 + 3 * t2) * (P[i][key] ?? 0) + (t3 - t2) * h * M[i];
-  };
-  const lin = (u) => {
-    if (u <= 0) return P[0][key] ?? 0;
-    if (ds > 0) { if (u >= P[P.length - 1].s) return P[P.length - 1][key] ?? 0; return herm(Math.floor(u / ds) + 1, u); }
-    for (let i = 1; i < P.length; i++) if (u <= P[i].s) return herm(i, u);
-    return P[P.length - 1][key] ?? 0; // (keys a point leaves out, `e`, are 0)
-  };
+  // (profileLin below: no closures made per call, this runs for every vertex and every physics query; the user, 2026-12-01: Pipe at
+  // 25 fps. The same arithmetic in the same order, so rides replay)
   if (R.loop) {
     const u = ((X % L) + L) % L, B = R.seam ?? Math.max(20, Math.min(30, 0.15 * L));
-    if (u <= L - B) return lin(u);
+    if (u <= L - B) return profileLin(P, key, M, ds, u);
     const w = smooth((u - (L - B)) / B);
-    return lin(u) * (1 - w) + (P[0][key] ?? 0) * w;
+    return profileLin(P, key, M, ds, u) * (1 - w) + (P[0][key] ?? 0) * w;
   }
-  if (X <= L) return lin(Math.max(0, X));
+  if (X <= L) return profileLin(P, key, M, ds, Math.max(0, X));
   // (past the end: backing off, the curl slowing to a stop over 30 m; everything else as it was at the end, and a section's
   // lead fading with the curl's speed. Dropping the rest to 0 there jolted the end of Haleiwa (the user, 2026-11-30: "glitching
   // at the end"): its inside breaks ~1.4 s ahead, so the curl, which had run on through it, stopped dead at the end for ~1 s
   // until the schedule caught up and then lurched on (0.36 m a frame, 1 m/m along the wave); and xi dropping to 0 took the
   // face's lean off in one step.)
   const fade = Math.max(0, 1 - (X - L) / 30);
-  return key === 'peel' || key === 'e' ? lin(L) * fade : key === 'k' ? 0 : lin(L);
+  return key === 'peel' || key === 'e' ? profileLin(P, key, M, ds, L) * fade : key === 'k' ? 0 : profileLin(P, key, M, ds, L);
 }
 // The wave's size at xs (plan step 2): a built wave grows and shrinks along its stretch with the breakers the builder found
 // there, against the height it's scaled to (WAVE.built.H); 1 everywhere else. No cap. Applied to the whole cross-section, so the

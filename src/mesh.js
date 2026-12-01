@@ -87,7 +87,9 @@ export function slicePhases(out = new Float32Array(WATER_XS.length * SLICE_STRID
 //   [tipY, tipZ, dirY, dirZ], [tubeCenterY, tubeCenterZ, phase, white],
 //   [crestY, crestZ, plume, impact] (plume: spray blowing back off the crest;
 //   impact: whitewater bursting up where the lip lands)
-export const LIP = { x0: -45, step: 0.25, count: 241 };
+export const LIP = { x0: -45, step: 0.5, count: 121 }; // (every 0.5 m, was 0.25: a cross-section each costs, ~2.3 ms a frame on a built wave's
+// barrels (Pipe, Haleiwa) at 0.25, half that now; the particles only spawn from it, and nearest-neighbour at 0.5 m doesn't show. The
+// user, 2026-12-01: Pipe at 25 fps. The shader reads x0/step/count from the frame, renderer.js)
 export function buildLipTable(data = new Float32Array(LIP.count * 12)) {
   // (each cross-section's shape is worked out once and every point read off it: the same numbers as
   // calling surface() for each point, which redid the wave shape 18 times per xs, every frame)

@@ -97,7 +97,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
       ? [[`board-${k}`, boardMesh(b, -1, b.noseFrom, 28, 32, 'body')], [`boardNose-${k}`, boardMesh(b, b.noseFrom, 1, 8, 32, 'body')], [`boardRail-${k}`, boardMesh(b, -1, 1, 48, 32, 'rail')]]
       : [[`board-${k}`, boardMesh(b, -1, b.noseFrom)], [`boardNose-${k}`, boardMesh(b, b.noseFrom, 1, 8)]])),
   })) solids[name] = { vb: upload(orientTriangles(data), GPUBufferUsage.VERTEX), count: data.length / 6 };
-  const lipData = buildLipTable();
+  const lipData = buildLipTable(); let lipTick = 1; // (lipTick: the table is rebuilt every other frame, render)
   const lipBuf = upload(lipData, GPUBufferUsage.STORAGE);
 
   // Particles start dead with staggered negative life so they trickle in.
@@ -299,7 +299,9 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     // the size, and where spray comes off.
     device.queue.writeBuffer(sliceBuf, 0, slicePhases(slicePhaseData));
     writeWaterInfo();
-    device.queue.writeBuffer(lipBuf, 0, buildLipTable(lipData));
+    // (the lip table every other frame: it only says where spray and mist spawn, and a frame old it's ~0.2 m behind at Pipe's speed,
+    // under its 0.5 m spacing; ~0.6 ms a frame on a built wave's barrels. The user, 2026-12-01: Pipe at 25 fps)
+    if ((lipTick = (lipTick + 1) & 1) === 0) device.queue.writeBuffer(lipBuf, 0, buildLipTable(lipData));
     frameData.set(f.viewProj, 0);
     frameData.set(f.invViewProj, 16);
     frameData.set([...f.camPos, f.time], 32);
