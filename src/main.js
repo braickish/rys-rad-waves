@@ -615,7 +615,7 @@ function showReplayEnd(s) {
     $('results-note').textContent = same ? `Replay: the same ride ✓ · ${judged.toFixed(2)}` : `Replay: off by ${e.drift < 1 ? e.drift.toFixed(3) : 'a lot'}`;
     return;
   }
-  showReplayButtons();
+  showReplayButtons(); showReefLink();
   $('over').hidden = false;
 }
 // Leave a replay part way (the badge's ✕, or Esc): back to the results it came from, or the end card.
@@ -626,7 +626,7 @@ function exitReplay() {
   $('replay-badge').hidden = true;
   if (replayFrom === 'results') { replayFrom = null; showResults(); return; }
   state = 'over';
-  showReplayButtons();
+  showReplayButtons(); showReefLink();
   $('over').hidden = false;
 }
 $('replay-badge').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); exitReplay(); });
@@ -640,6 +640,16 @@ function toWaves() {
   $('title').hidden = false;
   showStep('surf');
 }
+// "View reef and swell settings" under the free-surf end card (the user, 2026-12-01): for a listed wave made in the builder, its
+// reef and swell in the builder, read only (builder.html?view=, ui.js VIEWS: Save as new there makes your own copy). Not in a heat
+// (it leaves the game) or a replay.
+const REEF_VIEWS = { point: 'raglan', queens: 'queens', haleiwa: 'haleiwa' };
+function showReefLink() {
+  const v = REEF_VIEWS[WAVE.id], a = $('over-reef');
+  a.hidden = !v || !!H || !!player;
+  if (v) a.href = `builder.html?view=${v}`;
+}
+$('over-reef').addEventListener('pointerdown', (e) => e.stopPropagation()); // (a tap elsewhere on the card paddles back out; this follows the link)
 // The replay buttons on the game-over card and the score sheet (the last ride's recording).
 function showReplayButtons() {
   for (const b of document.querySelectorAll('.replay-btns')) b.hidden = !lastRecording;
@@ -1557,7 +1567,7 @@ async function main() {
         if (H?.live && counted) live?.submit({ n: heatYou(H).waves.length, score: jr.score, judges: jr.judges.map((j) => j.score), caughtS: heatCaughtAt,
           sheet: { sheet: jr.sheet, grade: jr.grade }, recording: encodeRecording(lastRecording) });
         if (H && counted) heatPop(heatYou(H).name, jr.score, heatYou(H).jersey.color);
-        if (JUDGE) showScoreSheet(judge, counted); else $('over').hidden = false;
+        if (JUDGE) showScoreSheet(judge, counted); else { showReefLink(); $('over').hidden = false; }
       }
     }
     if (H && !H.done && !player && state !== 'title' && state !== 'results') {

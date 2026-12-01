@@ -17,7 +17,10 @@ export function startMyBreaks(B) {
   // (two places, the user, 2026-11-29: the open break's name and Save / Save as new on the Edit break tab (`top`), the list on
   // My breaks (`el`))
   const el = document.getElementById('breaks'), top = document.getElementById('this-break');
-  let cur = read(CUR_KEY, { id: null, name: '', visibility: 'private', saved: null });
+  // (viewing a listed wave's reef, ui.js VIEWS: not tied to the break you last had open, so nothing can save over it, and that
+  // stays remembered until Save as new)
+  const viewing = () => !!B.viewing?.();
+  let cur = viewing() ? { id: null, name: '', visibility: 'private', saved: null } : read(CUR_KEY, { id: null, name: '', visibility: 'private', saved: null });
   let list = null, busy = false, msg = null, renaming = null, uid;
   const setCur = (c) => { cur = c; write(CUR_KEY, cur); };
   const changed = () => !cur.saved || JSON.stringify(B.design()) !== cur.saved;
@@ -66,7 +69,7 @@ export function startMyBreaks(B) {
 
   // ---- first sign-in: the design this browser remembers becomes your first break ----
   function offerImport() {
-    const u = currentUser(); if (!u || u.is_anonymous || !pro() || !list || list.length || cur.id) return;
+    const u = currentUser(); if (viewing() || !u || u.is_anonymous || !pro() || !list || list.length || cur.id) return; // (viewing: the design isn't yours to import)
     const done = read(IMPORT_KEY, []); if (done.includes(u.id)) return;
     write(IMPORT_KEY, [...done, u.id]);
     top.prepend(h('div', { className: 'offer' },
@@ -94,6 +97,7 @@ export function startMyBreaks(B) {
   // this break: its name, Save / Save as new, who sees it (the Edit break tab)
   function renderTop(canSave) {
     const el = top;
+    if (viewing()) { el.append(h('div', { className: 'note', textContent: `Read only: the reef and swell the game's ${B.viewName?.() || 'wave'} is made from. Save as new (above the map) to make your own copy to change.` })); return; }
     const name = h('input', { id: 'break-name', type: 'text', maxLength: 40, placeholder: 'Name your break', autocomplete: 'off' });
     name.oninput = () => { cur.name = name.value; write(CUR_KEY, cur); };
     name.onblur = () => { if (cur.id && !name.value.trim()) { cur.name = savedName() || cur.name; write(CUR_KEY, cur); name.value = cur.name; } }; // (cleared and left: its name again)
@@ -159,5 +163,14 @@ export function startMyBreaks(B) {
     const id = new URLSearchParams(location.search).get('break');
     if (id) { const u = new URL(location.href); u.searchParams.delete('break'); history.replaceState(null, '', u); await open(id, false); }
   }).catch((e) => { console.warn('account', e); el.innerHTML = top.innerHTML = '<div class="note">Couldn\'t reach your account just now.</div>'; });
-  return { link: buildLink };
+  // Save as new from a viewed listed wave (ui.js, after leaving the view): a new break under `name`, never the wave itself. Signed out:
+  // the panel says to log in; without Pro: the paywall; either way the copy stays here to change and save once you can.
+  function saveAsNew(name) {
+    setCur({ id: null, name, visibility: 'private', saved: null }); render();
+    const u = currentUser();
+    if (!u || u.is_anonymous) return;
+    if (!pro()) { openPaywall({ want: 'pro', why: 'Saving your breaks comes with Pro.' }); return; }
+    save(true);
+  }
+  return { link: buildLink, saveAsNew };
 }

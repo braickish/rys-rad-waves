@@ -20,6 +20,12 @@
   /* (wide: the curl's legend and the start / reset buttons under the map, the panel beside them; the user, 2026-11-29) */
   .head { grid-area: head; } .mapcol { grid-area: map; } .panel { grid-area: panel; } .extras { grid-area: extras; align-self: start; display: flex; flex-direction: column; gap: 12px; }
   .head .sub { margin-bottom: 0; }
+  /* View only (ui.js VIEWS): the bar over the map, and the controls shown but not usable */
+  #view-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 12px; border: 2px solid var(--teal); border-radius: 12px; background: rgba(0,194,199,.12); }
+  #view-bar[hidden] { display: none; }
+  #view-bar b { color: var(--text); }
+  .viewing .sub { display: none; }
+  .viewing [data-vlock] { opacity: .45; cursor: default; }
   /* Edit break / My breaks: tabs right above the map, switching what the panel shows */
   /* (folder tabs on a line, the open one in the panel's colour; the user, 2026-11-29: they looked like buttons) */
   .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 12px; }
@@ -99,6 +105,7 @@
   <div class="head">
     <a href="./" class="acct-link">← Back</a>
     <h1>Build a Break</h1>
+    <div id="view-bar" hidden><div><b>Viewing the reef and swell behind the game's <span id="view-name"></span></b><div class="note">Read only. Save as new to make your own copy you can change and keep in My breaks.</div></div><button id="view-save" class="on">Save as new</button></div>
     <p class="sub">Drag the reef blocks (the round handles) around the bay and watch how the wave breaks. Scroll or pinch to zoom, drag the water to pan. Prototype: the curl comes from a fast wave-ray model and a refraction-diffraction height model, checked against FUNWAVE on the Dynamic reef.</p>
   </div>
   <div class="mapcol">

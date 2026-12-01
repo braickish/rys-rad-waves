@@ -72,6 +72,7 @@ function recompute() {
 const SAVE_KEY = 'rys-rad-waves-builder';
 const designOf = () => ({ blocks: state.blocks, coast: state.coast, swell: state.swell, board: state.board, water: state.water, fun: state.fun, scale: state.scale, edges: state.edges, pick: state.pick, pickKey: state.pickKey, loop: { on: state.loop.on, side: state.loop.side, a: state.loop.a, b: state.loop.b }});
 function save() {
+  if (state.view) return; // (viewing a listed wave's reef: your own design in this browser stays as it was)
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(designOf())); } catch {}
   breaks?.onChange?.();
 }
@@ -441,13 +442,13 @@ canvas.addEventListener('pointerdown', (e) => {
     const [a, b] = [...pointers.values()];
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; drag = null; canvas.setPointerCapture(e.pointerId); return;
   }
-  const r0 = canvas.getBoundingClientRect(), lh = hitLoop(e.clientX - r0.left, e.clientY - r0.top);
+  const r0 = canvas.getBoundingClientRect(), lh = state.view ? null : hitLoop(e.clientX - r0.left, e.clientY - r0.top); // (viewing: no dragging anything, only panning)
   if (lh) { drag = { loop: lh }; canvas.setPointerCapture(e.pointerId); return; }
-  { const r1 = canvas.getBoundingClientRect(), ck = hitCoast(e.clientX - r1.left, e.clientY - r1.top); if (ck >= 0 && !hit(e.clientX - r1.left, e.clientY - r1.top)) { drag = { coast: ck, dx: state.coast.pts[ck][0] - toReef(e.clientX - r1.left, e.clientY - r1.top).x }; // (moved by how far it's dragged: one off the map is grabbed at the edge, not where it is)
+  if (!state.view) { const r1 = canvas.getBoundingClientRect(), ck = hitCoast(e.clientX - r1.left, e.clientY - r1.top); if (ck >= 0 && !hit(e.clientX - r1.left, e.clientY - r1.top)) { drag = { coast: ck, dx: state.coast.pts[ck][0] - toReef(e.clientX - r1.left, e.clientY - r1.top).x }; // (moved by how far it's dragged: one off the map is grabbed at the edge, not where it is)
       state.sel = null; showSel(); canvas.setPointerCapture(e.pointerId); return; } }
   const r = canvas.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top, b = hit(cx, cy);
   state.sel = b; showSel();
-  if (b) {
+  if (b && !state.view) {
     const p = toReef(cx, cy);
     // a peak drags the arms attached to it
     const kids = b.type === 'peak' ? state.blocks.filter((q) => q !== b && (q.type === 'arm' || q.type === 'ledge') && q.x === b.x && q.y === b.y) : [];
@@ -802,7 +803,33 @@ $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = 
 $('reset-coast').onclick = () => { const face = state.coast.face, deep = state.coast.deep; state.coast = defaultCoast(); state.coast.face = face; state.coast.deep = deep; state.dirty = true; showCoast(); schedule(); };
 window.addEventListener('resize', () => { layout(); draw(); });
 
+// View only (the user, 2026-12-01: "View reef and swell settings" on the game's end card for a wave made in the builder, index.html):
+// the reef and swell a listed wave is made from, at the size the game rides it; nothing on it can be changed, and your own design in
+// this browser is left as it was. Save as new makes it yours: editable, saved as a new break in My breaks (never the listed wave).
+const VIEWS = {
+  raglan: { name: 'Raglan', start: () => startRaglan() },
+  queens: { name: 'Queens', start: () => startQueens() },
+  haleiwa: { name: 'Haleiwa', start: () => startHaleiwa(), scale: 1.085 }, // (the game's Haleiwa, a foot bigger than the reef's ride: waves/haleiwa.js HALEIWA_SCALE)
+};
+const viewing = VIEWS[new URLSearchParams(location.search).get('view')] || null;
+const VIEW_LOCK = '.panel #tab-edit input, .panel #tab-edit select, .panel #tab-edit button, .extras input, .extras button';
+function lockView() { // (every control on the Edit tab and under the map, as the panels draw them)
+  if (!state.view) return;
+  for (const el of document.querySelectorAll(VIEW_LOCK)) if (!el.disabled) { el.disabled = true; el.dataset.vlock = '1'; }
+}
+function leaveView() {
+  if (!state.view) return;
+  state.view = false; document.body.classList.remove('viewing'); $('view-bar').hidden = true;
+  for (const el of document.querySelectorAll('[data-vlock]')) { el.disabled = false; delete el.dataset.vlock; }
+  const u = new URL(location.href); u.searchParams.delete('view'); history.replaceState(null, '', u); // (a reload opens your copy, not the view)
+  showSel(); showCoast(); showRide(); save();
+}
 restore();
+if (viewing) {
+  viewing.start(); if (viewing.scale) state.scale = viewing.scale; state.view = true; state.sel = null;
+  document.body.classList.add('viewing'); $('view-bar').hidden = false; $('view-name').textContent = viewing.name;
+  new MutationObserver(lockView).observe(document.querySelector('.app'), { childList: true, subtree: true });
+}
 { const dq = new URLSearchParams(location.search).get('dir'); if (dq != null) { state.swell.dir = Number(dq); syncSwell(); } } // (?dir=: testing)
 { const pk = Number(new URLSearchParams(location.search).get('pick')); if (pk > 0) { state.pick = pk; state.pickKey = null; } } // (?pick=1: open on the second wave, for testing)
 if (new URLSearchParams(location.search).get('preset') === 'stacked') { state.coast = reefCoast(); state.blocks = stackedPreset(); Object.assign(state.swell, { H: 3, T: 15, dir: 0 }); syncSwell(); state.dirty = true; } // (?preset=stacked: testing)
@@ -826,9 +853,11 @@ const thumb = () => new Promise((ok, no) => {
   t.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, w, h);
   t.toBlob((b) => (b ? ok(b) : no(new Error('thumb'))), 'image/webp', 0.8);
 });
-breaks = startMyBreaks({ design: () => JSON.parse(JSON.stringify(designOf())), ride: ridePayload, thumb,
-  apply: (j) => { if (!applyDesign(JSON.parse(JSON.stringify(j)))) throw new Error('bad design'); state.sel = null; syncSwell(); showCoast(); showSel(); recompute(); showRide(); draw(); showTab('edit'); } }); // (Edit: back to the map)
+breaks = startMyBreaks({ design: () => JSON.parse(JSON.stringify(designOf())), ride: ridePayload, thumb, viewing: () => !!state.view, viewName: () => viewing?.name,
+  apply: (j) => { leaveView(); if (!applyDesign(JSON.parse(JSON.stringify(j)))) throw new Error('bad design'); state.sel = null; syncSwell(); showCoast(); showSel(); recompute(); showRide(); draw(); showTab('edit'); } }); // (Edit: back to the map)
 window.__builder = state; window.__coastSpot = (k) => coastSpot(k); // (tests)
+$('view-save').onclick = () => { const name = `${viewing.name} (my copy)`; leaveView(); breaks.saveAsNew(name); };
+lockView();
 
 // ---- Edit break / My breaks: tabs above the map switch what the panel shows (the user, 2026-11-29: the page got unwieldy);
 // the one you were on is remembered (this browser only) ----
