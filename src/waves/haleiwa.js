@@ -11,9 +11,9 @@ import { createBuiltWave } from './built.js';
 import { RIDE } from './haleiwa-ride.js';
 
 const wave = createBuiltWave({ id: 'haleiwa', name: 'Haleiwa', hidden: true }); // (hidden: ?wave=haleiwa, off the title screen's list for now)
-// (a few feet bigger than the reef's ride on the preset's swell, the user, 2026-11-30: x1.25, the face at the curl ~12 -> ~15 ft;
-// the speeds by sqrt, as a bigger wave on the same reef, built.js applyBuilt's scale)
-export const HALEIWA_SCALE = 1.25;
+// (a foot bigger than the reef's ride on the preset's swell, the user, 2026-12-01: x1.085, the face at the curl ~11.9 -> ~12.9 ft
+// (x1.25, ~15 ft, was a little too big); the speeds by sqrt, as a bigger wave on the same reef, built.js applyBuilt's scale)
+export const HALEIWA_SCALE = 1.085;
 wave.applyBuilt({ ...RIDE, scale: HALEIWA_SCALE });
 Object.assign(wave, {
   green: 0, turquoise: 0, navy: 1, // (North Shore water, the user's photos, 2026-12-01: a soft blue-grey, a darker face, the lip only a little lighter; was turquoise 0.35)
