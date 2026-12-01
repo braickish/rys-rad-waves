@@ -4,7 +4,8 @@ import raglanPlus from './raglan-plus.js';
 import handBuilt from './point.js';
 import built from './built.js';
 import reef from './reef.js';
-import queens from './queens.js';
+import queens from './queens-reef.js'; // (Queens from the builder's Queens reef since 2026-12-01; the hand-built one, queens.js, kept hidden)
+import queensHand from './queens.js';
 import trestles from './trestles.js';
 import dynamic from './dynamic.js';
 import haleiwa from './haleiwa.js';
@@ -19,7 +20,8 @@ export const WAVES = [point, queens, reef, haleiwa];
 // (raglanClassic: the hand-built Raglan, point.js, as it was on the list until 2026-12-01: kept by ?wave=raglanClassic to compare,
 // and for the rider tests that script moves right from the drop, which a full built ride's slower Fun takeoff changes)
 const raglanClassic = { ...handBuilt, id: 'raglanClassic', name: 'Raglan (hand-built)' };
-export const HIDDEN = [built, raglanPlus, trestles, dynamic, raglanClassic];
+const queensClassic = { ...queensHand, id: 'queensClassic', name: 'Queens (hand-built)' }; // (as raglanClassic)
+export const HIDDEN = [built, raglanPlus, trestles, dynamic, raglanClassic, queensClassic];
 export const waveById = (id) => WAVES.find((w) => w.id === id) || HIDDEN.find((w) => w.id === id)
   // older URLs: ?wave=crumble / ?wave=barrel, ?wave=queensR (Queens's name while it was tried next to the first one),
   // ?wave=peak (Dynamic's first name, Performance Peak)

@@ -44,7 +44,7 @@ export function rerunRide(rec, { maxSecs = 300 } = {}) {
     if ((r.mode === 'wipe' && r.wipeTimer <= 0) || p.done) { i++; break; }
   }
   const j = rec.result?.judge || { seed: 1, seen: [] };
-  const judged = scoreRide(log, { size: (W.WAVE.sizeK || 1) * W.SIZE, seed: j.seed, seen: new Set(j.seen || []) }).score;
+  const judged = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: j.seed, seen: new Set(j.seen || []) }).score;
   const e = playerEnd(p, r);
   return { judged, drift: e.drift, sameEnd: e.sameEnd, steps: i, snaps: p.snaps };
 }

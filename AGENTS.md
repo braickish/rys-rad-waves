@@ -14,7 +14,7 @@ It needs a WebGPU browser (recent Chrome/Edge, or Safari on macOS/iOS 26+).
 
 Waves (2026-11-17 names, after real waves): **Raglan** (`point`, the crumbling point; was "Mellow Point"; since 2026-12-01 a built wave off the builder's Raglan coast, see **Raglan from the builder** below), **Raglan+**
 (`raglanPlus`, Raglan with random faster sections; see below),
-**Pipe** (`reef`, the simulated barrel; was "Reef Barrel"), **Queens** (`queens`, a small longboard wave: a right, ridden regular foot; see below),
+**Pipe** (`reef`, the simulated barrel; was "Reef Barrel"), **Queens** (`queens`, a small longboard wave: a right, ridden regular foot; since 2026-12-01 a built wave off the builder's Queens reef, see **Queens from the builder** below),
 **Trestles** (`trestles`, Lower Trestles: a right that changes as you ride it; see below), **Haleiwa** (`haleiwa`, 2026-11-29,
 hidden until listed: the first wave driven by its own reef: the builder's Haleiwa preset (blocks.js HALEIWA, from the lidar;
 research/haleiwa), its right as DROP IN would hand it over (haleiwa-ride.js, regenerate with `WRITE=1 node test/haleiwa.mjs`),
@@ -68,6 +68,14 @@ the whole ride (~800 m from the Whale Bay end to the point: a wall, standing up 
 first, the full wave since the same day), is `raglan-ride.js`;
 regenerate with `WRITE=1 node test/raglan.mjs`. At the coast's size (~2.4 m breakers; RAGLAN_SCALE in raglan.js). The hand-built
 Raglan below (point.js) is still the base other waves build on (shapes, tune), no longer on the list. Research: ~/workspace/research/raglan.
+
+**Queens from the builder** (2026-12-01, the user): the listed Queens (`src/waves/queens-reef.js`, id `queens`) is a built wave off the
+builder's Queens preset (blocks.js `QUEENS`, "Start from Queens", ?preset=queens): blocks fitted to the 2013 USACE lidar of Waikiki and
+aerial imagery (a peak on the ~2 m patch ~330 m off Kuhio Beach, a long gentle right arm, a short left), 1 m 15 s from the SW. Its right,
+the whole ride (~190 m: a bowly takeoff, a soft wall at ~11 mph, a faster crumbly inside), is `queens-ride.js`; regenerate with
+`WRITE=1 node test/queens-reef.mjs`. Ridden on the longboard as before (queens.js's board, surfer, noseriding, `tune`, `white`); the
+camera and the judges keep the hand-built Queens' size (`camK` / `judgeK` 0.7, main.js / ride-check.js), the shape uses the wave's
+own (~0.26). The hand-built Queens (queens.js) kept hidden as ?wave=queensClassic. Research: ~/workspace/research/queens.
 
 **Raglan look** (2026-11-18, the user; hand-built, point.js; raglan-1.PNG / raglan-2.PNG in braickish/reference-images): its own keyframes
 (point.js `KF_RAGLAN`, blends of the shared sections): ahead of the curl the face stays steep and nearly full height a long

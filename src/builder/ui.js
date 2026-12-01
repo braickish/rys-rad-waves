@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, queensPreset, QUEENS, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -789,6 +789,13 @@ const startRaglan = () => {
   Object.assign(state.swell, RAGLAN.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true;
 };
 $('raglan').onclick = () => { startRaglan(); syncSwell(); showCoast(); showSel(); schedule(); };
+// Queens (blocks.js QUEENS: the Waikiki reef off Kuhio Beach, fitted to the lidar; the game's Queens is its right, test/queens-reef.mjs).
+// Warm water, and the longboard's slow, soft wave.
+const startQueens = () => {
+  state.coast = structuredClone(QUEENS.coast); state.blocks = queensPreset(); state.sel = null; state.water = 78;
+  Object.assign(state.swell, QUEENS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
+};
+$('queens').onclick = () => { startQueens(); syncSwell(); showCoast(); showSel(); schedule(); };
 $('reset').onclick = () => { state.coast = reefCoast(); showCoast(); state.blocks = dynamicPreset(); state.sel = null; state.dirty = true; showSel(); schedule(); };
 $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = true; showSel(); schedule(); };
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
@@ -802,6 +809,7 @@ if (new URLSearchParams(location.search).get('preset') === 'stacked') { state.co
 if (new URLSearchParams(location.search).get('preset') === 'pipeline') startPipeline(); // (?preset=pipeline: testing)
 if (new URLSearchParams(location.search).get('preset') === 'haleiwa') startHaleiwa(); // (?preset=haleiwa)
 if (new URLSearchParams(location.search).get('preset') === 'raglan') startRaglan(); // (?preset=raglan)
+if (new URLSearchParams(location.search).get('preset') === 'queens') startQueens(); // (?preset=queens)
 if (new URLSearchParams(location.search).get('preset') === 'beach') { state.coast = defaultCoast(); state.coast.face = 20; state.blocks = beachPreset(); state.swell.T = 12; syncSwell(); } // (?preset=beach: testing)
 { const q = new URLSearchParams(location.search).get('loop'); if (q) { state.loop.on = true; state.loop.side = q === 'left' ? 'left' : 'right'; } } // (?loop=right|left: start looped, for testing)
 syncSwell();

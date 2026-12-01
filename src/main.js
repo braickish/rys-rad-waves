@@ -599,7 +599,7 @@ function showReplayEnd(s) {
   if (recap) { player = null; recap.rideEnded(); return; } // (a recap: on to its next wave; a recap's video goes on too)
   if (vid) { player = null; $('replay-badge').hidden = true; vid.ending = true; return; } // (making a video: this frame is its last, tick finishes it)
   const rec = player.rec, e = playerEnd(player, rider), j = rec.result?.judge || { seed: 1, seen: [] };
-  const judged = scoreRide(rideLog, { size: (WAVE.sizeK || 1) * SIZE, seed: j.seed, seen: new Set(j.seen) }).score;
+  const judged = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: j.seed, seen: new Set(j.seen) }).score;
   const was = rec.result || {};
   const same = e.sameEnd && s === was.score && judged === was.judged?.score;
   window.__replayResult = { same, score: s, recorded: was.score, judged, recordedJudged: was.judged?.score, drift: e.drift, snaps: player.snaps, steps: e.steps };
@@ -956,7 +956,7 @@ function startOrRestart() {
 // The score sheet after a judged wave: the maneuvers in the judges' shorthand, the five scores (the high and low struck out),
 // the result and its grade, and the heat so far (best two waves).
 function showScoreSheet(judge, counted = true) {
-  const res = scoreRide(rideLog, { size: (WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: heat.seen });
+  const res = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: heat.seen });
   for (const it of res.items) heat.seen.add(it.key);
   heat.scores.push(res.score);
   const n = heat.scores.length, h = heatTotal(heat.scores), f2 = (x) => x.toFixed(2);
@@ -1230,7 +1230,7 @@ function updateCamera(dt) {
     // user: it was 25% closer, and you lost the view of the shoulder).
     const portrait = aspectNow < 1;
     const near = portrait ? 1.3 : 1;
-    const g = WAVE.sizeK || 1; // (further out for a bigger wave: ?size)
+    const g = WAVE.camK || WAVE.sizeK || 1; // (further out for a bigger wave: ?size) (camK: a built wave's camera as its hand-built one had it: Queens)
     // (a section coming up, wave.js sectionAhead: the camera slides down the line and looks further ahead, so you see more
     // of the shoulder it's on; the user, 2026-11-29)
     // It swings round behind the surfer, still out on the flats (the user, 2026-11-29: sliding sideways lost the surfer off
@@ -1543,7 +1543,7 @@ async function main() {
         const s = Math.round(score);
         // (the recording: the points, and the judged score with the context the sheet scores it in, so a replay can check both)
         const judge = { seed: H ? judgeSeed(H.seed, heatYou(H).waves.length) : heat.scores.length + 1, seen: [...heat.seen] };
-        const jr = scoreRide(rideLog, { size: (WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: new Set(judge.seen) });
+        const jr = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: new Set(judge.seen) });
         lastRecording = window.__replay = finishRecording(recording, rider, { score: s, judged: { score: jr.score }, judge, mode: rider.mode, reason: rider.wipeReason, time: +rideTime.toFixed(2) });
         recording = null;
         showReplayButtons();

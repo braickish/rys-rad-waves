@@ -48,7 +48,7 @@ function play({ wave, built = null, seed, n, input, player = null, record = fals
     if (r.mode === 'wipe' && r.wipeTimer <= 0) { i++; break; }
     if (player && player.done) { i++; break; }
   }
-  const judged = scoreRide(log, { size: (W.WAVE.sizeK || 1) * W.SIZE, seed: 1 });
+  const judged = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: 1 });
   if (rec) finishRecording(rec, r, { judged: { score: judged.score }, mode: r.mode, reason: r.wipeReason, time: i * dt });
   return { steps: i, r, rec, judged: judged.score, trace: JSON.stringify(trace), end: JSON.stringify([r.xs, r.t, r.speed, r.phi, r.mode]) };
 }

@@ -40,7 +40,7 @@ function ride(heatSeed, waveNo, style) {
     if (r.mode === 'wipe' && r.wipeTimer <= 0) break;
   }
   const judge = { seed: judgeSeed(heatSeed, waveNo - 1), seen: [] };
-  const score = scoreRide(log, { size: (W.WAVE.sizeK || 1) * W.SIZE, seed: judge.seed, seen: new Set() }).score;
+  const score = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: judge.seed, seen: new Set() }).score;
   finishRecording(rec, r, { score: 0, judged: { score }, judge });
   return { text: encodeRecording(rec), score };
 }

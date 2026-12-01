@@ -42,7 +42,7 @@ function ride(pseed, maxSecs = 40, n = S.SEA.n) {
     if (r.mode === 'wipe' && r.wipeTimer <= 0) break;
   }
   trace.push([r.xs, r.t, r.speed, r.phi, r.mode, r.wipeReason || '']);
-  const res = scoreRide(log, { size: (W.WAVE.sizeK || 1) * W.SIZE, seed: n + 1 });
+  const res = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: n + 1 });
   return { steps: i, secs: i * dt, trace: JSON.stringify(trace), score: res.score };
 }
 const same = (a, b) => a.steps === b.steps && a.trace === b.trace && a.score === b.score;

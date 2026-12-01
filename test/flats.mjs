@@ -42,7 +42,11 @@ for (const def of [...WAVES, ...HIDDEN]) {
   W.SHAPES.forEach((_, i) => {
    for (const ramp of period ? [false, true] : [false]) {
     W.WAVE.period = ramp ? period : 0;
-    const tol = ramp ? SETTLE : TOL, tag = ramp ? ' (with the run-out: settles at most ' + SETTLE + ')' : '';
+    // (the run-out follows the swell's period, not the wave's size (wave.js runOut: ~T sqrt(g h)), so at scale 1 a small wave's is
+    // relatively longer and settles further: held to the same SETTLE in metres as drawn, at its own scale (Queens from the builder,
+    // ~1 m breakers at scale ~0.33, 2026-12-01: 0.08 here, ~2.6 cm in the water); a wave at scale 1 or bigger as before)
+    const settle = SETTLE / Math.min(1, W.WAVE.scale || 1);
+    const tol = ramp ? settle : TOL, tag = ramp ? ' (with the run-out: settles at most ' + settle.toFixed(2) + ')' : '';
     let worst = { d: 0 };
     for (let z = 6; z <= 14; z += 1) {
       const seen = [];

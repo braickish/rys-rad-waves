@@ -249,3 +249,28 @@ export const RAGLAN = {
   swell: { H: 3, T: 16, dir: -40 },
 };
 export const raglanPreset = () => []; // (no blocks: the coast's boulder bank is the reef)
+
+// Queens (the user, 2026-12-01: Queens backed by the builder, as Raglan). Laid out from the 2013 USACE lidar of Waikiki
+// (research/queens: tiles 4QFJ1950-2353; frame origin on the waterline off Kuhio Beach, 21.2744 N 157.8263 W, offshore bearing 215,
+// a + toward Canoes (NW), - toward the Kuhio wall and the Kapahulu groin (SE); x' = 1250 - n, y' = 520 + a) and the aerial
+// imagery: a shallow (~2 m) patch of reef ~330 m off the beach, where the surfers sit in the photo, falling away to 3-4 m
+// seaward, a deeper (3-5 m) pocket toward the wall, an inside reef flat (1-2 m) toward the beach. The guides: a peak with a short,
+// shouldering left and a longer, soft but bowly right that pushes, backs off, then builds over the inside reef and runs fast
+// down the line; best on a S-SW swell, waist to head high. The raw lidar breaks in scattered pieces in this model (as Haleiwa's),
+// so it's blocks fitted to it, tuned by a search (research/queens search.mjs, scored across the swell's direction 10 deg either
+// way): a peak on the patch (1:10, its top ~2.4 m down) with a long, gentle (1:18) 60 deg right arm and a short left, the beach
+// traced from the photo, a flat (1:67) shore. On 1 m 15 s straight in (SW): a ~200 m right from a bowly takeoff (~7 mph) over a
+// soft wall at 10-12 mph to a fast, crumbly inside (~17 mph), breakers ~1.5 m shrinking to ~0.7, and a ~60 m left; smaller waves
+// reform on the inside reef by the wall (test/queens-reef.mjs).
+export const QUEENS = {
+  coast: { face: 67, pts: [[1050, -90], [1070, 40], [1110, 184], [1170, 368], [1210, 552], [1210, 736], [1200, 856], [1180, 1000], [1160, 1130]] },
+  swell: { H: 1, T: 15, dir: 0 },
+  peak: { x: 910, y: 600, depth: 0.8, slope: '1:10', right: { angle: 60, length: 280, slope: '1:18' }, left: { angle: 60, length: 100, slope: '1:10' } },
+  extra: [{ type: 'pinnacle', x: 1010, y: 420, depth: 0.6 }], // (a bommie on the inside reef, toward the wall)
+};
+export function queensPreset(P = QUEENS) {
+  const k = P.peak, common = { depth: k.depth };
+  const pk = Object.assign(newBlock('peak', k.x, k.y), common, { slope: k.slope, angleR: k.right.angle, angleL: k.left.angle });
+  const arms = [[-1, k.right], [1, k.left]].map(([side, a]) => Object.assign(newBlock('arm', k.x, k.y), { side, ...a }, common));
+  return [pk, ...arms, ...P.extra.map((e) => Object.assign(newBlock(e.type, e.x, e.y), e))];
+}
