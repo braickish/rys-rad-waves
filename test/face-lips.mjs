@@ -109,7 +109,8 @@ check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the
       if (twin) extra.push((twin.speed - r.speed) / dt * 2.237);
       if (r.mode === 'surf' && !r.tube) { const sb = W.slice(r.xs); W.FACE_LIP.on = 0; const sp = W.slice(r.xs); W.FACE_LIP.on = 1; const onB = distTo(sb, r.pos[2], r.pos[1]), onP = distTo(sp, r.pos[2], r.pos[1]); if (onP > 0.04) sits.push(onB); }
     }
-    if (r.mode === 'wipe' && i * dt - lastLip < 1) wipedNear = true;
+    // (a fall: not the ride ending at the end of the wave, a step off or dive whatever's under you then)
+    if (r.mode === 'wipe' && !r.events.some((e) => e.type === 'wipe' && e.ended) && !/end of the wave|closed out/.test(r.wipeReason) && i * dt - lastLip < 1) wipedNear = true;
     if (r.mode === 'wipe' || r.stepOff) break;
   }
   rides.push(`${(i * dt).toFixed(0)} s`);

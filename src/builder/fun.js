@@ -122,6 +122,14 @@ export function funPayload(data) {
     P.forEach((p) => { p.H = mid * Math.exp(a * Math.tanh(Math.log(Math.max(0.05, p.H) / mid) / a)); });
     const hv = limitRate(P.map((p) => p.H), P, FUN.sizeRate * mid, P.map((p) => p.peel));
     P.forEach((p, i) => { p.H = +hv[i].toFixed(2); });
+    // (the wave on its way in (a v2 payload's a0-a4, shares of the breaker there; wave.js approachRatio) keeps its own height:
+    // it's the swell, not the breaker Fun tamed. Shares of the raw breaker against the tamed one drew the wall ahead too low where
+    // Fun cut a big breaker down, and back up where that eased off: on Haleiwa's peak (3.6 m tamed to 3.0) the wall ahead
+    // sagged ~15% just ahead of the curl and stood up again 20 m on, a bump (the user, 2026-11-30))
+    P.forEach((p, i) => {
+      const raw = data.profile[i].H, k = raw > 0 && p.H > 0 ? raw / p.H : 1;
+      if (k !== 1) for (let j = 0; j < 5; j++) if (p['a' + j] != null) p['a' + j] = +(p['a' + j] * k).toFixed(3);
+    });
   }
   // step 5: clear shape zones
   if (u) { P.forEach((p) => { p.u = snapKind(p.u); }); barrelRules(P); }

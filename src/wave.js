@@ -817,24 +817,37 @@ const smooth = (f) => f * f * (3 - 2 * f);
 // only (they have a swell; one without, an old link, holds SHOULDER_NO_SWELL, a typical one).
 export const SHOULDER_NEAR = 0.85, SHOULDER_EASE = 100, SHOULDER_FROM = 60, SHOULDER_LEN = 180, SHOULDER_NO_SWELL = 0.5;
 const _crest0 = new WeakMap(), _w0 = new Float64Array(NP * 2), _hold = new WeakMap();
-function crestAtCurl(KF) { let c = _crest0.get(KF); if (c == null) { kfPoints(KF, 0, _w0, 1, true); c = _w0[I.CREST * 2 + 1] - _w0[I.TROUGH * 2 + 1]; _crest0.set(KF, c); } return c; }
+// (heights to the top of the water, the highest point: on a barrel's stages that's the lip, above the crest point, and the
+// crest point alone held the wall ahead short of the shape drawn, ~0.1 m mid barrel-to-section)
+const topOf = (p) => { let m = -Infinity; for (let q = 0; q < NP; q++) m = Math.max(m, p[q * 2 + 1]); return m - p[I.TROUGH * 2 + 1]; };
+function crestAtCurl(KF) { let c = _crest0.get(KF); if (c == null) { kfPoints(KF, 0, _w0, 1, true); c = topOf(_w0); _crest0.set(KF, c); } return c; }
 const _ws = new Float64Array(NP * 2);
-function stageHeight(KF, s) { kfPoints(KF, s, _ws, 1, true); return _ws[I.CREST * 2 + 1] - _ws[I.TROUGH * 2 + 1]; }
+function stageHeight(KF, s) { kfPoints(KF, s, _ws, 1, true); return topOf(_ws); }
 // (the earliest stage, going back from the curl, at which a shape still stands `ratio` of its height at the curl: from a table
-// of the lowest it has stood going back, every HOLD_STEP of phase to its first keyframe, made once per shape)
+// of the lowest it has stood going back, every HOLD_STEP of phase to its first keyframe, made once per shape. Between two shape
+// sets (u part way, wave.js shapeSet), the stage is found on the blend itself, its heights and its height at the curl blended as
+// its points are: averaging the two sets' own stages instead (the user, 2026-11-30: a bump just ahead of the curl at Haleiwa's
+// start, where its barrel hands over to the steep section) drew the blend at a stage where the barrel, which stands up late,
+// was still small: the wall sagged ~0.2 m mid-handover and stood up again past it.)
 const HOLD_STEP = 0.02;
-function holdStage(KF, ratio) {
+function holdTable(KF) {
   let T = _hold.get(KF);
   if (!T) {
     const n = Math.ceil(-KF[0].s / HOLD_STEP) + 1, lo = new Float64Array(n); let m = Infinity;
     for (let j = 0; j < n; j++) { m = Math.min(m, stageHeight(KF, -j * HOLD_STEP)); lo[j] = m; }
     _hold.set(KF, (T = lo));
   }
-  const want = ratio * crestAtCurl(KF);
-  if (T[0] < want) return 0;
-  let a = 0, b = T.length - 1; if (T[b] >= want) return -b * HOLD_STEP;
-  while (b - a > 1) { const c = (a + b) >> 1; if (T[c] >= want) a = c; else b = c; } // (T[a] >= want > T[b])
-  return -(a + (T[a] - want) / Math.max(1e-6, T[a] - T[b])) * HOLD_STEP;
+  return T;
+}
+function holdStage(KFa, KFb, w, ratio) {
+  const A = holdTable(KFa), B = w > 0 ? holdTable(KFb) : A, n = Math.max(A.length, B.length);
+  const lo = (j) => A[Math.min(j, A.length - 1)] * (1 - w) + B[Math.min(j, B.length - 1)] * w; // (non-increasing in j, as both are)
+  const want = ratio * (crestAtCurl(KFa) * (1 - w) + (w > 0 ? crestAtCurl(KFb) * w : 0));
+  if (lo(0) < want) return 0;
+  let a = 0, b = n - 1; if (lo(b) >= want) return -b * HOLD_STEP;
+  while (b - a > 1) { const c = (a + b) >> 1; if (lo(c) >= want) a = c; else b = c; } // (lo(a) >= want > lo(b))
+  const la = lo(a), lb = lo(b);
+  return -(a + (la - want) / Math.max(1e-6, la - lb)) * HOLD_STEP;
 }
 // The shoulder's real height (plans/2026-11-30-builder-wave-detail.md step 3a; v2 payloads): a spot ahead of the curl hasn't
 // broken yet; it breaks when the curl gets there (less a section's lead), and until then the wave there is still that long times
@@ -868,7 +881,7 @@ function wallAheadPhase(xs, s) {
     ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, xs / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (xs - SHOULDER_FROM) / SHOULDER_LEN))));
   }
   const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
-  const sh = w > 1e-4 ? holdStage(SHAPES[i], ratio) * (1 - w) + holdStage(SHAPES[i + 1], ratio) * w : holdStage(SHAPES[i], ratio);
+  const sh = w > 1e-4 ? holdStage(SHAPES[i], SHAPES[i + 1], w, ratio) : holdStage(SHAPES[i], SHAPES[i], 0, ratio);
   const soft = 0.15, g = sh - s;
   return g <= -soft ? s : g >= soft ? sh : s + (g + soft) * (g + soft) / (4 * soft);
 }
