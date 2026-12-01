@@ -194,6 +194,10 @@ export function surferObjects(pose, rider, info, dt) {
   // 2026-11-30: "like you aren't rotating through center"): the board turned about its own middle, ~0.3 m ahead of your hips,
   // so you orbited a circle 0.6 m across. Each frame the board moves by however far the turn would carry your middle, held
   // through the air, easing back out once you've landed (~0.3 s). Drawing only.
+  // The board level in the air (the user, 2026-11-30: its nose came up, "like the stall position"): the heading's own pitch
+  // (up off the lip, down coming in, rider.js stepAir) taken out as you leave the water, and back as you land (~0.1 s each way).
+  pose.airLevel = (pose.airLevel || 0) + ((rider.mode === 'air' && !rider.overTheBack ? 1 : 0) - (pose.airLevel || 0)) * (1 - Math.exp(-dt * 14));
+  if (pose.airLevel > 0.001) { const lv = v3.rej(f, [0, 1, 0]); if (v3.len(lv) > 0.1) f = v3.norm(lerp3(f, v3.norm(lv), pose.airLevel)); }
   const stMid = (boardShape().stance[0] + boardShape().stance[1]) / 2; // (your middle along the board, m from its middle: behind it)
   if (rider.mode === 'air' && !rider.overTheBack) {
     if (pose.airF) pose.airOff = v3.add(pose.airOff || [0, 0, 0], v3.mul(v3.sub(pose.airF, f), stMid));
@@ -241,7 +245,10 @@ export function surferObjects(pose, rider, info, dt) {
   const sAir = flying ? rider.vel[1] / pose.airVy0 : 0;
   const aStretch = flying ? sstepS(0.4, 0.8, sAir) : 0;
   const aFlip = flying ? sstepS(0.5, 3, Math.abs(rider.flipRate || 0)) : 0; // (turning over: tucked up tight)
-  const aTuck = flying ? Math.max(aFlip, sstepS(0.75, 0.3, sAir) * (1 - sstepS(-0.1, -0.5, sAir))) : 0;
+  // (a flip: crouched right down, both hands on the rails, opening back up as you stop turning over; eased, ~0.1 s)
+  pose.grab = (pose.grab || 0) + (aFlip - (pose.grab || 0)) * (1 - Math.exp(-dt * 12));
+  const aGrab = flying ? pose.grab : 0;
+  const aTuck = flying ? Math.max(aGrab, sstepS(0.75, 0.3, sAir) * (1 - sstepS(-0.1, -0.5, sAir))) * (1 - aGrab) + aGrab : 0;
   const aReach = flying ? sstepS(-0.1, -0.5, sAir) : 0;
   const aLand = rider.mode === 'surf' ? 1 - sstepS(0.12, 0.5, pose.landAge) : 0;
   // Rail roll: in a hard turn the board banks onto its inside rail. Harder
@@ -297,7 +304,8 @@ export function surferObjects(pose, rider, info, dt) {
   const dip0 = rider.mode === 'surf' ? 0.32 * (rider.noseRisk || 0) : 0;
   // Coming down from an air the nose drops toward the water (air-4/5 in the references), smoothed so it eases
   // back level through the landing.
-  pose.airPitch = (pose.airPitch || 0) + (0.2 * aReach - (pose.airPitch || 0)) * (1 - Math.exp(-dt * 8));
+  // (now 0: the board stays level through the air, the user, 2026-11-30; kept as the easing for anything left over)
+  pose.airPitch = (pose.airPitch || 0) + (0 - (pose.airPitch || 0)) * (1 - Math.exp(-dt * 8));
   const dip = dip0 + pose.airPitch;
   if (dip > 0) { bf = v3.norm(rotateAbout(f, Lb, dip)); ub = v3.norm(rotateAbout(ub, Lb, dip)); } // (+: nose down, tail up)
   // Pivoting (pivot-turn.jpg in braickish/reference-images): her weight right back sinks the
@@ -385,7 +393,9 @@ export function surferObjects(pose, rider, info, dt) {
   const B = add(p, v3.mul(u, 0.06 + railLift), tipUp); // top of the board
   // Body axis: between board-normal and world-up, leaned into the turn.
   const upK = so >= 0 ? sstepS(0, 0.4, so) : 0; // (stepping off: rising to upright over the first moment of the glide)
-  const up0 = v3.norm(add(v3.mul(u, 0.5 * (1 - upK)), [0, 0.5 + 0.5 * upK, 0]));
+  // (flipping: the body stands on the board whichever way up it is: half world up, upside down, cancelled out and laid you flat)
+  pose.flipBody = (pose.flipBody || 0) + ((flipA ? 1 : 0) - (pose.flipBody || 0)) * (1 - Math.exp(-dt * 12));
+  const up0 = v3.norm(lerp3(add(v3.mul(u, 0.5 * (1 - upK)), [0, 0.5 + 0.5 * upK, 0]), u, pose.flipBody));
   const bodyUp = v3.norm(rotateAbout(up0, f, -lean));
   // Facing: toward the wave (toe side), opened up toward the nose a bit, so
   // the surfer looks where they're going.
@@ -487,7 +497,7 @@ export function surferObjects(pose, rider, info, dt) {
   const mid = (st[0] + st[1]) / 2;
   // Hips drop and slide back over the heels as the knees bend.
   // (deep in the barrel the hips sink further, and leaning onto the front foot moves them forward)
-  const hipH = (0.92 - 0.44 * knee - 0.1 * deep - 0.08 * tt - 0.12 * dk - 0.15 * hdB - 0.1 * lb) * (1 - 0.4 * tuck) * (1 - 0.22 * aTuck); // (an air's tuck: knees up toward the chest; a backside hand-drag stall squats lower)
+  const hipH = (0.92 - 0.44 * knee - 0.1 * deep - 0.08 * tt - 0.12 * dk - 0.15 * hdB - 0.1 * lb) * (1 - 0.4 * tuck) * (1 - 0.22 * aTuck) * (1 - 0.25 * aGrab); // (a flip's grab: right down over the board) // (an air's tuck: knees up toward the chest; a backside hand-drag stall squats lower)
   // (a backside bottom turn: weight forward over a deeper-bent front knee, the hips eased forward and down toward the front
   // foot through the wind-up; the user, 2026-11-28)
   const bsKnee = fs < 0 && rider.mode === 'surf' ? windup * (1 - deep) * BACK_FRONT_KNEE : 0;
@@ -667,6 +677,13 @@ export function surferObjects(pose, rider, info, dt) {
     handFront = lerp3(handFront, at(shFront, 0.3, -0.4, 0.2), aStretch);
     handBack = lerp3(handBack, at(shBack, -0.25, 0.4, 0), aLand);
     handFront = lerp3(handFront, at(shFront, 0.35, -0.2, 0.3), aLand);
+    // A flip's grab (the user, 2026-11-30): both rails, the back hand on the toe rail between the feet, the front hand on
+    // the heel rail by the front foot.
+    if (aGrab > 0.01) {
+      const rail = (x, toe) => add(B, v3.mul(bf, x), v3.mul(Tb, (toe ? 1 : -1) * 0.2), v3.mul(ub, 0.02));
+      handBack = lerp3(handBack, rail(mid, true), aGrab);
+      handFront = lerp3(handFront, rail(st[1] + 0.12, false), aGrab);
+    }
   }
   if (tuck > 0) {
     // arms wrapped round the shins
