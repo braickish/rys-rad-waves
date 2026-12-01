@@ -218,7 +218,10 @@ for (const [mode, data] of Object.entries(payloads)) {
     const u = W.shapeU(r.xs);
     // trim mid-face, slowing (back foot) once the barrel section comes, so the curl catches up
     const near = (W.RIDGE.c % 200) > 60 && (W.RIDGE.c % 200) < 140;
-    R.stepRider(r, { aim: [1, Math.max(-0.6, Math.min(0.6, 3 * (0.45 - r.height)))], walk: 0 }, dt);
+    // (low on the face, and level once there while it waits for the curl: the barrel picks up a rider facing along or up the face.
+    // Holding 45% up aimed ~20 deg down, it never got in mid-section, only by chance where the barrel ended, the lip hitting it
+    // 0.03 s later (2026-11-30, when barrel ends began to collapse into whitewater and that chance went))
+    R.stepRider(r, { aim: [1, Math.max(near && r.height < 0.45 ? 0 : -0.6, Math.min(0.6, 3 * (0.35 - r.height)))], walk: 0 }, dt);
     if (near && !r.tube && r.xs > -1.2) r.speed *= 0.995; // (until it is in under the lip: stopping 1 m ahead it sat right at the curl, a hair short of the tube, and got in only by chance)
     for (const e of r.events) { if (e.type === 'barrelEnter') entered++; if (e.type === 'barrelExit') exited++; }
     if (r.tube && W.tubeAt(r.xs) < 0.3) inTubeOutside++;

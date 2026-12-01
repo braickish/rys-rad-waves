@@ -13,7 +13,7 @@ import { funPayload } from '../builder/fun.js';
 import { unpackBuilt } from './built-link.js';
 // (the wave model's shape state and tubeAt, handed over by wave.js once it has them: importing wave.js here would loop,
 // since it loads the wave list, which loads this)
-export const env = { SHAPE: { a: 0 }, tubeAt: () => 0, setTube: (a) => (a === 3 ? 1 : 0) };
+export const env = { SHAPE: { a: 0 }, tubeAt: () => 0, setTube: (a) => (a === 3 ? 1 : 0), barrelEnd: () => 0 };
 
 // The barrel end of the scale (plan step 7): Pipe's classic hand-built barrel (KF_PIPE: the wall stands up, the lip throws
 // into a round tube), scaled to the height of Raglan+'s section shape so blending toward it changes the shape, not the size.
@@ -77,6 +77,9 @@ const wave = {
   // (the GPU table is built one shape set at a time: the tube set takes Pipe's foam and glow)
   // (by how much tube the set is: the half-barrel sets between, wave.js SET_TUBE)
   foamVisual: (s, t, xs) => { const k = wave.sizeK || 1, w = env.setTube(env.SHAPE.a); return raglanPlus.foamVisual(s, t, xs / k) * (1 - w) + (w > 0 ? reef.foamVisual(s, t, xs / k) * w : 0); }, // (lengths along the wave by size)
+  // (where the lip lands: whitewater bursting up, as Pipe's, where it barrels; and where a barrel ends, its lip landing right
+  // behind the curl as the reef gives out (wave.js barrelEnd), the burst of the barrel collapsing into whitewater)
+  lipImpact: (s, xs) => (xs === undefined ? 0 : reef.lipImpact(s) * Math.min(1, Math.max(env.tubeAt(xs), env.barrelEnd(xs)))),
   thin: (s, t) => { const w = env.setTube(env.SHAPE.a); return raglanPlus.thin(s, t) * (1 - w) + (w > 0 ? reef.thin(s, t) * w : 0); },
   tune: {
     ...raglanPlus.tune,

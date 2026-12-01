@@ -21,7 +21,7 @@
 //  - Turning back into the whitewater, high, turning as you hit: rebound.
 //    Sit in the foam too long and it takes you.
 
-import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP } from './wave.js';
+import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -194,6 +194,7 @@ const RIDER_TUNE = {
   // diagonally (under `snapUp`) is a floater; steeper, a crumble is a lip (snaps, vertical snaps, airs as on clean water) and a
   // section is the whitewater (a steep turn off it a re-entry, else a floater).
   crumbleLen: 8,
+  barrelEndOut: 0.3, // (where a barrel's end puts the water more than this far ahead in its stages, it spits you out: checkHazards)
   vertSnapLine: 0.9, // held this far below the top (t): higher than a snap (`snapLine`), right up under the lip
   vertSnapExit: 1.5, // ends pointing this far down (rad, ~86 deg: at the beach), not ~70 deg down the line as a snap
   vertSnapSwing: 10, // swings round a little slower than a snap (rad/s): ~0.3 s from straight up to the beach
@@ -2005,6 +2006,13 @@ function checkHazards(r, dt) {
       r.tube = null; r.inBarrel = false; r.barrelTime = 0; return;
     }
     if (!r.tube && here < 0.5) { r.inBarrel = false; r.curtainSide = null; return; }
+    // (where a barrel ends, collapsing into whitewater right behind the curl (wave.js BARREL_END; the user, 2026-11-30): it spits you
+    // out into the ball of whitewater, the barrel over, rather than its lip landing on you in the pocket. No curtain to hit, no tube
+    // to enter; the whitewater's own rules from here)
+    if (barrelEndLeadMax(r.xs) > TUNE.barrelEndOut) {
+      if (r.tube) { r.events.push({ type: 'barrelExit', time: r.tube.time, depth: r.tube.depth, avgDepth: r.tube.depthSum / Math.max(r.tube.time, 1e-3) }); r.tube = null; r.barrelTime = 0; }
+      r.inBarrel = false; r.curtainSide = null; return;
+    }
   }
   // (through the lip's curtain: crossing it, either way, is a wipeout; above)
   const side = curtainSide(r), was = r.curtainSide;

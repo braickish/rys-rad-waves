@@ -265,7 +265,15 @@ export function sizeAt(xs) {
 // curl ages (phase 1.3 -> 3; controlPoints). The GPU's water gets this too (mesh.js slicePhases), so what you see matches.
 export function sizeFor(xs, s) {
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
-  return 1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm));
+  return (1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm))) * (1 + BARREL_END.ball * barrelBall(xs, s));
+}
+// (a barrel's end, collapsing (BARREL_END, below), as a ball of whitewater: as its lip comes down (phase 0.7 -> 1.5) the water
+// there is drawn and ridden bigger, so the heap stands about as tall as the lip did (the barrel's bore stands ~1.1 m below its
+// lip: landing right behind the curl that was a cliff down from it), then it shrinks back as it ages (phase 2.2 -> 5.7))
+function barrelBall(xs, s) {
+  if (!(s > 0.7) || !WAVE.built) return 0;
+  const g = barrelEndAt(RIDGE.c + xs); if (!(g > 0)) return 0;
+  return smooth(Math.min(1, g / BARREL_END.full)) * smooth(Math.min(1, (s - 0.7) / 0.8)) * (1 - smooth(Math.min(1, Math.max(0, (s - 2.2) / 3.5))));
 }
 // How steep the face stands within its shape (plans/2026-11-30-builder-wave-detail.md step 1b): the builder's shape scale `u`
 // picks the shape from how hard the wave breaks (Iribarren xi, averaged over +-20 m, and Fun snaps it to the nearest kind); a
@@ -781,6 +789,7 @@ export function phaseAt(xs) {
   if (WAVE.bar) {
     s = barPhase(xs); // (a wave with a bar: the time since it broke there, from the simulation's break map)
   } else s = behindDist(xs) / (WAVE.phase.behind + (WAVE.phase.ahead - WAVE.phase.behind) * k) + earlyPhase(xs);
+  if (s > 0 && WAVE.built) s += barrelEndLead(RIDGE.c + xs, s); // (a barrel's end collapses: below)
   // Optionally the broken wave behind lasts longer: past phase `farFrom` it
   // changes `behindFar` m per phase instead of `behind`, eased in smoothly
   // over ±0.3 so there's no crease.
@@ -800,6 +809,53 @@ export function phaseAt(xs) {
 }
 
 const smooth = (f) => f * f * (3 - 2 * f);
+
+// Where a barrel ends along the reef (the user, 2026-11-30: from barrel to more crumbly "it looks like the lip goes in reverse";
+// make it collapse into a big whitewater ball). Along a stretch where the shape scale falls from the barrel (u 3) toward the
+// section (2), each spot's shape is a smaller half-barrel, its thrown lip tucked in under the crest (wave.js withHalfTubes), so
+// as the curl runs down it the lip seen at the curl shrinks back into the wave. A barrel that's losing its reef doesn't shrink,
+// it closes: so there each spot, once the curl has passed, goes through its stages faster by how much of the barrel behind it
+// it has lost (g, 0-1: the tube in the shape the stretch fell from (uTop) less its own, tube = u - 2 within 0-1), the lip landing
+// right behind the curl, white water where the shrinking lips were. Its stages jump ahead by up to `lead` x g' (g' = g eased in,
+// full from `full`) over the first `rise` of phase (the lip landing ~`rise` after the curl has passed), then it holds there as
+// whitewater, its stages going at half pace or slower until it's back in step (the ahead easing off over `back` x lead of phase):
+// the collapse lasts, a big ball of whitewater, rather than racing on through the whitewater's stages. Past the stretch, where the
+// shape holds, uTop eases down to it over `fade` m (x the wave's size), so it eases off along the wave. Phase, so the wave drawn
+// and ridden agree, and the foam, the spray where the lip lands (built.js lipImpact) and the tube's own collapse rules follow it.
+export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.6, fade: 8, dx: 0.5, ball: 0.35 };
+// (how far ahead in its stages a spot `s` after the curl passed is drawn and ridden, at X along the reef)
+function barrelEndLead(X, s) {
+  const g = barrelEndAt(X); if (!(g > 0)) return 0;
+  const B = BARREL_END, d = B.lead * smooth(Math.min(1, g / B.full));
+  const up = smooth(Math.min(1, s / B.rise)), down = 1 - smooth(Math.min(1, Math.max(0, (s - B.hold) / (B.back * B.lead))));
+  return d * up * down; // (the way back down at most 1.5 / back of the phase's own rate: it never runs backward)
+}
+let _be = null;
+const tubeOfU = (u) => Math.min(1, Math.max(0, u - 2));
+function barrelEndAt(X) {
+  const R = WAVE.ridges; if (!WAVE.tubeScale || !R?.profile || R.profile[0].u == null) return 0;
+  const kz = WAVE.sizeK || 1, dx = BARREL_END.dx;
+  if (!_be || _be.P !== R.profile || _be.k !== kz || _be.fade !== BARREL_END.fade) {
+    // (a pass along the reef, every dx m; a loop goes round twice, its second lap read, so its seam carries over)
+    const L = R.length, n = Math.ceil((R.loop ? 2 * L : L + 120) / dx) + 1, g = new Float32Array(n), top = Math.min((WAVE.shapes || SHAPES).length - 1, 3);
+    const uAt = (x) => Math.min(top, Math.max(0, profileAt('u', x)));
+    let prev = uAt(0), uTop = prev;
+    for (let i = 0; i < n; i++) {
+      const u = uAt(i * dx);
+      if (!(u < prev - 1e-6)) uTop = Math.max(u, uTop - (uTop - u) * dx / (BARREL_END.fade * kz)); // (falling: the top holds; else it eases down)
+      g[i] = Math.max(0, tubeOfU(uTop) - tubeOfU(u)); prev = u;
+    }
+    _be = { P: R.profile, k: kz, fade: BARREL_END.fade, g, L, loop: R.loop };
+  }
+  const B = _be;
+  let x = X; if (B.loop) x = B.L + (((X % B.L) + B.L) % B.L);
+  const u = x / dx; if (u <= 0) return B.g[0];
+  const i = Math.min(B.g.length - 2, Math.floor(u)), f = Math.min(1, u - i);
+  return B.g[i] + (B.g[i + 1] - B.g[i]) * f;
+}
+export const barrelEnd = (xs) => (WAVE.built ? barrelEndAt(RIDGE.c + xs) : 0); // (for built.js: how much of a barrel's end this spot is)
+// (how far ahead in its stages a barrel's end puts this spot at most, in phase: rider.js lets the barrel go there)
+export const barrelEndLeadMax = (xs) => { const g = barrelEnd(xs); return g > 0 ? BARREL_END.lead * smooth(Math.min(1, g / BARREL_END.full)) : 0; };
 
 // The wall ahead of the curl on a built break (the user, 2026-11-26, from inside a barrel: the wall ahead fell away, half as
 // tall 30 m down the line). Ahead of the curl the wave is drawn as earlier stages of its break, and those go back to a small
@@ -1312,4 +1368,4 @@ export function segmentHit(sl, az, ay, bz, by) {
 }
 
 // (the built wave's functions need the shape state and tubeAt: handed over here, src/waves/built.js env)
-builtEnv.SHAPE = SHAPE; builtEnv.tubeAt = tubeAt; builtEnv.setTube = (a) => SET_TUBE[a] ?? 0;
+builtEnv.SHAPE = SHAPE; builtEnv.tubeAt = tubeAt; builtEnv.barrelEnd = barrelEnd; builtEnv.setTube = (a) => SET_TUBE[a] ?? 0;
