@@ -7,7 +7,7 @@ import { createRider, resetRider, stepRider, useWave, TUNE, topOfFace } from '..
 import { PEEL_SPEED, RIDGE } from '../src/wave.js';
 import { nextWave, stepSea, seedSea } from '../src/sea.js';
 const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(1);
-const waves = process.argv.length > 2 ? process.argv.slice(2) : ['point', 'reef', 'queens'];
+const waves = process.argv.length > 2 ? process.argv.slice(2) : ['point', 'pipeClassic', 'queens']; // (pipeClassic: the hand-built Pipe, where its pocket was tuned; the listed Pipe is built since 2026-12-01)
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 function hold(H, xsGoal = 3, secs = 20, policy) {

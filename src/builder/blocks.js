@@ -181,16 +181,26 @@ export function stackedPreset() {
 // 160-190 m), 15 ft breaks first out on Third Reef (steep, mostly closing out); in between it's a mess, as it is there, and a
 // more northerly swell (dir -5) turns First Reef into Backdoor. Smaller than the game's Pipe (~8 m faces): on the real reef
 // a wave that big breaks out on the outer reefs (test/pipeline.mjs).
+// 2026-12-01 (the user: Pipe as a built wave, building on this): refitted in the builder's current model (sharp reef edges, the
+// coast's floor), against aerial imagery and photos too (research/pipeline-reef: aerial/, photos/, sweep3.mjs). First Reef moved
+// ~100 m SW, onto the lidar's spurs and Wikipedia's Pipeline (21.664 N 158.054 W): a peak 90 m out (top ~2.1 m), its left arm a
+// 1:1 ledge (Pipe's: the wave jacks up off deep water onto it) and a 1:10 right (Backdoor); Second Reef (1.5x, top 5.4 m, 140 m
+// out) and Third (2.5x, top ~8-9 m, 280 m out) at the lidar's depths; a steep (1:6) beach with deep water off it, no channel. (The
+// floor beside the reefs sits ~3-5 m deeper than the lidar's shelf: on the lidar's own shelf the left was a 170 m pitching wall that
+// never quite tubed, or a 50 m tube; the deep water in front is what jacks First Reef into Pipe's barrel in this model.) On a classic
+// day (1.8 m 17 s, straight in from the NW): a ~130 m left in the barrel shapes the whole way at ~17-21 mph, then a slower inside
+// (Pipe), and a ~100 m right (Backdoor), off a peak ~100 m out; more westerly, Pipe alone; more northerly, an A-frame with Backdoor
+// as long as Pipe; bigger, it breaks further out (test/pipeline.mjs).
 export const PIPELINE = {
-  coast: { face: 12, deep: true },
-  swell: { H: 1.8, T: 15, dir: -10 }, // (a classic First Reef day)
+  coast: { face: 6, deep: true },
+  swell: { H: 1.8, T: 17, dir: 0 }, // (a classic First Reef day: a long-period NW swell)
   reefs: [
     // { x' of the peak's apex, y', size, depth, slope (the peak's), left arm { angle, length, slope }, right arm, back }
-    { x: 1170, y: 520, size: 1, depth: 0.8, slope: '1:6', left: { angle: 30, length: 150, slope: '1:6' }, right: { angle: 45, length: 212, slope: '1:6' } },
-    { x: 1100, y: 470, size: 1.5, depth: 1.2, back: 'lagoon' }, // (apex 5.4 m: the lidar's and the usual 4.5-6 m; at 0.9, 4 m, First Reef only held to ~6 ft)
-    { x: 930, y: 500, size: 2.5, depth: 0.9, back: 'lagoon' },
+    { x: 1160, y: 420, size: 1, depth: 0.7, slope: '1:10', left: { angle: 45, length: 212, slope: '1:1' }, right: { angle: 60, length: 212, slope: '1:10' } },
+    { x: 1110, y: 540, size: 1.5, depth: 1.2, back: 'lagoon' },
+    { x: 970, y: 540, size: 2.5, depth: 1.2, back: 'lagoon' },
   ],
-  extra: [{ type: 'channel', x: 820, y: 440, rot: 30, length: 400, size: 2.5, depth: 0.4 }],
+  extra: [],
 };
 export function pipelinePreset(P = PIPELINE) {
   const extra = (P.extra || []).map((e) => Object.assign(newBlock(e.type, e.x, e.y), e));

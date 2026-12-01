@@ -3,7 +3,8 @@ import point from './raglan.js'; // (Raglan, from the builder's Raglan coast sin
 import raglanPlus from './raglan-plus.js';
 import handBuilt from './point.js';
 import built from './built.js';
-import reef from './reef.js';
+import reef from './pipe-reef.js'; // (Pipe from the builder's Pipeline reef since 2026-12-01; the hand-built one, reef.js, kept hidden)
+import reefHand from './reef.js';
 import queens from './queens-reef.js'; // (Queens from the builder's Queens reef since 2026-12-01; the hand-built one, queens.js, kept hidden)
 import queensHand from './queens.js';
 import trestles from './trestles.js';
@@ -21,7 +22,8 @@ export const WAVES = [point, queens, reef, haleiwa];
 // and for the rider tests that script moves right from the drop, which a full built ride's slower Fun takeoff changes)
 const raglanClassic = { ...handBuilt, id: 'raglanClassic', name: 'Raglan (hand-built)' };
 const queensClassic = { ...queensHand, id: 'queensClassic', name: 'Queens (hand-built)' }; // (as raglanClassic)
-export const HIDDEN = [built, raglanPlus, trestles, dynamic, raglanClassic, queensClassic];
+const pipeClassic = { ...reefHand, id: 'pipeClassic', name: 'Pipe (hand-built)' }; // (as raglanClassic)
+export const HIDDEN = [built, raglanPlus, trestles, dynamic, raglanClassic, queensClassic, pipeClassic];
 export const waveById = (id) => WAVES.find((w) => w.id === id) || HIDDEN.find((w) => w.id === id)
   // older URLs: ?wave=crumble / ?wave=barrel, ?wave=queensR (Queens's name while it was tried next to the first one),
   // ?wave=peak (Dynamic's first name, Performance Peak)

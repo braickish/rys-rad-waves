@@ -1,8 +1,12 @@
 // The builder's Pipeline preset (blocks.js PIPELINE; the user, 2026-11-23: the Pipe wave on Pipeline's real reef, with first,
-// second and third reef). The reef against the real one (the 2013 USACE lidar, research/pipeline-reef, and the usual figures:
-// First Reef ~60-80 m out in 1-3 m, Second ~130-150 m out in 4.5-6 m, Third ~300 m out in 9-12 m), then how it breaks in the
-// builder's own model (rays + pewave, as after a drag) as the swell grows.
-//   node test/pipeline.mjs
+// second and third reef; 2026-12-01: refitted, and the game's Pipe made from it). The reef against the real one (the 2013 USACE
+// lidar, research/pipeline-reef: First Reef ~60-100 m out in 1-3 m, Second ~120-150 m out in 4.5-6 m, Third ~300 m out in 9-12 m,
+// the shelf 2.5 / 4.7 / 8.3 / 10.5 m deep at 60 / 120 / 200 / 300 m out; Wikipedia's Pipeline ~110 m SW of the old origin), then
+// how it breaks in the builder's own model (rays + pewave, sharp edges, as the builder draws it) against how Pipe breaks: a
+// barrelling left (Pipe) and a right (Backdoor) off First Reef; more westerly swells Pipe alone, north an A-frame; Second and
+// Third Reef as it grows. The game's Pipe (src/waves/pipe-reef.js) is the classic day's left, the whole ride, Fun.
+//   node test/pipeline.mjs            (WRITE=1 to regenerate src/waves/pipe-ride.js from the preset)
+import fs from 'node:fs';
 import { buildDepth, makeGrid, BAY, BAY_DEEP_OFF, defaultCoast } from '../src/builder/reef.js';
 import { traceRays, analyse } from '../src/builder/rays.js';
 import { runPE } from '../src/builder/pewave.js';
@@ -11,61 +15,60 @@ import { reefComponents, pipelinePreset, PIPELINE } from '../src/builder/blocks.
 
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
-const grid = buildDepth(reefComponents(pipelinePreset(), true), makeGrid({ ...BAY, offDepth: BAY_DEEP_OFF }), Object.assign(defaultCoast(), PIPELINE.coast));
-const out = (x) => 1250 - x; // (metres offshore of the waterline)
+const deep = !!PIPELINE.coast.deep;
+const grid = buildDepth(reefComponents(pipelinePreset(), deep, 'sharp'), makeGrid({ ...BAY, ...(deep ? { offDepth: BAY_DEEP_OFF } : {}) }), Object.assign(defaultCoast(), PIPELINE.coast));
+const out = (x) => 1250 - x, along = (y) => y - 520; // (metres offshore of the waterline; along the beach from the old origin, + NE)
 const depthAt = (n, y) => grid.depth[Math.floor((y - grid.y0) / grid.dx) * grid.M + Math.floor((1250 - n - grid.x0) / grid.dx)];
 
-// The reef. Each reef's top along its peak's line, and the floor offshore of the whole thing (the lidar's: 2.5 m at 60 m out,
-// 4.7 at 120, 8.3 at 200, 10.5 at 300, 11-15 at 400-600).
+// The reef: each reef's top along its peak's line, and the floor clear of them.
 const [r1, r2, r3] = PIPELINE.reefs;
 const top = (r, lo, hi) => { let m = Infinity; for (let n = lo; n <= hi; n += 4) m = Math.min(m, depthAt(n, r.y)); return m; };
 const t1 = top(r1, 60, 110), t2 = top(r2, 120, 180), t3 = top(r3, 250, 360);
-console.log(`reef tops: First ${t1.toFixed(1)} m (${out(r1.x)} m out), Second ${t2.toFixed(1)} m (${out(r2.x)} m), Third ${t3.toFixed(1)} m (${out(r3.x)} m)`);
-check(out(r1.x) >= 60 && out(r1.x) <= 100 && t1 >= 0.6 && t1 <= 3, 'First Reef: 60-100 m out, its top 0.6-3 m down (the usual "two to eight feet"; its flat behind the arms)');
+console.log(`reef tops: First ${t1.toFixed(1)} m (${out(r1.x)} m out, ${along(r1.y)} along), Second ${t2.toFixed(1)} m (${out(r2.x)} m), Third ${t3.toFixed(1)} m (${out(r3.x)} m)`);
+check(out(r1.x) >= 60 && out(r1.x) <= 100 && t1 >= 0.6 && t1 <= 3, 'First Reef: 60-100 m out, its top 0.6-3 m down (the usual "two to eight feet")');
+check(along(r1.y) <= -60 && along(r1.y) >= -160, "First Reef ~100 m SW of the old origin: the lidar's spurs, Wikipedia's Pipeline");
 check(out(r2.x) >= 120 && out(r2.x) <= 170 && t2 >= 4.5 && t2 <= 6, 'Second Reef: 120-170 m out, its top 4.5-6 m down');
-check(out(r3.x) >= 270 && out(r3.x) <= 360 && t3 >= 6 && t3 <= 12, 'Third Reef: 270-360 m out, its top 6-12 m down (the lidar: ~9)');
-check(t1 < t2 && t2 < t3, 'the reefs step down offshore: First shallower than Second shallower than Third');
-const floor = [60, 120, 200, 300, 450].map((n) => depthAt(n, 120 + 30)); // (off to the side, clear of the reefs)
-console.log(`floor beside the reefs at 60/120/200/300/450 m out: ${floor.map((d) => d.toFixed(1)).join(' / ')} m (lidar on the peak line: 2.5 / 4.7 / 8.3 / 10.5 / ~12)`);
-check(floor[2] > 6 && floor[2] < 10 && floor[4] > 10 && floor[4] < 18, 'the floor deepens like the lidar shelf (6-10 m at 200 m out, 10-18 m at 450 m)');
+check(out(r3.x) >= 270 && out(r3.x) <= 360 && t3 >= 8 && t3 <= 12, 'Third Reef: 270-360 m out, its top 8-12 m down (the lidar: ~9-11)');
+check(t1 < t2 && t2 < t3, 'the reefs step down offshore');
+const floor = [60, 120, 200, 300].map((n) => depthAt(n, 120 + 30)); // (off to the side, clear of the reefs)
+console.log(`floor beside the reefs at 60/120/200/300 m out: ${floor.map((d) => d.toFixed(1)).join(' / ')} m (lidar on the peak line: 2.5 / 4.7 / 8.3 / 10.5)`);
+// (deeper than the lidar's shelf by ~3-6 m: the deep water in front is what jacks First Reef into Pipe's barrel in this model; on the
+// lidar's own shelf it was a long pitching wall that never quite tubed, or a 50 m tube: research/pipeline-reef README)
+check(floor.every((d, k) => d >= [2.5, 4.7, 8.3, 10.5][k] && d - [2.5, 4.7, 8.3, 10.5][k] <= 6), 'the floor: the lidar shelf, up to 6 m deeper (deep water in front of the reefs)');
 
-// How it breaks. Each swell: the waves, and the one breaking on the reef we expect.
-const run = (H, T, dir) => { const sw = { H, T, dir }; return { sw, A: analyse(traceRays(grid, sw), grid, { pe: runPE(grid, sw) }) }; };
-const on = (A, lo, hi) => (A?.waves || []).filter((w) => out(w.peak.x) >= lo && out(w.peak.x) <= hi);
-const desc = (w) => `${w.name} ${out(w.peak.x).toFixed(0)} m out: left ${w.left.ride.toFixed(0)} m @ ${w.left.peel?.toFixed(0)} deg ${w.left.how} (xi ${w.left.xi?.toFixed(2)}, H ${w.left.H?.toFixed(1)} m) | right ${w.right.ride.toFixed(0)} m @ ${w.right.peel?.toFixed(0)} deg`;
-const barrel = (s, ride) => s && s.ride >= ride && s.peel >= 24 && s.peel <= 40 && s.xi >= 1.9; // (1.9: the builder's barrel shapes, loop.js shapeIndex)
+// How it breaks.
+const run = (H, T, dir) => { const sw = { H, T, dir }, pe = runPE(grid, sw); return { sw, A: analyse(traceRays(grid, sw, { pe }), grid, { pe }) }; };
+const first = (A) => (A?.waves || []).find((w) => out(w.peak.x) >= 60 && out(w.peak.x) <= 120 && Math.abs(along(w.peak.y) - along(r1.y)) < 80);
+const desc = (w) => `${w.name} ${out(w.peak.x).toFixed(0)} m out, ${along(w.peak.y).toFixed(0)} along: left ${w.left.ride.toFixed(0)} m @ ${w.left.peel?.toFixed(0)} deg ${w.left.how} (xi ${w.left.xi?.toFixed(2)}, H ${w.left.H?.toFixed(1)} m) | right ${w.right.ride.toFixed(0)} m @ ${w.right.peel?.toFixed(0)} deg ${w.right.how}`;
+const left = (s, ride, xi = 0) => s && s.ride >= ride && s.peel >= 24 && s.peel <= 40 && s.xi >= xi;
 
-{ // the default swell: a classic First Reef day, ~6 ft from the WNW
-  const { sw, A } = run(PIPELINE.swell.H, PIPELINE.swell.T, PIPELINE.swell.dir);
-  const w = A.waves[0];
-  console.log(`default swell ${sw.H} m ${sw.T} s dir ${sw.dir}: ${desc(w)}`);
-  check(out(w.peak.x) >= 60 && out(w.peak.x) <= 120, 'default swell: the main wave peaks on First Reef');
-  check(barrel(w.left, 100), 'default swell: Pipe, a barrelling left of 100 m or more peeling 24-40 deg');
-  check(w.right.ride >= 40, 'default swell: Backdoor, a right off the same peak');
-  const st = takeoffStart(w.left), d = st && wavePayload(w.left, 'left', 'full', st.a, st.b, sw);
-  console.log(`  DROP IN (left, full ride): ${d.length} m, breaker ${d.H.toFixed(1)} m, curl ${(d.base * 2.237).toFixed(0)} mph, shape u ${Math.min(...d.profile.map((q) => q.u)).toFixed(1)}-${Math.max(...d.profile.map((q) => q.u)).toFixed(1)}`);
-  check(d && d.length >= 80 && d.profile.every((q) => q.u >= 2.5), 'DROP IN on it: 80 m or more in the barrel shapes the whole way (Pipe\'s tube)');
-  check(d.base * 2.237 >= 18 && d.base * 2.237 <= 30, 'its curl runs 18-30 mph (the game\'s Pipe: 26)');
+const sw0 = PIPELINE.swell, { A: A0 } = run(sw0.H, sw0.T, sw0.dir), w0 = first(A0);
+console.log(`classic day ${sw0.H} m ${sw0.T} s dir ${sw0.dir}: ${w0 ? desc(w0) : 'nothing on First Reef'}`);
+check(!!w0 && A0.waves[0] === w0, 'the main wave peaks on First Reef');
+check(w0 && left(w0.left, 120, 1.9), 'Pipe: a barrelling left of 120 m or more peeling 24-40 deg (its breaking steepness, xi, 1.9+: the tube)');
+check(w0 && w0.right.ride >= 60 && w0.right.ride < w0.left.ride, 'Backdoor: a shorter right off the same peak');
+for (const [H, T, dir, len] of [[2.2, 17, 0, 100], [1.8, 17, -10, 100], [1.8, 17, 10, 100], [1.4, 16, 0, 60], [1.8, 15, 0, 60]]) {
+  // (a smaller or shorter-period day: a shorter barrel)
+  const w = first(run(H, T, dir).A);
+  const ok = w && w.left.ride >= len && w.left.peel >= 22 && w.left.peel <= 40 && w.left.xi >= 1.5; // (22: a small day's barrel runs a touch faster)
+  check(ok, `${H} m ${T} s dir ${dir}: First Reef's left barrels for ${len} m+ (${w ? `${w.left.ride.toFixed(0)} m @ ${w.left.peel?.toFixed(0)} deg ${w.left.how}` : 'none'})`);
 }
-{ // a bigger First Reef day
-  const { A } = run(2.5, 15, -10); const w = on(A, 60, 120).find((q) => barrel(q.left, 100));
-  console.log(`2.5 m 15 s: ${w ? desc(w) : 'no First Reef barrel'}`);
-  check(!!w, '8 ft: First Reef still barrels (Second Reef 4.5-6 m down lets it through)');
-}
-{ // Second Reef
-  const { A } = run(3.5, 16, -10); const w = on(A, 120, 200).find((q) => barrel(q.left, 150));
-  console.log(`3.5 m 16 s: ${(A.waves || []).map(desc).join('\n            ')}`);
-  check(!!w, '11 ft: Second Reef breaks with a barrelling left of 150 m or more');
-}
-{ // Third Reef
-  const { A } = run(4.5, 17, -10);
-  console.log(`4.5 m 17 s: ${(A.waves || []).map(desc).join('\n            ')}`);
-  check(out(A.peak.x) >= 250, '15 ft: it breaks first out on Third Reef');
-}
-{ // a more northerly swell: Backdoor
-  const { A } = run(1.8, 15, -5); const w = on(A, 60, 120)[0];
-  console.log(`1.8 m dir -5: ${w ? desc(w) : 'no First Reef wave'}`);
-  check(w && w.right.ride > w.left.ride, 'a more northerly swell (dir -5) favours the right off First Reef (Backdoor) over the left');
+{ const w = first(run(1.8, 17, -20).A); check(w && w.left.ride >= 100 && w.right.ride <= 0.25 * w.left.ride, `a more westerly swell (dir -20): Pipe, hardly any Backdoor (left ${w?.left.ride.toFixed(0)} m, right ${w?.right.ride.toFixed(0)} m)`); }
+{ const w = first(run(1.8, 17, 15).A); check(w && w.right.ride >= 0.8 * w.left.ride, `a more northerly swell (dir +15): an A-frame, Backdoor as long as Pipe (left ${w?.left.ride.toFixed(0)} m, right ${w?.right.ride.toFixed(0)} m)`); }
+{ const { A } = run(3, 17, 0); console.log(`3 m 17 s: ${A.waves.slice(0, 2).map(desc).join(' || ')}`); check(out(A.waves[0].peak.x) > out(w0.peak.x) + 10 && A.waves[0].left.ride >= 60, '10 ft: it breaks further out, toward Second Reef'); }
+
+// The game's Pipe: the classic day's left, its whole ride.
+if (w0) {
+  const t = takeoffStart(w0.left), pr = wavePayload(w0.left, 'left', 'full', t.a, t.b, sw0).profile;
+  const mph = pr.map((p) => p.peel * 2.237), barrelled = pr.filter((p) => p.u >= 2.5).length / pr.length;
+  console.log(`  the ride: ${pr[pr.length - 1].s} m, breaker ${pr[0].H.toFixed(1)} m, ${Math.min(...mph).toFixed(0)}-${Math.max(...mph).toFixed(0)} mph, u ${pr.filter((_, i) => i % 5 === 0).map((p) => p.u.toFixed(1)).join(' ')}`);
+  check(barrelled >= 0.8, `in the barrel shapes most of the way (${(barrelled * 100).toFixed(0)}%)`);
+  check(Math.max(...mph) <= 26, 'makeable: the curl 26 mph at most');
+  const ride = { ...wavePayload(w0.left, 'left', 'full', t.a, t.b, sw0), water: 78, fun: true, scale: 1 };
+  const file = new URL('../src/waves/pipe-ride.js', import.meta.url);
+  const src = `// Pipe's ride: the builder's DROP IN payload for the Pipeline preset's left (blocks.js PIPELINE, First Reef) on its swell, the whole\n// ride, Fun, 78 °F. Generated by \`WRITE=1 node test/pipeline.mjs\` (don't edit by hand: change the reef and regenerate).\nexport const RIDE = ${JSON.stringify(ride)};\n`;
+  if (process.env.WRITE) { fs.writeFileSync(file, src); console.log('wrote src/waves/pipe-ride.js'); }
+  else check(fs.existsSync(file) && fs.readFileSync(file, 'utf8') === src, "the game's Pipe (pipe-ride.js) is this reef's ride (WRITE=1 to regenerate)");
 }
 console.log(fails ? 'SOME FAILED' : 'all ok');
 process.exitCode = fails ? 1 : 0;

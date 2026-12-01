@@ -643,7 +643,7 @@ function toWaves() {
 // "View reef and swell settings" under the free-surf end card (the user, 2026-12-01): for a listed wave made in the builder, its
 // reef and swell in the builder, read only (builder.html?view=, ui.js VIEWS: Save as new there makes your own copy). Not in a heat
 // (it leaves the game) or a replay.
-const REEF_VIEWS = { point: 'raglan', queens: 'queens', haleiwa: 'haleiwa' };
+const REEF_VIEWS = { point: 'raglan', queens: 'queens', reef: 'pipeline', haleiwa: 'haleiwa' };
 function showReefLink() {
   const v = REEF_VIEWS[WAVE.id], a = $('over-reef');
   a.hidden = !v || !!H || !!player;

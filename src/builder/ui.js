@@ -770,10 +770,11 @@ $('beach').onclick = () => {
   state.coast = defaultCoast(); state.coast.face = 20; showCoast(); state.blocks = beachPreset(); state.sel = null;
   state.swell.T = 12; syncSwell(); state.loop.a = state.loop.b = null; state.dirty = true; showSel(); schedule();
 };
-// Pipeline (blocks.js PIPELINE: First, Second and Third Reef laid out from the lidar, on a steep beach with deep water off it)
+// Pipeline (blocks.js PIPELINE: First, Second and Third Reef laid out from the lidar, on a steep beach with deep water off it; the
+// game's Pipe is First Reef's left, test/pipeline.mjs)
 const startPipeline = () => {
-  state.coast = Object.assign(defaultCoast(), PIPELINE.coast); state.blocks = pipelinePreset(); state.sel = null;
-  Object.assign(state.swell, PIPELINE.swell); state.loop.a = state.loop.b = null; state.dirty = true;
+  state.coast = Object.assign(defaultCoast(), PIPELINE.coast); state.blocks = pipelinePreset(); state.sel = null; state.water = 78;
+  Object.assign(state.swell, PIPELINE.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true; // (the game's Pipe is its left)
 };
 $('pipeline').onclick = () => { startPipeline(); syncSwell(); showCoast(); showSel(); schedule(); };
 // Haleiwa (blocks.js HALEIWA: the V-shaped reef between the harbor channel and the west channel, laid out from the lidar; the
@@ -810,6 +811,7 @@ const VIEWS = {
   raglan: { name: 'Raglan', start: () => startRaglan() },
   queens: { name: 'Queens', start: () => startQueens() },
   haleiwa: { name: 'Haleiwa', start: () => startHaleiwa(), scale: 1.085 }, // (the game's Haleiwa, a foot bigger than the reef's ride: waves/haleiwa.js HALEIWA_SCALE)
+  pipeline: { name: 'Pipe', start: () => startPipeline(), scale: 1.6 }, // (the game's Pipe, x1.6 the reef's ride: waves/pipe-reef.js PIPE_SCALE)
 };
 const viewing = VIEWS[new URLSearchParams(location.search).get('view')] || null;
 const VIEW_LOCK = '.panel #tab-edit input, .panel #tab-edit select, .panel #tab-edit button, .extras input, .extras button';

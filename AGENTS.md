@@ -14,7 +14,7 @@ It needs a WebGPU browser (recent Chrome/Edge, or Safari on macOS/iOS 26+).
 
 Waves (2026-11-17 names, after real waves): **Raglan** (`point`, the crumbling point; was "Mellow Point"; since 2026-12-01 a built wave off the builder's Raglan coast, see **Raglan from the builder** below), **Raglan+**
 (`raglanPlus`, Raglan with random faster sections; see below),
-**Pipe** (`reef`, the simulated barrel; was "Reef Barrel"), **Queens** (`queens`, a small longboard wave: a right, ridden regular foot; since 2026-12-01 a built wave off the builder's Queens reef, see **Queens from the builder** below),
+**Pipe** (`reef`, the simulated barrel; was "Reef Barrel"; since 2026-12-01 a built wave off the builder's Pipeline reef, see **Pipe from the builder** below), **Queens** (`queens`, a small longboard wave: a right, ridden regular foot; since 2026-12-01 a built wave off the builder's Queens reef, see **Queens from the builder** below),
 **Trestles** (`trestles`, Lower Trestles: a right that changes as you ride it; see below), **Haleiwa** (`haleiwa`, 2026-11-29,
 hidden until listed: the first wave driven by its own reef: the builder's Haleiwa preset (blocks.js HALEIWA, from the lidar;
 research/haleiwa), its right as DROP IN would hand it over (haleiwa-ride.js, regenerate with `WRITE=1 node test/haleiwa.mjs`),
@@ -68,6 +68,14 @@ the whole ride (~800 m from the Whale Bay end to the point: a wall, standing up 
 first, the full wave since the same day), is `raglan-ride.js`;
 regenerate with `WRITE=1 node test/raglan.mjs`. At the coast's size (~2.4 m breakers; RAGLAN_SCALE in raglan.js). The hand-built
 Raglan below (point.js) is still the base other waves build on (shapes, tune), no longer on the list. Research: ~/workspace/research/raglan.
+
+**Pipe from the builder** (2026-12-01, the user): the listed Pipe (`src/waves/pipe-reef.js`, id `reef`) is a built wave off the
+builder's Pipeline preset (blocks.js `PIPELINE`, First/Second/Third Reef from the 2013 lidar; First Reef moved ~100 m SW onto the
+lidar's spurs and Wikipedia's Pipeline; its left arm a 1:1 ledge; a steep beach with deep water off it, ~3-5 m deeper than the lidar's
+shelf, which is what jacks it into the barrel in this model), 1.8 m 17 s from the NW. Its left, the whole ride (~130 m in the barrel
+shapes, then a slower inside), is `pipe-ride.js`; regenerate with `WRITE=1 node test/pipeline.mjs`. x1.6 (PIPE_SCALE: ~3.5 m breakers;
+the hand-built was ~5.9 m); judges keep the hand-built's size (`judgeK` 1.2). Hand-built (reef.js, the sim shapes) kept hidden as
+?wave=pipeClassic, still the base for the built waves' tube riding; tests of its own tube/pocket use it. Research: ~/workspace/research/pipeline-reef.
 
 **Queens from the builder** (2026-12-01, the user): the listed Queens (`src/waves/queens-reef.js`, id `queens`) is a built wave off the
 builder's Queens preset (blocks.js `QUEENS`, "Start from Queens", ?preset=queens): blocks fitted to the 2013 USACE lidar of Waikiki and
