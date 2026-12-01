@@ -198,7 +198,10 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let cy = surfacePoint(i, 1u + 4u * (W.cols - 3u) / 15u).y;
   let ty = surfacePoint(i, 1u + 14u * (W.cols - 3u) / 15u).y;
   let tc0 = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
-  let fdown = select(-1.0, (cy - p.y) / max(0.3, cy - ty), tc0 > 3.5 && tc0 < 14.2);
+  // (off the face: behind the crest -1; out in front past its foot 2, beyond the trough: -1 there too blended across the long
+  // triangle out onto the flats from ~1 at the foot back down through the band's 0-0.4, a white line along the wave far out on the
+  // flats wherever a face lip was (the user, 2026-12-01, Haleiwa))
+  let fdown = select(select(-1.0, 2.0, tc0 >= 14.2), (cy - p.y) / max(0.3, cy - ty), tc0 > 3.5 && tc0 < 14.2);
   // (its bulge, in metres: wave.js faceLipBulge, the same formula, so the board rides up onto what you see; a low hump under the
   // white and a thicker roll at its leading edge, building as the water comes down; x the wave's size, slicePhases' bulgeK. The
   // lumps are the look only, +-25%)
