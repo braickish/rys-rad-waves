@@ -81,8 +81,12 @@ function boreCurve(t, zc, H, w, ap = 1) {
 export function boreKF(s, { zc, H, w, back, ts = BORE_TS, apron = 1 }) {
   const hb = Math.max(...back.p.map((q) => q[1]), 1e-3), k = H / hb, zb = zc + w * H;
   const toe = Math.min(21, zb + (0.8 + 1.8 * apron) * H);
-  return { s, p: [[-40, 0], [-30, 0], [back.p[2][0] * Math.min(1, k), back.p[2][1] * k], [back.p[3][0] * Math.min(1, k), back.p[3][1] * k],
-    [zc, H], ...ts.map((t) => boreCurve(t, zc, H, w, apron)), [toe, -0.01 * H], [22, 0]] };
+  // (the far flats (0, 1, 15) where the wave they come from has them: a built barrel's are scaled with it (built.js kTube, -32 / -24 /
+  // 17.6 at 0.8), and the whitewater's own at -40 / -30 / 22 moved them 4-8 m within ~1 m along the wave where the tube collapsed:
+  // an edge in the water from the wave out across the flats behind Haleiwa's curl (the user, 2026-11-30). Every other wave's are
+  // these already. In front, at least a metre beyond the whitewater's toe)
+  return { s, p: [[back.p[0][0], 0], [back.p[1][0], 0], [back.p[2][0] * Math.min(1, k), back.p[2][1] * k], [back.p[3][0] * Math.min(1, k), back.p[3][1] * k],
+    [zc, H], ...ts.map((t) => boreCurve(t, zc, H, w, apron)), [toe, -0.01 * H], [Math.max(back.p[15][0], toe + 1), 0]] };
 }
 // The layout (ts) that matches a keyframe's own points 5-13: the same share of the way along points 4-14, measured on a
 // bore with the same crest and height.

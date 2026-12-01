@@ -809,6 +809,7 @@ export function phaseAt(xs) {
     s = barPhase(xs); // (a wave with a bar: the time since it broke there, from the simulation's break map)
   } else s = behindDist(xs) / (WAVE.phase.behind + (WAVE.phase.ahead - WAVE.phase.behind) * k) + earlyPhase(xs);
   if (s > 0 && WAVE.built) s += barrelEndLead(RIDGE.c + xs, s); // (a barrel's end collapses: below)
+  if (s > COLLAPSE[0] - 0.2 && WAVE.built) s = collapsePhase(xs, s); // (a barrel takes its lip's fall to collapse: below)
   // Optionally the broken wave behind lasts longer: past phase `farFrom` it
   // changes `behindFar` m per phase instead of `behind`, eased in smoothly
   // over ±0.3 so there's no crease.
@@ -828,6 +829,24 @@ export function phaseAt(xs) {
 }
 
 const smooth = (f) => f * f * (3 - 2 * f);
+
+// A barrel collapses as fast as its lip falls (the user, 2026-11-30: behind Haleiwa's curl "an edge that runs from the wave out into
+// the flats"): from the lip landing (phase COLLAPSE[0]) to the wall of whitewater standing (COLLAPSE[1], built.js KF_TUBE withBore's
+// from / collapse) takes the time the lip takes to come down from the wave's height, sqrt(2 H / g), ~0.8 s on a 3 m wave. At a built
+// wave's own pace a phase unit is `behind` / its peel speed: Haleiwa's collapse was over in ~0.25 s, within 1-2 m along the wave, the
+// wall's side standing up out of the flats beside the thrown curtain (Pipe's, slowed from 1.3 by its behindFar, ~0.8 s over ~9 m).
+// So through those stages phase goes at q = that time / the fall's (at most 1), by how much of a tube the shape has there; eased in
+// and out over +-COLLAPSE_EASE (its rate a smooth step down and back: no crease), every later stage that much later.
+const COLLAPSE = [1.3, 1.65], COLLAPSE_EASE = 0.1;
+const _rampInt = (s, c, w) => { const u = (s - (c - w)) / (2 * w); return u <= 0 ? 0 : u < 1 ? 2 * w * (u * u * u - u * u * u * u / 2) : w + (s - (c + w)); }; // (the integral of a smooth step from c - w to c + w)
+function collapsePhase(xs, s) {
+  const tube = Math.min(1, Math.max(0, shapeU(xs) - 2)); if (!(tube > 0)) return s;
+  const v = Math.max(0.5, WAVE.peelSpeed * Math.sqrt(SIZE)), H = Math.max(0.3, (profileAt('H', RIDGE.c + xs) || 2) * SIZE);
+  const tNow = (COLLAPSE[1] - COLLAPSE[0]) * WAVE.phase.behind / v, tFall = Math.sqrt(2 * H / 9.81);
+  const q = 1 - (1 - Math.min(1, tNow / tFall)) * tube; if (!(q < 0.999)) return s;
+  const a = COLLAPSE[0], L = (COLLAPSE[1] - COLLAPSE[0]) / q, w = COLLAPSE_EASE;
+  return s - (1 - q) * (_rampInt(s, a, w) - _rampInt(s, a + L, w));
+}
 
 // Where a barrel ends along the reef (the user, 2026-11-30: from barrel to more crumbly "it looks like the lip goes in reverse";
 // make it collapse into a big whitewater ball). Along a stretch where the shape scale falls from the barrel (u 3) toward the
@@ -1122,10 +1141,10 @@ function runOut(p, KF, scale, s) {
   // (the trough goes out to `want` where it's short of it, handed over softly (a smooth max, ~1/8 of the run-out wide): a hard
   // max put a corner in its pace where the ramp first took over)
   const tz = p[I.TROUGH * 2], soft = Math.max(1e-3, 0.125 * R), out = Math.max(tz, want) + soft * Math.log1p(Math.exp(-Math.abs(tz - want) / soft));
-  if (out > tz + 1e-6) {
-    p[I.TROUGH * 2] = out;
-    if (p[I.FRONT_FAR * 2] < out + R) p[I.FRONT_FAR * 2] = out + R; // (the far flats stay well out in front of it)
-  }
+  if (out > tz + 1e-6) p[I.TROUGH * 2] = out;
+  // (the far flats stay well out in front of it, handed over softly too: a hard max moved them with a corner where they first
+  // had to, an edge in the water out across the flats behind Haleiwa's curl, the user, 2026-11-30)
+  { const fz = p[I.FRONT_FAR * 2], fw = p[I.TROUGH * 2] + R; p[I.FRONT_FAR * 2] = Math.max(fz, fw) + soft * Math.log1p(Math.exp(-Math.abs(fz - fw) / soft)); }
   // (how far it slides follows smoothly from how much too tight the bend is: a search for the least slide that does it made the
   // foot twitch where the tightest spot moved along the curve)
   const minR = SCOOP_K * Math.max(0, p[I.FACE_UP * 2 + 1] - p[I.TROUGH * 2 + 1]), r0 = footBend(p); // (the face it's on: as a face collapses into whitewater, the scoop it needs goes with it)
