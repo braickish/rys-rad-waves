@@ -360,6 +360,24 @@ export function physCruise(P, height, power, onFace) {
   return TUNE.vLow + (pocket - TUNE.vLow) * power * onFace;
 }
 
+// The place `d` m on from t along the cross-section at xs (+ toward larger t), by its real distance: the curve's t is spaced
+// unevenly (metres per unit of t can jump ~4x across a joint near the face's foot), so a step by the local derivative over- or
+// undershoots. P, ptl: the point at t and |dP/dt| there (the first guess); `cap`: the most t may move (m/ptl floor below too).
+// (bracketed: the distance grows with the step, so it widens a step until it's far enough, then closes in, regula falsi, to 2 mm)
+function tByDist(xs, t, d, P, ptl, cap) {
+  const D = Math.abs(d), sg = d < 0 ? -1 : 1; if (!(D > 1e-4)) return t;
+  const L = (u) => { const Q = surface(xs, t + sg * u); return Math.hypot(Q[1] - P[1], Q[2] - P[2]); };
+  let lo = 0, Llo = 0, hi = Math.min(cap, D / ptl), Lhi = L(hi);
+  for (let i = 0; i < 6 && Lhi < D && hi < cap; i++) { lo = hi; Llo = Lhi; hi = Math.min(cap, hi * 2); Lhi = L(hi); }
+  if (Lhi <= D) return t + sg * hi; // (as far as it may go)
+  for (let i = 0; i < 8 && Lhi - D > 0.002; i++) {
+    const u = lo + (hi - lo) * (D - Llo) / Math.max(1e-9, Lhi - Llo), Lu = L(u);
+    if (Math.abs(Lu - D) < 0.002) return t + sg * u;
+    if (Lu < D) { lo = u; Llo = Lu; } else { hi = u; Lhi = Lu; }
+  }
+  return t + sg * hi;
+}
+
 // How much foam is under the rider (from the wave; the mesh draws the same foam).
 export function foamAt(xs, t) {
   return WAVE.foam(phaseAt(xs), t, xs);
@@ -1598,7 +1616,11 @@ function stepSurf(r, input, dt) {
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.
   if (r.tube && rise > 0) rise *= 1 - (T.tubeClimbDamp || 0) * (0.65 + 0.35 * r.tubeDamp);
-  r.t -= (rise * dt) / Math.max(0.3, Math.hypot(f.Pt[1], f.Pt[2]));
+  // (by real distance down the face, tByDist: by the slope at the start of the step the board lurched down and flat at once where
+  // the curve's spacing jumps near the foot, Haleiwa's takeoff (the user, 2026-11-30: "a bit jerky (especially board)"). As far
+  // as before at most, where the curve's own pace is under 0.3 m per unit (the lip's tip))
+  { const P = surface(r.xs, r.t), ptl = Math.max(0.3, Math.hypot(f.Pt[1], f.Pt[2])), d = -rise * dt;
+    r.t = tByDist(r.xs, r.t, d, P, ptl, Math.abs(d) / 0.3); }
   r.t = Math.min(r.t, T.tFlats); // ride out onto the flats in front if you don't turn back up
   if (r.lipSnap) r.t += (r.lipSnap.t - r.t) * (1 - Math.exp(-dt * 12)); // the snap holds you just under the lip
 

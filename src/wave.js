@@ -366,7 +366,15 @@ function faceLipCell(n, C, k) {
   }
   return c;
 }
+// (the bulge under it, as [D, k]: the depth its water has come down to and how big the bulge is there, 0-1. At a patch's ends the
+// white's depth narrows (faceLipAt) but the bulge keeps its depth and shrinks instead: narrowing its depth swept the whole roll
+// up the face over ~25 cm along the wave, a cliff the board ran over angling down the line (the user, 2026-11-30: Haleiwa's
+// takeoff "a bit jerky (especially board)"))
+const _flb = [0, 0];
+export function faceLipBulgeOf(xs, s = phaseAt(xs)) { faceLipAt(xs, s); _flb[0] = _flBest.down; _flb[1] = _flBest.along; return _flb; }
+const _flBest = { down: 0, along: 0 };
 export function faceLipAt(xs, s = phaseAt(xs)) {
+  _flBest.down = 0; _flBest.along = 0;
   const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null || !FACE_LIP.on) return 0;
   const gone = smooth(Math.min(1, Math.max(0, (s - 0.1) / 0.5))); if (gone >= 1) return 0; // (the curl's own whitewater takes over, phase 0.1-0.6)
   const k = WAVE.sizeK || 1, C = FACE_LIP.cell * k, X = RIDGE.c + xs, n0 = Math.floor(X / C);
@@ -377,8 +385,9 @@ export function faceLipAt(xs, s = phaseAt(xs)) {
     const along = 1 - smooth(Math.min(1, Math.max(0, (Math.abs(X - xc) - half) / (FACE_LIP.ends * k) + 0.5))); if (!(along > 0)) continue; // (level along it, steep ends: the photos)
     const age = RIDE.time - curlTime(xc - lead); if (!(age > 0)) continue; // (breaks once the curl is `lead` from it)
     const a = Math.max(0, age - FACE_LIP.grow), down = Math.min(1, depth * smooth(Math.min(1, age / FACE_LIP.grow)) + FACE_LIP.fall * a + 0.5 * FACE_LIP.accel * a * a);
-    best = Math.max(best, down * along);
+    if (down * along > best) { best = down * along; _flBest.down = down; _flBest.along = along; }
   }
+  _flBest.along *= 1 - gone;
   return best * (1 - gone);
 }
 // Whitewater keeps to the shoulder beside it (built waves; the user, 2026-11-30: where a section closed out up to a shoulder that
@@ -391,7 +400,7 @@ export function faceLipAt(xs, s = phaseAt(xs)) {
 // a shoulder that backs off, or a section closed out beside one. Not the wave at a moving curl and the lip it throws: whitewater falls from those through the breaking stages,
 // as it always has. Only broken water is blended (eased in over phases SHOULDER_BROKEN). Worked out once per
 // moment on a grid along the wave (every SB_DX m from SB_X0 to SB_X1), against the nearest shoulder each way.
-const SHOULDER_DROP = 0.05, SHOULDER_BROKEN = [0, 0.3], LIP_LANDS = 1.3, SB_DX = 2, SB_X0 = -240, SB_X1 = 260;
+const SHOULDER_DROP = 0.05, SHOULDER_UNBROKEN = 0.2, SHOULDER_BROKEN = [0, 0.3], LIP_LANDS = 1.3, SB_DX = 2, SB_X0 = -240, SB_X1 = 260;
 const SB_N = Math.round((SB_X1 - SB_X0) / SB_DX) + 1;
 const SB = { s: new Float64Array(SB_N), u: new Float64Array(SB_N), tb: new Float64Array(SB_N), s2: new Float64Array(SB_N), w: new Float64Array(SB_N), t: NaN, c: NaN, size: NaN, ver: -1, on: false };
 const _sbA = new Float64Array(NP * 2), _sbB = new Float64Array(NP * 2), _sbC = new Float64Array(NP * 2);
@@ -421,19 +430,29 @@ function updateShoulderBlend() {
   const reach = Math.round(6 / SHOULDER_DROP / SB_DX); // (no wave differs by more than ~6 m: past that no shoulder is near enough to matter)
   for (let i = 0; i < SB_N; i++) {
     const li = landed(S[i]); if (!(li > 0)) continue;
+    // (a spot counts as a shoulder as far as it stands unbroken (phase 0: not at all, SHOULDER_UNBROKEN or less: fully), and the
+    // search goes on past one that's only partly unbroken; the stage blended toward is the candidates' own, weighted. Before, the
+    // first spot with phase below 0 was it: the grid spot at the curl, hovering at phase 0, flicked in and out as the shoulder for
+    // a frame (s2 -0.37 to 0 and back), the whitewater behind Haleiwa's takeoff jumping 7 cm and back (the user, 2026-11-30: the
+    // takeoff "a bit jerky"))
+    let sw = 0, ss = 0;
     for (const dir of [1, -1]) {
       for (let n = 1; n <= reach; n++) {
         const j = i + dir * n; if (j < 0 || j >= SB_N) break;
         if (!(S[j] < 0)) continue;
+        const un = smooth(Math.min(1, -S[j] / SHOULDER_UNBROKEN));
         const d = n * SB_DX, late = (TB[j] - TB[i]) - d / vRef;
-        const ws = smooth(Math.min(1, Math.max(0, late / tLand))); if (!(ws > 0)) continue;
-        const scale = SCALE * sizeFor(SB_X0 + i * SB_DX, S[i]);
-        shapePoints(U[i], S[i], _sbA); shapePoints(U[i], S[j], _sbB);
-        let dy = 0; for (let q = 0; q < NP; q++) dy = Math.max(dy, Math.abs(_sbB[q * 2 + 1] - _sbA[q * 2 + 1]) * scale);
-        if (dy > SHOULDER_DROP * d) { const w = ws * li * (1 - SHOULDER_DROP * d / dy); if (w > Wt[i]) { Wt[i] = w; S2[i] = S[j]; } }
-        break;
+        const ws = smooth(Math.min(1, Math.max(0, late / tLand)));
+        if (ws > 0) {
+          const scale = SCALE * sizeFor(SB_X0 + i * SB_DX, S[i]);
+          shapePoints(U[i], S[i], _sbA); shapePoints(U[i], S[j], _sbB);
+          let dy = 0; for (let q = 0; q < NP; q++) dy = Math.max(dy, Math.abs(_sbB[q * 2 + 1] - _sbA[q * 2 + 1]) * scale);
+          if (dy > SHOULDER_DROP * d) { const w = un * ws * li * (1 - SHOULDER_DROP * d / dy); if (w > Wt[i]) Wt[i] = w; sw += w; ss += w * S[j]; }
+        }
+        if (un >= 1) break;
       }
     }
+    if (sw > 0) S2[i] = ss / sw;
   }
 }
 // The blend at xs: { s2, w } (the shoulder's stage, and how far toward it), or null.
@@ -1298,7 +1317,7 @@ export function surface(xs, t, out = [0, 0, 0]) {
   out[0] = xs; out[1] = _o[1]; out[2] = _o[0];
   // (a face lip's bulge, faceLipBulge: the point pushed out along the face's normal, from the curve either side of it)
   if (WAVE.built && t > 3.5 && t < 14.2) {
-    const D = faceLipAt(xs, s), K = faceLipBulgeAt(s);
+    const [D, a] = faceLipBulgeOf(xs, s), K = faceLipBulgeAt(s) * a;
     if (D > 0 && K > 0) {
       for (let k = 0; k < 3; k++) { crPoint(_cp, t + (k - 1) * 0.02, _o); _bz[k] = _o[0]; _by[k] = _o[1]; _bt[k] = t + (k - 1) * 0.02; }
       bulgeSlice(_cp, D, _bz, _by, _bt, 3, K);
@@ -1319,7 +1338,7 @@ export function slice(xs, perSeg = 10) {
     crPoint(cp, tt, o);
     z[i] = o[0]; y[i] = o[1]; t[i] = tt;
   }
-  if (WAVE.built) { const D = faceLipAt(xs, s), K = faceLipBulgeAt(s); if (D > 0 && K > 0) bulgeSlice(cp, D, z, y, t, count, K); } // (a face lip's bulge, as surface)
+  if (WAVE.built) { const [D, a] = faceLipBulgeOf(xs, s), K = faceLipBulgeAt(s) * a; if (D > 0 && K > 0) bulgeSlice(cp, D, z, y, t, count, K); } // (a face lip's bulge, as surface)
   return { z, y, t, count };
 }
 
