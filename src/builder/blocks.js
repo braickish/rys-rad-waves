@@ -233,21 +233,19 @@ export function haleiwaPreset(P = HALEIWA) {
   return [pk, ...arms, ...P.extra.map((e) => Object.assign(newBlock(e.type, e.x, e.y), e))];
 }
 
-// Raglan (the user, 2026-12-01: start backing the game's Raglan with a coast and reef from the builder). Laid out from aerial
-// imagery (research/raglan: Esri World Imagery, the coast traced from Indicators past Manu Bay point). The frame: y' along
-// bearing 40 (+ toward the NE, the way the left peels), x' toward the shore (bearing 130), Manu Bay point at y' ~1000; the
-// coast runs at bearing ~70 there, so it sits ~30 deg across the frame, out to sea toward Whale Bay and Indicators. The swell
-// in the photo travels ~90-105 deg near shore (from the W), crests ~60-80 deg to the coast, wrapping in: Direction -40 here.
-// The boulder shelf off the coast is two broad Arms (2.5x, 1:10, the edge ~3.5 m down, deep water in front), found by a search
-// (research/raglan search2.mjs) for Raglan's wave: on the preset's swell (2.5 m, 13 s) a left peeling ~500 m along the coast,
-// the curl along the crest ~1.5 x the wave's speed (the game's Raglan: 7.6 m/s at 5.0, ~33 deg) at 15-19 mph, breaking as
-// Raglan's wall (u ~1, a mild plunge) the whole way, with a ~400 m stretch even enough to loop (test/raglan.mjs).
+// Raglan (the user, 2026-12-01: back the game's Raglan with a builder coast; then: make it realistic to the real wave, from
+// photos of how it breaks the whole way). Laid out from aerial imagery (research/raglan: Esri World Imagery, the coast traced
+// from Indicators past Manu Bay point): the frame along bearing 40 (y' + toward the NE, the way the left peels), x' toward the
+// shore (bearing 130), the map from just east of Whale Bay to Manu Bay point (y' ~880), the bay beyond it. The coast sits ~30 deg
+// across the map, out to sea toward Whale Bay; the swell in the photos travels ~90-105 deg near shore (from the W): Direction
+// -40 here, crests ~70 deg to the coast. No reef blocks: Raglan breaks on its boulder bank, which hugs the shore (the photos:
+// the whitewater lines the rocks, the walls break ~100-150 m out), so the coast is the reef: Steep (1:12) to 5 m, a gentle
+// shelf beyond. On a good groundswell (3 m, 16 s) it peels ~800 m from Whale Bay to Manu Bay point, as Manu "reels across the
+// whole bay": ~19 mph on the takeoff wall, standing up and running ~21 mph through the middle, softening into a crumbly
+// ~18 mph inside as it wraps into the point; curl ~1.6x the wave's speed, fast sections ~12% of it (test/raglan.mjs). (The
+// first preset, dd4daa9, put two broad Arms ~200 m offshore: an even wave, but breaking across the bays, not on the rocks.)
 export const RAGLAN = {
-  coast: { face: 35, deep: true, pts: [[363, -90], [513, 40], [557, 184], [834, 368], [901, 552], [1016, 736], [1116, 856], [1235, 1000], [1653, 1130]] },
-  swell: { H: 2.5, T: 13, dir: -40 },
-  arms: [{ x: 380, y: 200, angle: 50 }, { x: 700, y: 550, angle: 45 }],
-  shelf: { side: 1, length: 280, slope: '1:10', size: 2.5, depth: 0.467, front: 6 }, // (depth: the edge 3.5 m down at 2.5x)
+  coast: { face: 12, deep: false, pts: [[451, -90], [498, 40], [690, 184], [822, 368], [911, 552], [1066, 736], [1143, 856], [1573, 1000], [1792, 1130]] },
+  swell: { H: 3, T: 16, dir: -40 },
 };
-export function raglanPreset(P = RAGLAN) {
-  return P.arms.map((a) => Object.assign(newBlock('arm', a.x, a.y), P.shelf, { angle: a.angle }));
-}
+export const raglanPreset = () => []; // (no blocks: the coast's boulder bank is the reef)

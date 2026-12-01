@@ -373,7 +373,7 @@ function handle(b) {
 // (the user, 2026-11-27: drag a handle down past the map's edge, up to 1000 m in from the beach line it starts on, so the beach
 // can run diagonally out across the bottom. COAST_X: how far a handle can go, m cross-shore; the map ends at VIEW.x1 (1262), the
 // beach past that is off it. A handle off the map is drawn at its edge, with an arrow, to grab it there.)
-const COAST_X = [300, BAY.shoreX + 1000]; // (1000 m: the user, same day, for more of a diagonal coast) (300: was 700; Raglan's coast runs ~30 deg across the map, out to sea toward Indicators, blocks.js RAGLAN)
+const COAST_X = [300, BAY.shoreX + 1000]; // (1000 m: the user, same day, for more of a diagonal coast) (300: was 700; Raglan's coast runs ~30 deg across the map, out to sea toward Whale Bay, blocks.js RAGLAN)
 function coastSpot(k) {
   const [x, y] = state.coast.pts[k], X = px(y), Y = py(x), top = view.top, bot = view.top + view.mh;
   const off = Y > bot ? 1 : Y < top ? -1 : 0; // (only when it's really off the map: the beach line starts just inside its bottom edge)
@@ -782,7 +782,7 @@ const startHaleiwa = () => {
   Object.assign(state.swell, HALEIWA.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
 $('haleiwa').onclick = () => { startHaleiwa(); syncSwell(); showCoast(); showSel(); schedule(); };
-// Raglan (blocks.js RAGLAN: the coast traced from aerial photos, Indicators to Manu Bay point, and a boulder shelf along it; a long
+// Raglan (blocks.js RAGLAN: the coast traced from aerial photos, Whale Bay to Manu Bay point; its boulder bank is the reef; an ~800 m
 // left, test/raglan.mjs). Cold water: a wetsuit.
 const startRaglan = () => {
   state.coast = structuredClone(RAGLAN.coast); state.blocks = raglanPreset(); state.sel = null; state.water = 60;
