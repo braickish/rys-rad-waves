@@ -190,7 +190,13 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let tk = select(W.tube, smoothstep(2.3, 2.8, uz), W.tube > 1.5);
   let lumpFrom = mix(0.2, 1.3, clamp(tk, 0.0, 1.0));
   let lumpK = smoothstep(lumpFrom, lumpFrom + 0.7, sl.y);
-  let broken = lumpK * smoothstep(0.3, 0.8, foam);
+  // (only as far out as the whitewater is drawn: past its toe the foam thins to nothing over the flats (the fragment shader's
+  // apron), and so do its lumps. The table's foam runs on out to the far flats, and lumped there the flats rose and fell up to
+  // ~30 cm with no white on them, a bump with an edge running out from the curl; on Haleiwa right where a barrel turns into a
+  // section, whose lumps start almost at once (the user, 2026-12-01))
+  let tcl = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
+  let apronV = 1.0 - smoothstep(0.8, 1.4, sl.y) * smoothstep(12.3, 14.2, tcl);
+  let broken = lumpK * smoothstep(0.3, 0.8, foam) * apronV;
   let sz = select(1.0, sl.w, sl.w > 0.0);
   let lq = vec2f((sl.x + F.flow.x) * 0.35, p.z * 0.45 - F.camPos.w * 0.9);
   let lump = noise(lq) + 0.5 * noise(lq * 2.3 + vec2f(3.1, 0.0)) - 0.75;
