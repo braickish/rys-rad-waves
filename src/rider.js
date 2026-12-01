@@ -1724,7 +1724,11 @@ function stepSurf(r, input, dt) {
   // throws (built.js faceTop, Pipe's), so on a barrel section breaking ahead of the curl "the top" was mid-face and airs went off
   // from there, early and out over the flats (the user, 2026-11-30); for airs, the open face's top)
   const airTop = WAVE.tubeScale ? Math.min(top, WAVE.faceTop(phaseAt(r.xs))) : top;
-  const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && r.t > airTop && r.t - airTop < 3 && sinp > 0.4
+  // (not from under a barrel section's throwing lip: below its top line where that has come down the face well under the open
+  // face's top. The nose's reach grows with the wave: on a bigger Haleiwa it reached past the open face's top line from mid-face,
+  // where the lip curls out and down overhead, 2026-12-01)
+  const underLip = WAVE.tubeScale && top > airTop + 0.5 && r.t > airTop + 0.5; // (the line the top branch below holds you under, the same)
+  const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && !underLip && r.t > airTop && r.t - airTop < 3 && sinp > 0.4
     && r.time - (r.lastTurnTime ?? -9) >= T.turnWindow && r.vy >= T.airMinRise && r.time - (r.lastBusy ?? -9) >= T.airMoveGap
     && r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3 && foamAt(r.xs, airTop + 0.6) <= 0.3
     && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed))

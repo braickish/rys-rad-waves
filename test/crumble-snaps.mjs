@@ -31,17 +31,24 @@ function moments(id, kind, want = 10) {
   }
   return out;
 }
+// (real metres down the face from the top: the curve's place t that far along it from `top`, and how far t is below it. In
+// metres, not the curve's t: on a bigger wave (Haleiwa x1.25, 2026-12-01) 1.5 of t was well over 1.5 m, the turn started early)
+const along = (x, t0, t1) => { let d = 0, p = W.surface(x, t0); for (let t = t0 + 0.02; t <= t1 + 1e-9; t += 0.02) { const q = W.surface(x, t); d += Math.hypot(q[1] - p[1], q[2] - p[2]); p = q; } return d; };
+const tDown = (x, top, m) => { let d = 0, p = W.surface(x, top), t = top; while (d < m && t < top + 6) { t += 0.02; const q = W.surface(x, t); d += Math.hypot(q[1] - p[1], q[2] - p[2]); p = q; } return t; };
+// (in the top 30% of the face by real height (the last metre of it, as was, on the waves of ~3 m this was written on; on a bigger
+// wave a move comes up sooner, Haleiwa x1.25: it came up ~1-1.2 m below the top, before a turn in the last metre had begun)
+const nearTop = (r) => { const top = R.topOfFace(r.xs), yt = W.surface(r.xs, top)[1], yb = W.surface(r.xs, R.TUNE.tBottom)[1]; return r.t <= top || yt - r.pos[1] < 0.3 * (yt - yb); };
 // (just below the top under it (1.5 m down the face), climbing at `ang` deg at 9 m/s; turning or not)
 function hit(id, [seed, i0, x], ang, turn) {
   R.useWave(id); S.seedSea(seed); S.nextWave();
   const r = R.createRider(); R.resetRider(r);
   const th = ang * Math.PI / 180, tUp = 1.5 / (9 * Math.sin(th)); // (timed to reach the top there, then: up 1.5 m of face at 9 m/s)
   for (let i = 0; i < i0 - Math.round(tUp / dt); i++) S.stepSea(dt);
-  Object.assign(r, { xs: x - tUp * (9 * Math.cos(th) - W.PEEL_SPEED), t: R.topOfFace(x) + 1.5, phi: th, speed: 9 }); r.events = []; R.stepRider(r, {}, 0);
+  { const x0 = x - tUp * (9 * Math.cos(th) - W.PEEL_SPEED); Object.assign(r, { xs: x0, t: tDown(x0, R.topOfFace(x0), 1.5), phi: th, speed: 9 }); } r.events = []; R.stepRider(r, {}, 0);
   for (let i = 0; i < 1 / dt; i++) {
     S.stepSea(dt);
     const kind = foamAhead(r.xs, R.topOfFace(r.xs)) || (Math.abs(r.xs - x) < 1 && foamAhead(x, R.topOfFace(x))); // (on it, or within a metre of where it stood)
-    R.stepRider(r, turn && r.t - R.topOfFace(r.xs) < 1 ? { turn: -1 } : { aim: [Math.cos(th), Math.sin(th)] }, dt); // (turning in the last metre below the top)
+    R.stepRider(r, turn && nearTop(r) ? { turn: -1 } : { aim: [Math.cos(th), Math.sin(th)] }, dt); // (turning in the top 30% of the face, by real height: a move comes up sooner on a bigger face)
     const e = r.events.find((q) => (q.type === 'move' && q.move !== 'bottomTurn') || q.type === 'launch');
     if (e) return { move: e.move || 'air', kind };
     if (r.mode !== 'surf') return { move: r.mode + (r.wipeReason ? ' (' + r.wipeReason + ')' : ''), kind };

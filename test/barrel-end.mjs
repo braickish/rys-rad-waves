@@ -34,9 +34,12 @@ for (const [lo, hi] of [[0.15, 0.8], [0.3, 0.95], [0.05, 0.6], [0.4, 0.75], [0.2
   for (let i = 0; i < 12 / dt; i++) {
     S.stepSea(dt);
     if (up && r.height > hi) up = false; if (!up && r.height < lo) up = true;
-    const inp = Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 };
+    // (in a barrel, and behind the curl high on the face, they point down the line, as a rider does: pumping up into its roof, or
+    // climbing out up the face under a throwing lip, the lip takes you on any barrel. At Haleiwa's x1.25 size, 2026-12-01, the faster
+    // curl swallowed these bots into the takeoff barrel and they pumped up into it)
+    const inp = r.tube || (r.xs < 0 && r.height > 0.4) ? { aim: [Math.cos(-0.5), Math.sin(-0.5)] } : Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 };
     R.stepRider(r, inp, dt);
-    if (r.mode === 'wipe') { if (W.barrelEnd(r.xs) > 0) caught.push(r.wipeReason); break; }
+    if (r.mode === 'wipe') { if (W.barrelEndLeadMax(r.xs) > R.TUNE.barrelEndOut) caught.push(r.wipeReason); break; } // (where it's collapsing: its stages run ahead by more than the tube's spit-out line, rider.js; a lip at the curl just inside the stretch isn't the collapse)
   }
 }
 check(caught.length === 0, `riders aren't caught by the collapse (${caught.join('; ') || 'none'})`);

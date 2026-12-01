@@ -112,7 +112,7 @@ struct VO {
   @location(5) pp: vec3f, // (the point in the wave's own frame: textures and the like go by it; wpos is bent into the world)
 };
 // The water surface, built from the cross-section table (see mesh.js).
-struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, unused13: f32 };
+struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, navy: f32 };
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
 @group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, faceLip], [0, 0, 0, 0] (mesh.js slicePhases)
@@ -309,13 +309,16 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
   // Cold, green water (W.green, Raglan: raglan-1/2.png in braickish/reference-images): bottle green, the flats a
   // greyer teal-green, the face a deeper emerald.
   body = mix(body, mix(vec3f(0.02, 0.105, 0.09), vec3f(0.035, 0.21, 0.14), smoothstep(-0.5, 4.0, i.wpos.y)), W.green);
+  // Deep navy water (W.navy, Haleiwa: the user's photo, 2026-11-30): the open water a deep blue, the face a darker blue with a
+  // little teal, lighter blue toward the lip.
+  body = mix(body, mix(vec3f(0.045, 0.13, 0.2), vec3f(0.07, 0.19, 0.3), smoothstep(-0.5, 4.0, i.wpos.y)), W.navy);
   let diff = max(dot(n, sun), 0.0);
   body *= 0.6 + 0.4 * diff;
   // The ribs also show as lighter and darker streaks of water up the face.
   body *= 1.0 + (rib - 0.5) * 0.9 * slope * smoothstep(3.0, 12.0, dist);
   // Light shining through thin water (the lip) glows green.
   let toward = max(dot(-v, sun), 0.0);
-  let sss = mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green) * thin * (0.35 + 1.6 * pow(toward, 2.5));
+  let sss = mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.04, 0.13, 0.2), W.navy) * thin * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: the lip only a little lighter blue, no turquoise glow)
   var col = body + sss;
   col = mix(col, refl, fres * (1.0 - thin * 0.5));
   let hv = normalize(sun + v);
