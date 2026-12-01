@@ -534,7 +534,9 @@ addEventListener('pointermove', (e) => {
   // steers.
   const dz = (x) => (Math.abs(x) < 0.2 ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)));
   touch.vert = Math.abs(dy) > VERTICAL * Math.abs(dx) ? dz(-dy) : 0;
-  if (Math.abs(dy) <= VERTICAL * Math.abs(dx)) { touch.turn = dz(-dx); touch.tilt = 0; }
+  // (in the air both at once, the user, 2026-11-30: a diagonal spins and flips together, as Left and Down held on the keys do)
+  if (rider.mode === 'air') { touch.turn = dz(-dx); touch.vert = dz(-dy); touch.tilt = 0; }
+  else if (Math.abs(dy) <= VERTICAL * Math.abs(dx)) { touch.turn = dz(-dx); touch.tilt = 0; }
   else if (WAVE.walkKeys) { touch.turn = 0; touch.tilt = 0; if (!swipeWalked && Math.abs(dy) > 0.5 && state === 'play') { walkPress = dy < 0 ? 1 : -1; swipeWalked = true; } } // (a swipe up / down walks one step)
   else { touch.tilt = dz(-dy); touch.turn = 0; }
 });
@@ -1428,7 +1430,8 @@ async function main() {
     const mine = saved.find((b) => b.id === onBreak());
     if (WAVE.hidden && !mine) picker.appendChild(card(WAVE.name, true));
     if (WAVE.id === 'built') {
-      const e = card('✎ Edit this break', false, ' edit');
+      const lab = document.createElement('span'); lab.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z"/></svg>Edit this break'; // (a plain white icon: the ✎ glyph could come out as emoji)
+      const e = card(lab, false, ' edit');
       e.addEventListener('click', (ev) => { ev.stopPropagation(); location.href = mine ? `builder.html?break=${mine.id}` : 'builder.html'; });
       picker.appendChild(e);
     }
