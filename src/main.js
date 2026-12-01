@@ -1438,7 +1438,9 @@ async function main() {
     }
     // (the builder's DROP IN, or someone's shared break: the wave you're on, with a way back to the builder)
     const mine = saved.find((b) => b.id === onBreak());
-    if (WAVE.hidden && !mine) picker.appendChild(card(WAVE.name, true));
+    // (only a wave that isn't on the list: the listed built waves (Raglan, Queens, Haleiwa) carry the builder's `hidden` flag from
+    // createBuiltWave, and showed twice when picked, the user, 2026-12-01)
+    if (!WAVES.some((w) => w.id === WAVE.id) && !mine) picker.appendChild(card(WAVE.name, true));
     if (WAVE.id === 'built') {
       const lab = document.createElement('span'); lab.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z"/></svg>Edit this break'; // (a plain white icon: the ✎ glyph could come out as emoji)
       const e = card(lab, false, ' edit');

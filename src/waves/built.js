@@ -149,9 +149,9 @@ function applyBuilt(data) {
   return wave;
 }
 wave.applyBuilt = applyBuilt;
-return Object.assign(wave, props);
+return Object.assign(wave, { hidden: false }, props); // (a listed built wave (Raglan, Queens, Haleiwa) isn't hidden; Your break sets it below)
 }
-const yours = createBuiltWave();
+const yours = createBuiltWave({ hidden: true });
 export const applyBuilt = (data) => yours.applyBuilt(data);
 applyBuilt(readBuilt());
 export default yours;
