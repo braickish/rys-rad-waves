@@ -1,6 +1,7 @@
 // All the waves. Add a wave by adding a file here.
 import point from './raglan.js'; // (Raglan, from the builder's Raglan coast since 2026-12-01; the hand-built one, point.js, is the base the other waves build on)
 import raglanPlus from './raglan-plus.js';
+import handBuilt from './point.js';
 import built from './built.js';
 import reef from './reef.js';
 import queens from './queens.js';
@@ -15,7 +16,10 @@ import haleiwa from './haleiwa.js';
 export const WAVES = [point, queens, reef, haleiwa];
 // (hidden waves: not on the title screen's list, still reachable by ?wave=: `built` is the wave builder's DROP IN;
 // Raglan+, Trestles and Dynamic are off the list for now, still in work)
-export const HIDDEN = [built, raglanPlus, trestles, dynamic];
+// (raglanClassic: the hand-built Raglan, point.js, as it was on the list until 2026-12-01: kept by ?wave=raglanClassic to compare,
+// and for the rider tests that script moves right from the drop, which a full built ride's slower Fun takeoff changes)
+const raglanClassic = { ...handBuilt, id: 'raglanClassic', name: 'Raglan (hand-built)' };
+export const HIDDEN = [built, raglanPlus, trestles, dynamic, raglanClassic];
 export const waveById = (id) => WAVES.find((w) => w.id === id) || HIDDEN.find((w) => w.id === id)
   // older URLs: ?wave=crumble / ?wave=barrel, ?wave=queensR (Queens's name while it was tried next to the first one),
   // ?wave=peak (Dynamic's first name, Performance Peak)

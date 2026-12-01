@@ -64,7 +64,8 @@ up to 0.8 s and fails at `SIM=1 SIZE=1.75`; from 1.4 s it slashes).
 **Raglan from the builder** (2026-12-01, the user): the listed Raglan (`src/waves/raglan.js`, id `point`) is a built wave
 (built.js createBuiltWave, as Haleiwa) off the builder's Raglan preset (blocks.js `RAGLAN`, "Start from Raglan", ?preset=raglan): the
 coast traced from aerial imagery, Whale Bay to Manu Bay point, its boulder bank the reef (no blocks), 3 m 16 s from -40. Its left,
-looped by the builder's own loop (~740 m: a wall, standing up through the middle, crumbly into the point), is `raglan-ride.js`;
+the whole ride (~800 m from the Whale Bay end to the point: a wall, standing up through the middle, crumbly into the point; a loop at
+first, the full wave since the same day), is `raglan-ride.js`;
 regenerate with `WRITE=1 node test/raglan.mjs`. At the coast's size (~2.4 m breakers; RAGLAN_SCALE in raglan.js). The hand-built
 Raglan below (point.js) is still the base other waves build on (shapes, tune), no longer on the list. Research: ~/workspace/research/raglan.
 

@@ -38,12 +38,13 @@ for (const wave of ['point', 'reef', 'queens']) {
   check(v.ok && v.drift === 0 && v.score === score, `${wave}: a real ride passes (judged ${score}, re-run ${v.score}, drift ${v.drift})`);
 }
 
-const { text, score } = ride('point', 777);
-const ok = { score, waveNo: 1, heatSeed: 777, wave: 'point' };
+const { text, score } = ride('reef', 777); // (the doctored rides on Pipe: the listed Raglan's full ride opens on Fun's slower takeoff, where
+// the bot's two-second hard turn cost it nothing, 2026-12-01)
+const ok = { score, waveNo: 1, heatSeed: 777, wave: 'reef' };
 const flags = (rec, expect = ok) => checkRide(rec, expect).reasons.join(',');
 check(flags(fresh(text), { ...ok, score: score + 1.5 }) === 'score', `submitted 1.5 more than it scores: "score"`);
 check(flags(fresh(text), { ...ok, score: score + 0.03 }) === '', 'a hair off (another engine judging a move a hair differently): passes');
-check(flags(fresh(text), { ...ok, wave: 'reef' }) === 'wrong_wave', 'ridden on another wave: "wrong_wave"');
+check(flags(fresh(text), { ...ok, wave: 'point' }) === 'wrong_wave', 'ridden on another wave: "wrong_wave"');
 check(flags(fresh(text), { ...ok, heatSeed: 778 }) === 'wrong_sea,wrong_judges', 'from another sea: "wrong_sea", "wrong_judges"');
 check(flags(fresh(text), { ...ok, waveNo: 2 }) === 'wrong_judges', "the judges' seed for another wave number: \"wrong_judges\"");
 { const rec = fresh(text); rec.params = { size: '1.75' }; check(flags(rec).startsWith('settings'), 'ridden with ?size=1.75: "settings"'); }

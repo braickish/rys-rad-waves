@@ -8,7 +8,7 @@ import { createPose, surferObjects } from '../src/surfer.js';
 import { writeFileSync, mkdirSync } from 'node:fs'; import { execSync } from 'node:child_process';
 const out = process.argv[2] || 'test/out/laybackpose.png';
 let fails = 0; const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
-useWave('point');
+useWave('raglanClassic');
 const r = createRider(); resetRider(r); const pose = createPose();
 const DT = 1 / 120; let st = 'drop', tR = 0, got = null, moved = null, best = 0, lbBack = null;
 for (let i = 0; i < 720 && r.mode === 'surf'; i++) {
