@@ -38,7 +38,7 @@ export const FUN = {
   // closing section (step 7: pull in or float over), so nothing is added (a second one past the end lurched the curl at
   // Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
   // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
-  ending: 2.5, endU: 0, endH: [0.75, 0.45], endStop: 0.6, endBall: 25,
+  ending: 2.5, endU: 0, endH: [0.5, 0.35], endStop: 1.5, endBall: 25, // (endStop 1.5, was 0.6: stopping in ~5 m squeezed the lip's throw (~10 m+ behind a moving curl) into ~2 m, a flat white slab end-on, the user's sequence)
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -174,7 +174,11 @@ export function funPayload(data) {
     const stopAt = end0 + FUN.endStop * band.pace + 2 * ds; // (and a couple of the profile's steps of room: the curl comes to rest right about there)
     P.forEach((p) => {
       const before = at(end0 - span, p.s), after = at(stopAt, p.s);
-      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH[0]) * before - (FUN.endH[0] - FUN.endH[1]) * after)).toFixed(2);
+      // (the size: down to endH[0] by where the curl stops and endH[1] past it, one smooth ramp across the stop: a barrel backing off
+      // into deeper water shrinks, its lip with it, rather than ending full size in a flat cut where the curl stops, the user's
+      // sequence, 2026-12-02 (thinning its shape instead tucked the lip back in, half-barrels: it came back up))
+      const shrink = sm(Math.min(1, Math.max(0, (p.s - (end0 - span)) / (stopAt - (end0 - span)))));
+      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH[0]) * shrink - (FUN.endH[0] - FUN.endH[1]) * after)).toFixed(2);
       // (the curl stops within `endStop` s of curl past the end: it breaks no new water, so the lip near it finishes throwing and lands,
       // the bottom of the lip catching up to a vertical curtain at the mouth before the barrel collapses; a crawl kept breaking new
       // water and the slant stayed, the user, 2026-12-02)

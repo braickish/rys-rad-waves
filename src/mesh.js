@@ -1,7 +1,7 @@
 // Geometry: the water's cross-section table, a lip lookup table for the GPU
 // particle emitters, and simple primitives for the surfer and board.
 
-import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend, leanAt, faceLipAt, faceLipBulgeAt, faceLipBulgeOf, sizeWide, ballFor } from './wave.js';
+import { NP, FAR, phaseAt, surface, WAVE, controlPoints, crPoint, SHAPES, withShape, ridgeAt, sizeFor, shapeU, shapeSet, shoulderBlend, leanAt, faceLipAt, curtainFoam, faceLipBulgeAt, faceLipBulgeOf, sizeWide, ballFor } from './wave.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -78,7 +78,7 @@ export function slicePhases(out = new Float32Array(WATER_XS.length * SLICE_STRID
     const x = WATER_XS[i], s = phaseAt(x), sb = WAVE.built ? shoulderBlend(x) : null, k = i * SLICE_STRIDE;
     out[k] = x; out[k + 1] = s; out[k + 2] = shapeSet(shapeU(x)); out[k + 3] = sizeWide(x, s); // (eased behind the curl, as wave.js controlPoints; across and up)
     out[k + 4] = sb ? sb.s2 : s; out[k + 5] = sb ? sb.w : 0; out[k + 6] = leanAt(x, s); out[k + 7] = faceLipAt(x, s); // (6: how steep within its shape, wave.js leanAt; 7: a face lip, how far down the face, wave.js faceLipAt)
-    { const fb = faceLipBulgeOf(x, s); out[k + 8] = faceLipBulgeAt(s) * fb[1]; out[k + 9] = fb[0]; } out[k + 10] = ballFor(x, s); out[k + 11] = 0; // (8: the face lip bulge's size here, 9: the depth its water has come down to, wave.js faceLipBulgeOf; 10: a barrel end's ball, heights only, wave.js ballFor)
+    { const fb = faceLipBulgeOf(x, s); out[k + 8] = faceLipBulgeAt(s) * fb[1]; out[k + 9] = fb[0]; } out[k + 10] = ballFor(x, s); out[k + 11] = curtainFoam(x); // (8: the face lip bulge's size here, 9: the depth its water has come down to, wave.js faceLipBulgeOf; 10: a barrel end's ball, heights only, wave.js ballFor)
   }
   return out;
 }

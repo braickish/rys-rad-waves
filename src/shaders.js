@@ -187,7 +187,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   }
   let sl = slices[i * 3u];
   let e = sliceAt(i, j);
-  let foam = e.z; // (older whitewater goes patchy in the fragment shader, by phase, instead of fading by distance)
+  let foam = e.z * select(1.0, slices[i * 3u + 2u].w, slices[i * 3u + 2u].w > 0.0); // (older whitewater goes patchy in the fragment shader, by phase, instead of fading by distance) (x the curtain's: wave.js curtainFoam, held off at the end of a shoulder ride until it collapses)
   // Broken whitewater is lumpy (2026-11-23): the surface bumps in and out along its normal, the lumps tumbling toward
   // the shore down the bore's front.
   // (any whitewater behind the curl, not the white ahead of it; on a barrel only once its tube has collapsed (phase 1.3):

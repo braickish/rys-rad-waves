@@ -291,6 +291,7 @@ export function sizeAt(xs) {
 export function sizeFor(xs, s) { return sizeWide(xs, s) * ballFor(xs, s); } // (how tall: the size and a barrel end's ball)
 // (the size alone, across the wave as well as up)
 export function sizeWide(xs, s) {
+  if (WAVE.built?.rideEnd != null && RIDGE.c + xs > WAVE.built.rideEnd - FUN_END_BALL * (WAVE.sizeK || 1)) return sizeAt(xs); // (the end of a Fun shoulder ride: its whitewater keeps the wave's own, shrinking size there, so it doesn't stand back up to the ride's size, a cliff against the backed-off shoulder)
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
   return 1 + (sizeAt(xs) - 1) * (1 - sm * sm * (3 - 2 * sm));
 }
@@ -301,7 +302,16 @@ export function sizeWide(xs, s) {
 // where the tube was; standing taller, as a mid-ride barrel end's ball does beside a section, the collapsed barrel rose into a white
 // wall as tall as the wave, its top leaning out: "the lip is coming back up", the user, 2026-12-02 (test/end-shots.mjs))
 const END_SLUMP = 0.35;
-const ballOnly = (xs, s) => { const b = barrelBall(xs, s); return b > 0 ? 1 + (endBallSpan(RIDGE.c + xs) ? -END_SLUMP : BARREL_END.ball) * b : 1; };
+// (the end of a shoulder ride slumps only once it collapses, RIDE.endBall: from the lip coming down (phase 0.7) it squashed the still
+// throwing lip into a flat white slab for ~0.5 s before the collapse, the user's sequence, 2026-12-02, test/end-shots.mjs)
+const ballOnly = (xs, s) => {
+  const end = endBallSpan(RIDGE.c + xs);
+  if (end) { // (the end of a shoulder ride: slumped once it has collapsed, and it stays down (a mid-ride end's ball shrinks back as it ages: there it stood back up, a full-height wall against the shoulder))
+    if (!RIDE.endBall || !(s > 0.7)) return 1;
+    const g = barrelEndAt(RIDGE.c + xs); return g > 0 ? 1 - END_SLUMP * smooth(Math.min(1, g / BARREL_END.full)) * smooth(Math.min(1, (s - 0.7) / 0.8)) : 1;
+  }
+  const b = barrelBall(xs, s); return b > 0 ? 1 + BARREL_END.ball * b : 1;
+};
 export const ballFor = (xs, s) => ballOnly(xs, s) * wwLift(xs, s);
 // The whitewater behind the curl only gets lower going back from it (built waves; the user, 2026-12-02: "the drop in the shoulder
 // here doesn't look quite right ... more gradual"). Where a lip lands, the water dips (Pipe: 5.6 m at the curl, 4.15 m 20 m back,
@@ -313,6 +323,7 @@ const WW = { dx: 3.5, back: 110, max: 1.6, hz: 30, rate: 0.015 }; // (rate: the 
 let _ww = null, _wwRaw = false;
 function wwLift(xs, s) {
   if (_wwRaw || !WAVE.built || !(xs < 0) || !(s > 0)) return 1;
+  if (endBallSpan(RIDGE.c + xs)) return 1; // (not the end of a shoulder ride's barrel: lifted to the bore behind it, its slump undone, it stood full height to the stopped curl, a cliff against the shoulder)
   const k = WAVE.sizeK || 1, dx = WW.dx * k, n = Math.ceil(WW.back / WW.dx) + 1;
   const tq = Math.floor(RIDE.time * WW.hz);
   if (!_ww || _ww.t !== tq || _ww.seq !== RIDE.seq || _ww.w !== WAVE.built || _ww.k !== k || _ww.size !== SIZE) { // (not SHAPE.ver: a built wave's step bumps it every step)
@@ -894,6 +905,7 @@ export function phaseAt(xs) {
   if (WAVE.bar) {
     s = barPhase(xs); // (a wave with a bar: the time since it broke there, from the simulation's break map)
   } else s = behindDist(xs) / (WAVE.phase.behind + (WAVE.phase.ahead - WAVE.phase.behind) * k) + earlyPhase(xs);
+  if (s > 0 && WAVE.built) s = curtainPhase(xs, s); // (the end of a Fun shoulder ride: the lip's last metres a curtain, below)
   if (s > 0 && WAVE.built) s += barrelEndLead(RIDGE.c + xs, s); // (a barrel's end collapses: below)
   if (s > COLLAPSE[0] - 0.2 && WAVE.built) s = collapsePhase(xs, s); // (a barrel takes its lip's fall to collapse: below)
   // Optionally the broken wave behind lasts longer: past phase `farFrom` it
@@ -984,6 +996,29 @@ function endBallSpan(X) {
   return X >= x0 && X <= (RIDE.endBall ? RIDE.endBall.x - 0.5 : RE + 4 * k) ? { x0, k } : null; // (behind the stopped curl only: the shoulder ahead stays unbroken)
 }
 const END_BALL_AT = 1.0; // (the phase the lip just behind the stopped curl has reached when the end collapses: it has come down to the water)
+// The curtain (the user, 2026-12-02, option B: "the bottom of the lip catches up to a vertical line, then it collapses"): at the end of
+// a Fun shoulder ride, once the curl has slowed into its stop (past `rideEnd`) and until the end collapses (RIDE.endBall), the lip's
+// last CURTAIN.len m (x the wave's size) behind the curl pour down from the crest to the water: their stage ramps from just breaking
+// at the curl to the lip landed (LIP_LANDS) that far back, a sheet arcing down at the mouth. Stopped, every spot just behind the curl
+// had aged to landed, a full lip ending in a flat cut, end-on a slab. Its foam held off (curtainFoam: see-through water, white only
+// where it lands, shaders.js) until the collapse.
+export const CURTAIN = { len: 4, foam: 0.15, back: 0.35 };
+const curtainOn = () => WAVE.built?.rideEnd != null && !WAVE.ridges?.loop && RIDGE.c >= WAVE.built.rideEnd && !RIDE.endBall;
+function curtainPhase(xs, s) {
+  if (!(xs <= 0) || !curtainOn()) return s;
+  const L = CURTAIN.len * (WAVE.sizeK || 1); if (-xs >= L) return s;
+  return Math.min(s, LIP_LANDS * (-xs / L));
+}
+// (how much of its foam a spot shows, 0-1: the curtain's held off until the end collapses, then back over CURTAIN.back s)
+export function curtainFoam(xs) {
+  const B = WAVE.built; if (B?.rideEnd == null || WAVE.ridges?.loop || !endBallSpan(RIDGE.c + xs)) return 1;
+  if (RIDGE.c < B.rideEnd) return 1;
+  const L = CURTAIN.len * (WAVE.sizeK || 1), d = -xs; if (!(d >= 0)) return 1;
+  const only = 1 - smooth(Math.min(1, Math.max(0, (d - L) / L))); // (the curtain's own metres, eased off over as many again: the rest of the barrel's whitewater as ever)
+  if (!(only > 0)) return 1;
+  const held = !RIDE.endBall ? CURTAIN.foam : CURTAIN.foam + (1 - CURTAIN.foam) * smooth(Math.min(1, (RIDE.time - RIDE.endBall.time) / CURTAIN.back));
+  return 1 + (held - 1) * only;
+}
 const END_BALL_LEAD = 2.5; // (stages of phase the end of a shoulder ride's barrel jumps on as it collapses: below)
 const END_BALL_RUN = 120; // (m/s, x the wave's size: how fast the collapse runs from deep in the barrel out to the mouth)
 function barrelEndLead(X, s) {
