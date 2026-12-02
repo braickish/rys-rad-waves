@@ -140,7 +140,7 @@ export function sectionGrace(xs) {
 // is the same wave however many came before it. Without n (switching waves) it moves on to the next map.
 export function startRide(n) {
   layRidges(); // (a wave with ridges lays out this wave's sections)
-  RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null;
+  RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null; RIDE.seq = (RIDE.seq || 0) + 1; // (each ride's own: caches keyed on its clock, wwLift)
   if (!WAVE.bar) return;
   RIDE.time = -(WAVE.bar.lead || 0); // (you drop in as the peak stands up, `lead` s before it breaks)
   // (which simulated waves: `bar.use` (the user kept 545, 2026-11-19: 1139 closed out too quickly), or ?map=<wave>)
@@ -301,7 +301,46 @@ export function sizeWide(xs, s) {
 // where the tube was; standing taller, as a mid-ride barrel end's ball does beside a section, the collapsed barrel rose into a white
 // wall as tall as the wave, its top leaning out: "the lip is coming back up", the user, 2026-12-02 (test/end-shots.mjs))
 const END_SLUMP = 0.35;
-export const ballFor = (xs, s) => { const b = barrelBall(xs, s); return b > 0 ? 1 + (endBallSpan(RIDGE.c + xs) ? -END_SLUMP : BARREL_END.ball) * b : 1; };
+const ballOnly = (xs, s) => { const b = barrelBall(xs, s); return b > 0 ? 1 + (endBallSpan(RIDGE.c + xs) ? -END_SLUMP : BARREL_END.ball) * b : 1; };
+export const ballFor = (xs, s) => ballOnly(xs, s) * wwLift(xs, s);
+// The whitewater behind the curl only gets lower going back from it (built waves; the user, 2026-12-02: "the drop in the shoulder
+// here doesn't look quite right ... more gradual"). Where a lip lands, the water dips (Pipe: 5.6 m at the curl, 4.15 m 20 m back,
+// then the bore stands back up to 5.1 m by 42 m back), a step down and a wall standing up again behind it. Each moment, on a grid
+// behind the curl (every WW.dx m, x the wave's size), the top of the water, then filled from the back so it never rises going back
+// (a running max from the far end), and each spot's heights lifted by envelope / its own, at most WW.max. A height factor about the
+// trough as the barrel end's ball is (ballFor): drawn and ridden alike.
+const WW = { dx: 3.5, back: 110, max: 1.6, hz: 30, rate: 0.015 }; // (rate: the most a spot's lift changes a reading: it eases in, test/built-end.mjs: a running max moves fast where the bore behind it builds, Haleiwa's end, 8 cm a frame) // (worked out `hz` times a second of ride, not every physics step: it changes slowly; physics and drawing read the same)
+let _ww = null, _wwRaw = false;
+function wwLift(xs, s) {
+  if (_wwRaw || !WAVE.built || !(xs < 0) || !(s > 0)) return 1;
+  const k = WAVE.sizeK || 1, dx = WW.dx * k, n = Math.ceil(WW.back / WW.dx) + 1;
+  const tq = Math.floor(RIDE.time * WW.hz);
+  if (!_ww || _ww.t !== tq || _ww.seq !== RIDE.seq || _ww.w !== WAVE.built || _ww.k !== k || _ww.size !== SIZE) { // (not SHAPE.ver: a built wave's step bumps it every step)
+    const raw = new Float64Array(n), env = new Float64Array(n), cp = new Float64Array(NP * 2);
+    _wwRaw = true;
+    try {
+      for (let i = 0; i < n; i++) {
+        const x = -i * dx; controlPoints(phaseAt(x), cp, undefined, x);
+        let m = -Infinity; for (let q = 0; q < NP; q++) m = Math.max(m, cp[q * 2 + 1]);
+        raw[i] = m - cp[I.TROUGH * 2 + 1];
+      }
+    } finally { _wwRaw = false; }
+    env[n - 1] = raw[n - 1]; for (let i = n - 2; i >= 0; i--) env[i] = Math.max(raw[i], env[i + 1]);
+    // (blended from the last reading to this one over the interval: stepping straight to each new one jumped the water up to
+    // 0.1 m in a frame, test/built-end.mjs; and each reading moves at most `rate` from the last: eased in)
+    const prev = _ww && _ww.seq === RIDE.seq && _ww.w === WAVE.built && _ww.t === tq - 1 ? _ww.lift : null;
+    const lift = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const goal = raw[i] > 0.05 ? Math.min(WW.max, Math.max(1, env[i] / raw[i])) : 1;
+      lift[i] = prev ? prev[i] + Math.max(-WW.rate, Math.min(WW.rate, goal - prev[i])) : goal;
+    }
+    const was = prev || lift;
+    _ww = { t: tq, seq: RIDE.seq, w: WAVE.built, k, size: SIZE, dx, lift, was };
+  }
+  const u = -xs / _ww.dx, i = Math.min(n - 2, Math.floor(u)), f = Math.min(1, u - i), b = RIDE.time * WW.hz - tq;
+  const at = (L) => L[i] + (L[i + 1] - L[i]) * f;
+  return at(_ww.was) + (at(_ww.lift) - at(_ww.was)) * b;
+}
 // (a barrel's end, collapsing (BARREL_END, below), as a ball of whitewater: as its lip comes down (phase 0.7 -> 1.5) the water
 // there is drawn and ridden bigger, so the heap stands about as tall as the lip did (the barrel's bore stands ~1.1 m below its
 // lip: landing right behind the curl that was a cliff down from it), then it shrinks back as it ages (phase 2.2 -> 5.7))
