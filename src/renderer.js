@@ -57,7 +57,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
   const format = navigator.gpu.getPreferredCanvasFormat();
   ctx.configure({ device, format, alphaMode: 'opaque' });
 
-  const frameBuf = device.createBuffer({ size: 288, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frameBuf = device.createBuffer({ size: 304, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const camBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const objBuf = device.createBuffer({ size: OBJ_STRIDE * MAX_OBJECTS, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
@@ -288,7 +288,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     }
   }
 
-  const frameData = new Float32Array(72);
+  const frameData = new Float32Array(76);
   const objData = new Float32Array((OBJ_STRIDE / 4) * MAX_OBJECTS);
 
   // f: { viewProj, invViewProj, camPos, time, sunDir, peel, rider, spray, riderVel, dt, sprayDir, frame, burst, camRight, camUp }
@@ -313,7 +313,8 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     frameData.set([Math.min(1, Math.max(0.3, WAVE.scale / 1.25)), WAVE.rippleK || 1, WAVE.dir < 0 ? -1 : 1, opts.look ? (opts.shadow === false ? 0.75 : 1) : 0], 56); // (w: the real look; 1 with the surfer's shadow, 0.75 without) // particle scale: smaller spray on small waves (Queens); ripple scale (finer on Queens)
     frameData.set([f.flow ?? 0, f.flowDev ?? 0, f.flowIn ?? 0, 0], 60); // (flow: how far the water texture has flowed; flowDev: peel speed beyond its smoothed value; flowIn: how far it has flowed in toward the wave, up its face)
     frameData.set(f.hand || [0, 0, 0, 0], 64); // (a hand dragging in the face: where, how much)
-    frameData.set([...BEND.k, BEND.k.some((v) => v !== 0) ? 1 : 0], 68); // (the shoulder's curve, wave.js updateBend)
+    frameData.set([...BEND.k, BEND.k.some((v) => v !== 0) ? 1 : 0], 68);
+    { const w = f.water || { u: 0, y0: 0, H: 1, on: 0 }; frameData.set([w.u, w.y0, w.H, w.on], 72); } // (?rail: the up-face flow the rider rides, rider.js waterFlow: the drawn water moves at it) // (the shoulder's curve, wave.js updateBend)
     device.queue.writeBuffer(frameBuf, 0, frameData);
     device.queue.writeBuffer(camBuf, 0, new Float32Array([...f.camRight, 0, ...f.camUp, 0]));
     const n = Math.min(objects.length, MAX_OBJECTS);

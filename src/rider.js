@@ -651,6 +651,32 @@ export const faceFlow = () => (TUNE.faceFlowK ? TUNE.faceFlowK * waveC() : TUNE.
 // its face whatever the slope (shaders.js draws it so), strongest at the bottom of a barrel, so at least FLOW_BASE of it, scaled by
 // the pocket's power as before (fading out on the shoulder). By slope alone (FLOW_BASE 0, the default) a barrel's gentle floor
 // (10-15 deg) reads ~0.03: pointing level holds your height there and pointing down drops you.
+// Rail drive in the barrel, on trial behind ?rail (the user, 2026-12-01: in Pipe's tube "no rail drive, the board is just slipping").
+// Off, the tube carry tops you back up to its pace at `tubeCarryAccel` (8 m/s^2) whenever you point roughly along, and the speed
+// caps are fixed numbers (softMax 14.5, maxSpeed 17.5 m/s: Raglan-sized), so on Pipe (curl 12.2 m/s) the barrel held you at
+// 13.7-14.5 m/s whatever your line. On: the caps by the wave's own pace (x curl / curlRef, never below the fixed ones), and the
+// carry feeds you at the pocket's own rate and not while you climb, so dropping and setting the rail pays and climbing costs.
+// ... and with it, one up-face flow for the water you ride and the water drawn (shaders.js, F.water): `waterFlow()`, the wave's
+// faceFlow at the bottom of the face, falling with height as liftTop's does (sqrt(1 - 0.88 h)), from nothing on the flats (onset
+// over the first 12% of the face), h by real height (0 at the trough, 1 at the crest, at the curl). It carries you (the lift) and
+// the drawn texture moves at it, so against the water you always travel along your board: no slip. Holding a line against it
+// means pointing down through the moving water, and that descent is gravity working for you (net = sinp, full): the rail drive;
+// climbing costs. Built waves only.
+export function waterFlow() {
+  waveC(); const y0 = surface(0.5, TUNE.tBottom)[1], H = Math.max(0.3, surface(0.5, topOfFace(0.5))[1] - y0);
+  return { u: faceFlow(), y0, H, on: RAIL && WAVE.built ? 1 : 0 };
+}
+// (?rail, in the barrel: without drive the pocket eases you to RAIL_PACE x the curl, a touch slower, so you fall back deeper;
+// your speed above that is the drive you make: holding your line down through the uprush, dropping, pumping)
+const RAIL_PACE = 0.9;
+const flowAtH = (hf) => sstep(0, 0.12, hf) * Math.sqrt(Math.max(0, 1 - 0.88 * hf));
+function railLift(r, pkReach) {
+  const w = waterFlow(), hf = clamp((r.pos[1] - w.y0) / w.H, 0, 1);
+  return w.u * flowAtH(hf) * pkReach * (r.tube ? 1 : crestFade(r, r.height || 0));
+}
+let RAIL = false;
+export function setRail(on) { RAIL = !!on; }
+const railK = () => (RAIL ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1);
 let FLOW_BASE = 0;
 export function setFlowBase(v) { FLOW_BASE = v > 0 ? Math.min(1, v) : 0; }
 const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : steep);
@@ -1483,7 +1509,7 @@ function stepSurf(r, input, dt) {
   }
   const pkT = r.tube ? 1 : pkSpeed, stT = r.tube ? 1 : stAnyBase;
   let target = T.vLow + (T.vPocket - T.vLow) * pkT * (r.tube ? 1 : stBase) * (T.heightSpeed[0] + T.heightSpeed[1] * height);
-  if (T.energy) target = T.vLow + ((r.tube && T.tubeHold ? tubeHoldAt(tdep) * PEEL_SPEED : T.pocketHold * holdPeel()) - T.vLow) * pkT * stT * crestFade(r, height); // (energy pocket: 1.0x the peel at any height up to the crest, where it fades; Raglan+'s sections: the wave's own peel, wave.js holdPeel)
+  if (T.energy) target = T.vLow + ((r.tube && RAIL && WAVE.built ? RAIL_PACE * PEEL_SPEED : r.tube && T.tubeHold ? tubeHoldAt(tdep) * PEEL_SPEED : T.pocketHold * holdPeel()) - T.vLow) * pkT * stT * crestFade(r, height); // (energy pocket: 1.0x the peel at any height up to the crest, where it fades; Raglan+'s sections: the wave's own peel, wave.js holdPeel)
   else if (T.physPocket) target = physCruise(T.physPocket, height, pkT, stT);
   r.cruise = target; // (the wave's cruising speed for you here, before feet and foam: tests)
   if (r.stallK > 0.01) target *= 1 - (1 - T.stallHold) * r.stallK; // (stalling: the pocket barely tops you up)
@@ -1536,7 +1562,7 @@ function stepSurf(r, input, dt) {
     // (pointing down pays only for what goes beyond cancelling the water's lift, so holding a line against it is neutral
     // and trimming in the pocket stays at the peel; climbing costs only your own climb: the lift is the wave's work, free)
     let gSlope = 9.81 * Math.sqrt(Math.max(0, 1 - f.n[1] * f.n[1]));
-    const net = sinp < 0 ? Math.min(0, sinp + faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height) / Math.max(r.speed, 1)) : sinp;
+    const net = RAIL && WAVE.built ? sinp : sinp < 0 ? Math.min(0, sinp + faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height) / Math.max(r.speed, 1)) : sinp;
     // Heading down from the lip or in the whitewater, gravity works at the face's steepest angle, not the nearly level
     // crest under the board (8 deg at Raglan's lip): the lip is throwing and the face standing up under you, so the wave
     // drops away beneath you (the user, 2026-11-21: you got stuck on the lip). Going down only (climbing into the lip
@@ -1576,7 +1602,7 @@ function stepSurf(r, input, dt) {
   // the face can still take you past it).
   if (r.tube && !T.energy && sinp > -0.2 && r.speed > trimCap) r.speed -= (r.speed - trimCap) * 3 * dt;
   // Stacked moves can't run away with your speed: above softMax it bleeds off.
-  const softMax = Math.max(T.softMax + T.highDropSoftMax * highDropNow, r.carry || 0); // a drop from high up can run a bit faster (and the barrel's carry, below, isn't bled off)
+  const softMax = Math.max((T.softMax + T.highDropSoftMax * highDropNow) * railK(), r.carry || 0); // a drop from high up can run a bit faster (and the barrel's carry, below, isn't bled off)
   if (r.speed > softMax) r.speed -= (r.speed - softMax) * T.overBleed * dt;
   // However many things are feeding you speed at once (drop, pocket, turn
   // drive, pump), it never surges: speed builds at most maxAccel.
@@ -1605,7 +1631,7 @@ function stepSurf(r, input, dt) {
   if (sBack > 0) r.speed *= 1 - T.backScrub * sBack * r.turnRate * dt; // (back foot: turning scrubs a little speed)
   if (r.stallK > 0.01) r.speed -= T.stallScrub * r.stallK * dt; // (the stall: pushing hard on the tail)
   if (idleNow) r.speed -= Math.min(T.idleDecayMax ?? Infinity, T.idleDecay + (T.idleRamp || 0) * (r.idle - T.idleDelay)) * dt; // (idle decay, above: grows by `idleRamp` each idle second, up to `idleDecayMax`)
-  r.speed = clamp(r.speed, T.minSpeed, Math.max(T.maxSpeed, r.carry || 0));
+  r.speed = clamp(r.speed, T.minSpeed, Math.max(T.maxSpeed * railK(), r.carry || 0));
   // The barrel carries you (built waves, `tubeCarry`; the user, 2026-11-23: a barrel that speeds up into a section left you
   // behind, the curl racing to 41 mph while you topped out ~28): deep in the tube, heading down the line, you're carried at
   // the tube's own hold (`tubeHold` x the curl's speed, x `tubeCarry`; the back foot's stall and the front-foot lean as in
@@ -1620,10 +1646,11 @@ function stepSurf(r, input, dt) {
   // over it. The curl running across the section at up to CURL_MAX left everyone 25 m+ behind.) No faster than the wave's hard
   // cap, `maxSpeed` (~39 mph; a built wave's ~49): the curl crossing at 25 m/s took you to 63 mph.
   const coCarry = !!r.closeout && r.xs < T.curlZone[0];
-  if ((r.tube && T.tubeCarry || coCarry) && Math.cos(r.phi) > 0.3 && r.mode === 'surf') {
+  if ((r.tube && T.tubeCarry && !(RAIL && WAVE.built) || coCarry) && Math.cos(r.phi) > 0.3 && r.mode === 'surf') { // (?rail: no carry in the barrel, the drive is yours)
     let carry = (T.tubeCarry ?? 1) * tubeHoldAt(r.tube ? tdep : 0) * PEEL_SPEED * (1 + ((T.tubeBackSpeed ?? 1) - 1) * sBack) * (1 + ((T.tubeLeanSpeed ?? 1) - 1) * r.frontLean) * (1 - (1 - T.stallHold) * (r.stallK || 0));
     if (coCarry) carry = Math.min(carry, T.maxSpeed);
-    if (r.speed < carry) r.speed = Math.min(carry, r.speed + (T.tubeCarryAccel ?? 8) * dt);
+    const carryAccel = RAIL && r.tube ? T.feed * PEEL_SPEED * 0.2 * (1 - climbing) : (T.tubeCarryAccel ?? 8); // (?rail: the pocket's pace, ~2.4 m/s^2 on Pipe, and nothing while you climb)
+    if (r.speed < carry) r.speed = Math.min(carry, r.speed + carryAccel * dt);
     r.carry = Math.max(r.carry, carry);
   }
 
@@ -1640,7 +1667,7 @@ function stepSurf(r, input, dt) {
   }
   // On a heavy wave the water rushes up the face and carries you with it:
   // trimming level drifts you up, so you hold your line pointing a little down.
-  let faceLift = faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
+  let faceLift = RAIL && WAVE.built ? railLift(r, pkReach) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
   if (r.tube && (r.slide > 0 || (r.slash && r.slash.released))) faceLift *= T.slashTube.lift; // a barrel slash digs in against the water rushing up
   else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
   r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)
@@ -2239,7 +2266,7 @@ function roomInTube(r) {
 // Where you're really heading up or down the face (as sin of the angle): your heading with the water's lift up the face counted
 // (r.lift, stepSurf). The barrel picks you up by this, not your board's heading alone: holding a low line against a built wave's
 // lift takes ~15-25 deg down, and by heading alone that read as pointing down the face, never picked up (the user, 2026-12-01)
-const liftedSin = (r) => Math.sin(r.phi) + (FLOW_BASE > 0 ? (r.lift || 0) / Math.max(r.speed, 1) : 0); // (with ?flow only, for now: the default keeps the heading alone, as before)
+const liftedSin = (r) => Math.sin(r.phi) + (FLOW_BASE > 0 || (RAIL && WAVE.built) ? (r.lift || 0) / Math.max(r.speed, 1) : 0); // (with ?flow only, for now: the default keeps the heading alone, as before)
 function enterTube(r) {
   r.tube = { time: 0, depth: 0, depthSum: 0 };
   r.inBarrel = true;

@@ -1,5 +1,5 @@
 import { createRenderer } from './renderer.js';
-import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase } from './rider.js';
+import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlow } from './rider.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
@@ -41,6 +41,7 @@ let savedWave = null;
 try { savedWave = localStorage.getItem('rys-rad-waves-wave'); } catch {}
 useWave(params.get('wave') || savedWave || 'point');
 setLayback(params.has('layback')); // (the layback snap, behind ?layback for now; a replay reloads with its recording's)
+setRail(params.has('rail')); // (?rail: rail drive in the barrel, on trial, rider.js RAIL; a replay reloads with its recording's)
 setFlowBase(Number(params.get('flow')) || 0); // (?flow=0.55: built waves' water rushing up the face whatever its slope, on trial, rider.js FLOW_BASE; a replay reloads with its recording's)
 // The surfer: the skinned MakeHuman body (body.js), the only body since 2026-11-18 (the parts surfer was dropped).
 const BODY_FILES = { guy: 'assets/body/guy.glb', girl: 'assets/body/girl.glb' };
@@ -568,7 +569,7 @@ let lastInput = {};
 let recording = null, lastRecording = null, player = null;
 let replayFrom = null; // ('results': a heat's best wave, watched from the results card; the replay goes back there)
 // (the URL options that change the physics: a recording keeps them, and a replay reloads with them if they differ)
-const PHYS_PARAMS = ['size', 'map', 'moveaccel', 'nosea', 'ridet', 'layback', 'flow'];
+const PHYS_PARAMS = ['size', 'map', 'moveaccel', 'nosea', 'ridet', 'layback', 'flow', 'rail'];
 const physicsParams = () => { const o = {}; for (const k of PHYS_PARAMS) if (params.has(k)) o[k] = params.get(k); return o; };
 
 // Play a recording: the wave from its address (a built break from its payload), the inputs from the recording.
@@ -1630,7 +1631,7 @@ async function main() {
     const bodyMats = body && pose.J ? body.body.update(pose.J) : null;
     if (bodyMats) { body.dt = dt; objs.push(...hairObjects(body, bodyMats)); }
     renderer.render({
-      viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, flowDev: PEEL_SPEED - camPeel,
+      viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, water: waterFlow(), flowDev: PEEL_SPEED - camPeel,
       rider: rider.pos, spray: sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
       hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toPeelNearRider(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
       burst: burst > 0 ? burstAmt : 0, camRight, camUp,
