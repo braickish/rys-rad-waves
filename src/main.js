@@ -1506,7 +1506,7 @@ async function main() {
   }
   if (params.has('cam')) camMode = Number(params.get('cam')) || 0;
   if (params.has('recap')) startRecap(params.get('recap')).catch((err) => showError(`Recap: ${err.message}`));
-  let last = performance.now(), acc = 0, frame = 0, time = 0, flow = 0, flowIn = 0;
+  let last = performance.now(), acc = 0, frame = 0, time = 0, flow = 0, flowIn = 0, flowX = 0;
   // Drawn between physics steps (the user, 2026-11-29: smooth plugged in, not on battery, where the browser drops to 30-60 fps
   // at uneven intervals). The physics runs in fixed STEP (1/120 s) steps, so a frame showed 3, then 5, then 4 steps' worth of
   // motion: a stutter. The surfer (and the camera following them) is drawn at `blend` of the way from the step before the
@@ -1527,8 +1527,13 @@ async function main() {
     const dt = vid ? 1 / VIDEO.fps : Math.min(0.05, (now - last) / 1000); // (making a video: one video frame of ride per frame drawn)
     last = now;
     time += dt;
-    flow += PEEL_SPEED * dt; // (the water texture flows with the peel; added up so a change of speed doesn't jump it)
-    flowIn += (WAVE.waveSpeed || 5) * dt; // (... and toward the wave and up its face, at the wave's speed: the water in front streams toward a wave
+    // (the water texture flows with the peel; added up so a change of speed doesn't jump it) (... and faster on a bigger wave,
+    // rider.js waterFlowK: the extra by the camera's smoothed peel, camPeel, not the raw one; x the raw one, every change in the curl's
+    // speed (Pipe's 9-12 m/s) jumped the water, doubled, while the camera eased: lurches (the user, 2026-12-01). On screen it moves at
+    // k x camPeel, smoothly; the PEEL_SPEED part only holds it still in the world)
+    const flowK = waterFlowK();
+    flow += PEEL_SPEED * dt; flowX += (flowK - 1) * camPeel * dt; // (flowX: the ripples' extra along the wave; foam and whitewater keep to flow)
+    flowIn += (WAVE.waveSpeed || 5) * flowK * dt; // (... and toward the wave and up its face, at the wave's speed: the water in front streams toward a wave
     // moving in through it, and is drawn up the face; the user, 2026-12-01: it looked as if the wave were moving back out to sea)
     frame++;
 
@@ -1631,7 +1636,7 @@ async function main() {
     const bodyMats = body && pose.J ? body.body.update(pose.J) : null;
     if (bodyMats) { body.dt = dt; objs.push(...hairObjects(body, bodyMats)); }
     renderer.render({
-      viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, flowK: waterFlowK(), flowDev: PEEL_SPEED - camPeel,
+      viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, flowX, flowDev: PEEL_SPEED - camPeel,
       rider: rider.pos, spray: sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
       hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toPeelNearRider(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
       burst: burst > 0 ? burstAmt : 0, camRight, camUp,
