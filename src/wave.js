@@ -312,7 +312,15 @@ const ballOnly = (xs, s) => {
   }
   const b = barrelBall(xs, s); return b > 0 ? 1 + BARREL_END.ball * b : 1;
 };
-export const ballFor = (xs, s) => ballOnly(xs, s) * wwLift(xs, s);
+// (the end of a shoulder ride takes the lift off gradually across its span, END_WW_EASE of it: cut off where the span starts, the
+// whitewater's top stepped up toward the end, "this line should be more gradual", the user, 2026-12-02)
+const END_WW_EASE = 0.7;
+export const ballFor = (xs, s) => {
+  const lift = wwLift(xs, s); if (lift === 1) return ballOnly(xs, s);
+  const EB = endBallSpan(RIDGE.c + xs); if (!EB) return ballOnly(xs, s) * lift;
+  const w = smooth(Math.min(1, (RIDGE.c + xs - EB.x0) / (END_WW_EASE * FUN_END_BALL * EB.k)));
+  return ballOnly(xs, s) * (1 + (lift - 1) * (1 - w));
+};
 // The whitewater behind the curl only gets lower going back from it (built waves; the user, 2026-12-02: "the drop in the shoulder
 // here doesn't look quite right ... more gradual"). Where a lip lands, the water dips (Pipe: 5.6 m at the curl, 4.15 m 20 m back,
 // then the bore stands back up to 5.1 m by 42 m back), a step down and a wall standing up again behind it. Each moment, on a grid
@@ -323,7 +331,6 @@ const WW = { dx: 3.5, back: 110, max: 1.6, hz: 30, rate: 0.015 }; // (rate: the 
 let _ww = null, _wwRaw = false;
 function wwLift(xs, s) {
   if (_wwRaw || !WAVE.built || !(xs < 0) || !(s > 0)) return 1;
-  if (endBallSpan(RIDGE.c + xs)) return 1; // (not the end of a shoulder ride's barrel: lifted to the bore behind it, its slump undone, it stood full height to the stopped curl, a cliff against the shoulder)
   const k = WAVE.sizeK || 1, dx = WW.dx * k, n = Math.ceil(WW.back / WW.dx) + 1;
   const tq = Math.floor(RIDE.time * WW.hz);
   if (!_ww || _ww.t !== tq || _ww.seq !== RIDE.seq || _ww.w !== WAVE.built || _ww.k !== k || _ww.size !== SIZE) { // (not SHAPE.ver: a built wave's step bumps it every step)
@@ -995,6 +1002,10 @@ function endBallSpan(X) {
   const k = WAVE.sizeK || 1, x0 = RE - FUN_END_BALL * k;
   return X >= x0 && X <= (RIDE.endBall ? RIDE.endBall.x - 0.5 : RE + 4 * k) ? { x0, k } : null; // (behind the stopped curl only: the shoulder ahead stays unbroken)
 }
+// (the end of a Fun shoulder ride, behind the curl once it has slowed into its stop: the lip there lands and stays down, the
+// whitewater you can ride through (the user, 2026-12-02: "the lip needs to stay down and just turn white and whitewater as the
+// curl moves across ... you can ride through it"; rider.js checkHazards)
+export const rideThroughEnd = (xs) => WAVE.built?.rideEnd != null && !WAVE.ridges?.loop && RIDGE.c >= WAVE.built.rideEnd - 2 * (WAVE.sizeK || 1) && xs <= 0 && !!endBallSpan(RIDGE.c + xs);
 const END_BALL_AT = 1.0; // (the phase the lip just behind the stopped curl has reached when the end collapses: it has come down to the water)
 // The curtain (the user, 2026-12-02, option B: "the bottom of the lip catches up to a vertical line, then it collapses"): at the end of
 // a Fun shoulder ride, once the curl has slowed into its stop (past `rideEnd`) and until the end collapses (RIDE.endBall), the lip's
@@ -1002,12 +1013,17 @@ const END_BALL_AT = 1.0; // (the phase the lip just behind the stopped curl has 
 // at the curl to the lip landed (LIP_LANDS) that far back, a sheet arcing down at the mouth. Stopped, every spot just behind the curl
 // had aged to landed, a full lip ending in a flat cut, end-on a slab. Its foam held off (curtainFoam: see-through water, white only
 // where it lands, shaders.js) until the collapse.
-export const CURTAIN = { len: 4, foam: 0.15, back: 0.35 };
+export const CURTAIN = { len: 4, foam: 0.15, back: 0.35, ease: 2 };
 const curtainOn = () => WAVE.built?.rideEnd != null && !WAVE.ridges?.loop && RIDGE.c >= WAVE.built.rideEnd && !RIDE.endBall;
+// (only water that breaks past `rideEnd`, eased in over CURTAIN.ease m: the open barrel's lip behind it, already thrown and landing,
+// carries on as it was. Taking it too pulled the landing lip back up into a dark sheet as the curl passed `rideEnd`, between the
+// open barrel and the end, and you couldn't ride through: "connect with the open barrel so you ride through it", the user)
+const curtainIn = (xs) => smooth(Math.min(1, Math.max(0, (RIDGE.c + xs - WAVE.built.rideEnd) / (CURTAIN.ease * (WAVE.sizeK || 1)))));
 function curtainPhase(xs, s) {
   if (!(xs <= 0) || !curtainOn()) return s;
   const L = CURTAIN.len * (WAVE.sizeK || 1); if (-xs >= L) return s;
-  return Math.min(s, LIP_LANDS * (-xs / L));
+  const w = curtainIn(xs); if (!(w > 0)) return s;
+  const cap = LIP_LANDS * (-xs / L); return s > cap ? s + (cap - s) * w : s;
 }
 // (how much of its foam a spot shows, 0-1: the curtain's held off until the end collapses, then back over CURTAIN.back s)
 export function curtainFoam(xs) {
@@ -1017,7 +1033,7 @@ export function curtainFoam(xs) {
   const only = 1 - smooth(Math.min(1, Math.max(0, (d - L) / L))); // (the curtain's own metres, eased off over as many again: the rest of the barrel's whitewater as ever)
   if (!(only > 0)) return 1;
   const held = !RIDE.endBall ? CURTAIN.foam : CURTAIN.foam + (1 - CURTAIN.foam) * smooth(Math.min(1, (RIDE.time - RIDE.endBall.time) / CURTAIN.back));
-  return 1 + (held - 1) * only;
+  return 1 + (held - 1) * only * curtainIn(xs);
 }
 const END_BALL_LEAD = 2.5; // (stages of phase the end of a shoulder ride's barrel jumps on as it collapses: below)
 const END_BALL_RUN = 120; // (m/s, x the wave's size: how fast the collapse runs from deep in the barrel out to the mouth)

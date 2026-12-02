@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -2121,7 +2121,8 @@ function checkHazards(r, dt) {
   }
   if (sectionRules() && stepCloseout(r, ph, dt)) return;
   // The foam only takes you if you sit in it.
-  if (r.closeout) r.foamTime = 0; // (getting through a closing section: it carries you, it doesn't take you)
+  const through = rideThroughEnd(r.xs); // (the end of a Fun shoulder ride: its landed lip's whitewater carries you through, wave.js)
+  if (r.closeout || through) r.foamTime = 0; // (getting through a closing section: it carries you, it doesn't take you)
   else if (r.foam > 0.6 && !r.floater && !(r.boost > 0) && !climbingFoam(r)) r.foamTime += dt; // floating on it, carrying out of a move, or climbing it doesn't count
   else r.foamTime = Math.max(0, r.foamTime - dt * 2);
   const midFoam = TUNE.foamPush ? 1 - Math.min(1, Math.abs(r.foot)) : 0; // (riding the whitewater from the middle of a longboard: it takes twice as long to catch you)
@@ -2130,7 +2131,7 @@ function checkHazards(r, dt) {
   // The whitewater rolling out across the flats knocks you off at once if you
   // ride into it down there (climbing up into it, nose well up, is a floater
   // from the flats; just out of a move you're carried through).
-  if (!r.closeout && r.t > TUNE.tBottom - 0.3 && r.foam > 0.5 && !r.floater && !(r.boost > 0) && Math.sin(r.phi) < 0.4 && !sectionGrace(r.xs)) {
+  if (!r.closeout && !through && r.t > TUNE.tBottom - 0.3 && r.foam > 0.5 && !r.floater && !(r.boost > 0) && Math.sin(r.phi) < 0.4 && !sectionGrace(r.xs)) {
     return wipe(r, 'Caught by the whitewater! (it rolls out across the flats)');
   }
   if (!r.closeout && r.xs < -TUNE.behindLimit * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
@@ -2155,7 +2156,7 @@ function checkHazards(r, dt) {
   // (through the lip's curtain: crossing it, either way, is a wipeout; above)
   const side = curtainSide(r), was = r.curtainSide;
   r.curtainSide = side;
-  if (side && was && side !== was && r.mode === 'surf' && !r.closeout) { const why = side === 'out' ? 'Hit by the lip! (you rode out through the curtain)' : 'Hit by the lip! (you rode in through the curtain)'; r.tube = null; return wipe(r, why); }
+  if (side && was && side !== was && r.mode === 'surf' && !r.closeout && !through) { const why = side === 'out' ? 'Hit by the lip! (you rode out through the curtain)' : 'Hit by the lip! (you rode in through the curtain)'; r.tube = null; return wipe(r, why); }
   // The barrel: once the curl has passed you, you're in the tube, surfing
   // the face inside it as normal. Too deep = pinched; up into the lip = over
   // the falls; way down past the bottom = the lip lands on you; forward out
