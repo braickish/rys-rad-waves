@@ -645,6 +645,15 @@ export function waveC() {
   return flowRef.c;
 }
 export const faceFlow = () => (TUNE.faceFlowK ? TUNE.faceFlowK * waveC() : TUNE.faceFlow || 0);
+// How much of the water's rush up the face lifts you, by how steep it is here (`steep`, 0 on flat water, 1 on a steep face).
+// Built waves, on trial behind ?flow=<0-1> (the user, 2026-12-01: "you should have to put more down than you'd think to hold your
+// line"; try 0.55 before the tests are re-tuned): near the curl the water in front of a breaking wave streams in toward it and up
+// its face whatever the slope (shaders.js draws it so), strongest at the bottom of a barrel, so at least FLOW_BASE of it, scaled by
+// the pocket's power as before (fading out on the shoulder). By slope alone (FLOW_BASE 0, the default) a barrel's gentle floor
+// (10-15 deg) reads ~0.03: pointing level holds your height there and pointing down drops you.
+let FLOW_BASE = 0;
+export function setFlowBase(v) { FLOW_BASE = v > 0 ? Math.min(1, v) : 0; }
+const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : steep);
 
 export function resetRider(r) {
   Object.assign(r, createRider());
@@ -1527,7 +1536,7 @@ function stepSurf(r, input, dt) {
     // (pointing down pays only for what goes beyond cancelling the water's lift, so holding a line against it is neutral
     // and trimming in the pocket stays at the peel; climbing costs only your own climb: the lift is the wave's work, free)
     let gSlope = 9.81 * Math.sqrt(Math.max(0, 1 - f.n[1] * f.n[1]));
-    const net = sinp < 0 ? Math.min(0, sinp + faceFlow() * steep * pkReach * liftTop(r, height) / Math.max(r.speed, 1)) : sinp;
+    const net = sinp < 0 ? Math.min(0, sinp + faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height) / Math.max(r.speed, 1)) : sinp;
     // Heading down from the lip or in the whitewater, gravity works at the face's steepest angle, not the nearly level
     // crest under the board (8 deg at Raglan's lip): the lip is throwing and the face standing up under you, so the wave
     // drops away beneath you (the user, 2026-11-21: you got stuck on the lip). Going down only (climbing into the lip
@@ -1631,9 +1640,10 @@ function stepSurf(r, input, dt) {
   }
   // On a heavy wave the water rushes up the face and carries you with it:
   // trimming level drifts you up, so you hold your line pointing a little down.
-  let faceLift = faceFlow() * steep * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's)
+  let faceLift = faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
   if (r.tube && (r.slide > 0 || (r.slash && r.slash.released))) faceLift *= T.slashTube.lift; // a barrel slash digs in against the water rushing up
   else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
+  r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)
   let rise = r.speed * sinp + faceLift;
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.
@@ -2101,7 +2111,7 @@ function checkHazards(r, dt) {
     // (Waves with `tubeReal`, the sim-shaped reef, have a long low base out in front of the face, so
     // place along the curve isn't enough there: the lip must actually be over you, not still out
     // ahead of you on the flats, or the barrel came on 3-5 m out in front of the lip.)
-    if (ph > T.tubeEnter && ph < T.tubeCollapse - 0.15 && r.t <= T.tBottom + T.tubeEnterLow && Math.sin(r.phi) > -0.1
+    if (ph > T.tubeEnter && ph < T.tubeCollapse - 0.15 && r.t <= T.tBottom + T.tubeEnterLow && liftedSin(r) > -0.1
       && (!WAVE.tubeReal || r.pos[2] <= lipTipZ(r.xs) - WAVE.tubeReal.enterIn)) {
       // Way up in the lip as it throws: over you go. A bit high: it sucks you in.
       if (r.t < topOfFace(r.xs) - T.tubeTooHigh) return wipe(r, 'Over the falls! (caught up in the lip)');
@@ -2201,7 +2211,7 @@ function stepCloseout(r, ph, dt) {
   if (!going || r.mode !== 'surf' || r.assist || r.lipSnap || r.slash || !(ph > T.tubeEnter && ph < T.tubeCollapse)) return false;
   const sinp = Math.sin(r.phi), cosp = Math.cos(r.phi);
   if (r.tube) { r.tube.closeout = true; r.closeout = { how: 'barrel', time: 0 }; }
-  else if (WAVE.tube && cosp > 0 && sinp > -0.35 && r.t <= T.tBottom + T.tubeEnterLow && r.height <= T.tubeFallHeight && roomInTube(r)) {
+  else if (WAVE.tube && cosp > 0 && liftedSin(r) > -0.35 && r.t <= T.tBottom + T.tubeEnterLow && r.height <= T.tubeFallHeight && roomInTube(r)) {
     r.floater = null;
     enterTube(r);
     r.tube.closeout = true;
@@ -2223,6 +2233,10 @@ function roomInTube(r) {
   return !WAVE.tubeMinHeight || tubeHeight(WAVE.tubeScale ? r.xs : undefined) >= WAVE.tubeMinHeight;
 }
 
+// Where you're really heading up or down the face (as sin of the angle): your heading with the water's lift up the face counted
+// (r.lift, stepSurf). The barrel picks you up by this, not your board's heading alone: holding a low line against a built wave's
+// lift takes ~15-25 deg down, and by heading alone that read as pointing down the face, never picked up (the user, 2026-12-01)
+const liftedSin = (r) => Math.sin(r.phi) + (FLOW_BASE > 0 ? (r.lift || 0) / Math.max(r.speed, 1) : 0); // (with ?flow only, for now: the default keeps the heading alone, as before)
 function enterTube(r) {
   r.tube = { time: 0, depth: 0, depthSum: 0 };
   r.inBarrel = true;
