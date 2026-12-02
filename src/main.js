@@ -1560,6 +1560,7 @@ async function main() {
   const restoreDrawn = () => { if (drawn && rider.pos === drawn.pos) rider.pos = drawn.phys; drawn = null; };
   // (tests, test/end-shots.mjs: step the wave alone on by `secs` at the physics step, with window.__hold set so the frame loop
   // doesn't step it too: a headless browser draws far slower than real time and never reached a ride's end)
+  window.__placeRider = (xs) => { rider.xs = xs; stepRider(rider, {}, 0); return rider.pos; }; // (tests, test/end-shots.mjs: the surfer held there, so the riding camera looks from where a player was)
   window.__ffSea = (secs) => { for (let i = 0; i < Math.round(secs / STEP); i++) stepSea(STEP); return { time: RIDE.time, c: RIDGE.c }; };
   function tick(now) {
     perf?.begin(now);

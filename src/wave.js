@@ -691,7 +691,7 @@ function stepRidges(dt) {
     // it has landed, the bottom of the lip caught up to a vertical curtain at the mouth (the user, 2026-12-02), the end of the barrel
     // collapses: barrelEndLead, endBall)
     { const B = WAVE.built, k = WAVE.sizeK || 1;
-      if (B?.rideEnd != null && !RIDE.endBall && RIDGE.c >= B.rideEnd && PEEL_SPEED < 0.5 && behindDist(-2 * k) / WAVE.phase.behind >= LIP_LANDS)
+      if (B?.rideEnd != null && !RIDE.endBall && RIDGE.c >= B.rideEnd && PEEL_SPEED < 0.5 && behindDist(-2 * k) / WAVE.phase.behind >= END_BALL_AT) // (the lip at the mouth reaching the water: then it collapses, before the landed lip hangs there as a white hook, test/end-shots.mjs)
         RIDE.endBall = { time: RIDE.time, x: RIDGE.c }; }
     SHAPE.ver++;
     return;
@@ -944,15 +944,20 @@ function endBallSpan(X) {
   const k = WAVE.sizeK || 1, x0 = RE - FUN_END_BALL * k;
   return X >= x0 && X <= (RIDE.endBall ? RIDE.endBall.x - 0.5 : RE + 4 * k) ? { x0, k } : null; // (behind the stopped curl only: the shoulder ahead stays unbroken)
 }
-const END_BALL_RUN = 40; // (m/s, x the wave's size: how fast the collapse runs from deep in the barrel out to the mouth)
+const END_BALL_AT = 1.0; // (the phase the lip just behind the stopped curl has reached when the end collapses: it has come down to the water)
+const END_BALL_LEAD = 2.5; // (stages of phase the end of a shoulder ride's barrel jumps on as it collapses: below)
+const END_BALL_RUN = 120; // (m/s, x the wave's size: how fast the collapse runs from deep in the barrel out to the mouth)
 function barrelEndLead(X, s) {
   const g = barrelEndAt(X); if (!(g > 0)) return 0;
   const EB = endBallSpan(X);
   if (EB) { // (once the lip at the mouth has landed: from the inside out, each spot as the collapse reaches it; not by the 3 s)
     if (!RIDE.endBall) return 0;
     s = (RIDE.time - RIDE.endBall.time - (X - EB.x0) / (END_BALL_RUN * EB.k)) * WAVE.peelSpeed * Math.sqrt(SIZE) / WAVE.phase.behind; if (!(s > 0)) return 0;
-    const B = BARREL_END, d = B.lead * smooth(Math.min(1, g / B.full));
-    return d * smooth(Math.min(1, s / B.rise)) * (1 - smooth(Math.min(1, Math.max(0, (s - B.hold) / (B.back * B.lead)))));
+    // (a bigger jump than a mid-ride barrel end's, END_BALL_LEAD: by `lead` (1.3) the mouth landed in the stages where its landed lip
+    // still hangs as a curtain, drawn as foam: a white hook at the mouth for ~1 s, "weird barrel", the user, 2026-12-02,
+    // test/end-shots.mjs from out in front. Through to the foam pile)
+    const B = BARREL_END, d = END_BALL_LEAD * smooth(Math.min(1, g / B.full));
+    return d * smooth(Math.min(1, s / B.rise)) * (1 - smooth(Math.min(1, Math.max(0, (s - B.hold) / (B.back * END_BALL_LEAD)))));
   }
   s -= BARREL_END.delay * WAVE.peelSpeed * Math.sqrt(SIZE) / WAVE.phase.behind; if (!(s > 0)) return 0; // (phase is the time since the spot broke x the wave's base pace / phase.behind, behindDist: `delay` s of it. Not the curl's speed now: stopped at the end, that made the delay ~0)
   const B = BARREL_END, d = B.lead * smooth(Math.min(1, g / B.full));
