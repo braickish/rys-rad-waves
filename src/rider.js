@@ -670,6 +670,18 @@ export function waterFlow() {
 // (?rail, in the barrel: without drive the pocket eases you to RAIL_PACE x the curl, a touch slower, so you fall back deeper;
 // your speed above that is the drive you make: holding your line down through the uprush, dropping, pumping)
 const RAIL_PACE = 0.9;
+// How fast the drawn water streams, x its speed in m/s (shaders.js, F.flow.w): the same time to cross the face, per face height,
+// as on Raglan (face 2.16 m, wave 5.34 m/s; the user, 2026-12-01: "Raglan feels perfect", Pipe should flow faster). On a taller
+// wave the camera sits further back and the same m/s looks slower: K = (H / c) / (Raglan's H / c). Pipe ~2.1, Haleiwa ~1.6;
+// never below 1 (Queens' 0.84 would slow the water there).
+const FLOW_REF = 2.16 / 5.34;
+let flowKRef = null;
+export function waterFlowK() {
+  if (flowKRef && flowKRef.id === WAVE.id && flowKRef.scale === SCALE && flowKRef.ver === SHAPE.ver) return flowKRef.k;
+  const w = waterFlow(), c = WAVE.waveSpeed || 5;
+  flowKRef = { id: WAVE.id, scale: SCALE, ver: SHAPE.ver, k: Math.max(1, (w.H / c) / FLOW_REF) };
+  return flowKRef.k;
+}
 const flowAtH = (hf) => sstep(0, 0.12, hf) * Math.sqrt(Math.max(0, 1 - 0.88 * hf));
 function railLift(r, pkReach) {
   const w = waterFlow(), hf = clamp((r.pos[1] - w.y0) / w.H, 0, 1);

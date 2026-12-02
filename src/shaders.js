@@ -18,6 +18,7 @@ struct Frame {
                     // y: the peel speed beyond its smoothed value (m/s; main.js camPeel), for the spray
                     // z: how far it has flowed in toward the wave and up its face (m): the wave's speed added up (main.js flowIn)
                     // (not time x peel speed: on Trestles the speed changes, and that made the whole texture lurch)
+                    // w: how much faster the ripples stream than that, by the wave's size (rider.js waterFlowK: Raglan 1, Pipe ~2.1; never below 1)
   hand: vec4f,      // xyz: where a dragging hand touches the face (peel frame), w: how much (0 = not dragging; rider.js handDrag)
   bend: vec4f,      // the shoulder's curve, wave.js BEND: phi(x) = x (k1 + x (k2 + x k3)) over BEND_X0-X1; w 1 when bent
 };
@@ -243,17 +244,14 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
 
 // The water texture's slopes at (along, up): the fine ripples (x, y) and the coarse ribs drawn up the face (z, w; slanted a
 // little, the way the water draws up and along the wall).
-// (the water's ripples stream past at twice the curl's pace along the wave and twice the wave's up its face (the user,
-// 2026-12-01: "lets try twice as fast"): holding your spot in the barrel the water still rushes under the board; the foam keeps its own)
-const WATER_FLOW_K = 2.0;
 struct WaterTex { g: vec4f, rib: f32 }
 fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
-  let q = vec2f(ax + F.flow.x * WATER_FLOW_K, up) * 1.8 * rk;
+  let q = vec2f(ax + F.flow.x * F.flow.w, up) * 1.8 * rk;
   let e = 0.06;
   let h0 = ripple(q, t);
   let gx = (ripple(q + vec2f(e, 0.0), t) - h0) / e;
   let gy = (ripple(q + vec2f(0.0, e), t) - h0) / e;
-  let fx = ax + F.flow.x * WATER_FLOW_K;
+  let fx = ax + F.flow.x * F.flow.w;
   let qc = vec2f((fx + up * 0.35) * 1.3, up * 0.6) * rk;
   let rib = coarseTex(qc, t);
   let ec = 0.05;
@@ -278,7 +276,7 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   // fixed 1.5 m/s on every wave; the user, 2026-12-01: "it almost looks like the wave is moving back out to sea")
   let rk = F.misc.y; // (ripples sized to the wave: finer on a small one)
   let ax = i.pp.x; // (along the wave, ahead of the curl, in its own frame: the texture flows with the peel whichever way it runs, bent or not)
-  let w = waterGrads(ax, (i.pp.z - i.pp.y + F.flow.z * WATER_FLOW_K) * 0.9, t, rk);
+  let w = waterGrads(ax, (i.pp.z - i.pp.y + F.flow.z * F.flow.w) * 0.9, t, rk);
   let g = w.g;
   let rib = w.rib;
   let gx = g.x;

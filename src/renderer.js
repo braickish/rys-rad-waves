@@ -311,7 +311,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     frameData.set([...f.sprayDir, f.frame], 48);
     frameData.set([LIP.x0, LIP.step, LIP.count, f.burst], 52);
     frameData.set([Math.min(1, Math.max(0.3, WAVE.scale / 1.25)), WAVE.rippleK || 1, WAVE.dir < 0 ? -1 : 1, opts.look ? (opts.shadow === false ? 0.75 : 1) : 0], 56); // (w: the real look; 1 with the surfer's shadow, 0.75 without) // particle scale: smaller spray on small waves (Queens); ripple scale (finer on Queens)
-    frameData.set([f.flow ?? 0, f.flowDev ?? 0, f.flowIn ?? 0, 0], 60); // (flow: how far the water texture has flowed; flowDev: peel speed beyond its smoothed value; flowIn: how far it has flowed in toward the wave, up its face)
+    frameData.set([f.flow ?? 0, f.flowDev ?? 0, f.flowIn ?? 0, f.flowK ?? 1], 60); // (flow: how far the water texture has flowed; flowDev: peel speed beyond its smoothed value; flowIn: how far it has flowed in toward the wave, up its face; flowK: how much faster the water's drawn, rider.js waterFlowK)
     frameData.set(f.hand || [0, 0, 0, 0], 64); // (a hand dragging in the face: where, how much)
     frameData.set([...BEND.k, BEND.k.some((v) => v !== 0) ? 1 : 0], 68); // (the shoulder's curve, wave.js updateBend)
     device.queue.writeBuffer(frameBuf, 0, frameData);
