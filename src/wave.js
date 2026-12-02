@@ -743,7 +743,7 @@ export function waveEnd() {
     if (RIDE.map.end != null) return { kind: 'shoulder', at: (RIDE.done ? RIDE.done.time : breaksAt(RIDE.map.end)) + (WAVE.bar.fadeEnd ?? WAVE.bar.end) };
     return null;
   }
-  if (WAVE.ridges?.profile && !WAVE.ridges.loop) return { kind: 'shoulder', at: (RIDE.done ? RIDE.done.time : curlTime(WAVE.ridges.length)) + BUILT_END_AFTER };
+  if (WAVE.ridges?.profile && !WAVE.ridges.loop) return { kind: WAVE.built?.end === 'closeout' ? 'closeout' : 'shoulder', at: (RIDE.done ? RIDE.done.time : curlTime(WAVE.ridges.length)) + BUILT_END_AFTER }; // (how the builder's wave ends, payload `end`; Fun's clean ending matches it, fun.js step 10)
   return null;
 }
 // (the time since the spot `xs` m ahead of the frame broke, in units of phase)

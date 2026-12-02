@@ -179,7 +179,9 @@ export function wavePayload(side, which, mode, a, b, swell, board = 'shortboard'
   return {
     // (H: the reference height the wave is sized to, and per point the size along it (plan step 2); c: the wave's speed
     // toward the shore at breaking, for the game's wave speed; the takeoff speed is the curl's at the stretch's start)
-    v: 2, mode, side: which, length: I.length, base, H: med('H'), c: med('c'), swell, board, ...(side.sharp ? { sharp: true } : {}), // (sharp reef edges: Fun lets the wave change faster, fun.js)
+    // (end: how the ride ends in the builder's model, for Fun's clean ending (fun.js): 'closeout' where it closes out, else
+    // 'shoulder' (it backs off, runs off the reef, or meets water breaking the other way))
+    v: 2, mode, side: which, length: I.length, base, H: med('H'), c: med('c'), swell, board, end: side.end === 'closes out' ? 'closeout' : 'shoulder', ...(side.sharp ? { sharp: true } : {}), // (sharp reef edges: Fun lets the wave change faster, fun.js)
     // (the curl's speed along the crest no slower than a back-off's, c / tan 70 deg: where the break barely moves along the reef
     // (v <= c) it came out 0, and the game's curl, which advances by it, stopped there for good)
     profile: I.profile.map((p) => ({ s: p.s, peel: +Math.max(p.peel, p.c / Math.tan(BACKOFF * Math.PI / 180)).toFixed(2), k: p.kind === 'section' ? 1 : 0, H: +p.H.toFixed(2), c: +p.c.toFixed(2), u: +shapeIndex(p.xi, p.step).toFixed(3), ...(p.early > 0.05 ? { e: +p.early.toFixed(2) } : {}),
