@@ -631,7 +631,7 @@ fn respawn(id: u32) -> P {
   if (L[0].x > 2.5 * k * (1.0 + S) || rnd() > 0.15 + 0.85 * S) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
   let c = vec3f(xs, L[1].x, L[1].y);
   p.pos = vec4f(c + vec3f(rs() * 0.4, rs() * 0.6, rs() * 0.6) * k * (1.0 + S), 0.45 + rnd() * 0.45 + S * (0.4 + rnd() * 0.6));
-  p.vel = vec4f((12.0 + rnd() * 9.0) * sqrt(k) * (1.0 + 1.3 * S), rs() * 0.8 * (1.0 + 2.0 * S), (rs() * 0.8 + 0.4) * (1.0 + 2.0 * S), 3.0);
+  p.vel = vec4f((12.0 + rnd() * 9.0) * sqrt(k) * (1.0 + 0.15 * S), /* (x1.15 at full spit, was x2.3: thrown half as far, the user, 2026-12-02) */ rs() * 0.8 * (1.0 + 2.0 * S), (rs() * 0.8 + 0.4) * (1.0 + 2.0 * S), 3.0);
   p.extra = vec4f(p.pos.w, (0.12 + rnd() * 0.15) * (1.0 + 1.5 * S), 0.0, 0.0);
   return p;
 }

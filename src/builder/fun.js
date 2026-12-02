@@ -38,7 +38,7 @@ export const FUN = {
   // closing section (step 7: pull in or float over), so nothing is added (a second one past the end lurched the curl at
   // Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
   // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
-  ending: 2.5, endU: 0, endH: 0.4, endClose: 6, endSlow: 0.4, endEase: 3, endStop: 0.5, endBall: 25,
+  ending: 2.5, endFade: 3, endU: 0, endH: 0.3, endClose: 6, endSlow: 0.4, endEase: 3, endStop: 0.5, endBall: 25,
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -164,17 +164,20 @@ export function funPayload(data) {
   // step 10: a clean ending (full rides; a loop has none)
   let len = length, rideEnd = null;
   if (data.mode === 'full' && data.end === 'shoulder') { // (a closeout already ends in a closing section, step 7: nothing to add, the countdown says closeout)
-    const ds = P[1].s - P[0].s, span = FUN.ending * band.pace, last = P[P.length - 1], end0 = len;
-    for (let s = last.s + ds; s <= end0 + span + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2) }); // (the reading at the end, carried on)
+    // (past the stop the shoulder keeps getting smaller and gentler over `endFade` x `ending`'s distance (~40 m at Pipe): over just
+    // `ending`'s, it dropped ~0.85 m within ~6 m and then stood level, a kink along its top, the user, 2026-12-02: "final shoulder
+    // after end of wave should keep getting smaller and less steep")
+    const ds = P[1].s - P[0].s, span = FUN.ending * band.pace, fade = FUN.endFade * span, last = P[P.length - 1], end0 = len;
+    const slow = FUN.endSlow * band.pace, closeTo = end0 + FUN.endClose, stopAt = closeTo + FUN.endStop * slow + 2 * ds;
+    for (let s = last.s + ds; s <= Math.max(end0 + span, stopAt + fade) + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2) }); // (the reading at the end, carried on)
     len = Math.max(len, P[P.length - 1].s); rideEnd = end0;
-    const sm = (w) => w * w * (3 - 2 * w), at = (x0, x) => sm(Math.min(1, Math.max(0, (x - x0) / span)));
+    const sm = (w) => w * w * (3 - 2 * w), at = (x0, x) => sm(Math.min(1, Math.max(0, (x - x0) / fade)));
     // (the barrel runs full size and at its own pace to the end of the stretch; then the closing section, `endClose` m with the curl
     // at `endSlow` of the wave's pace (eased down over its first `endEase` m), the curtain sweeping along it (wave.js curtainPhase);
     // then the curl stops within `endStop` s of that slow pace, the lip near it lands, the end collapses and spits. Only past the
     // stop does the wave soften and shrink, the shoulder backing off into the channel. The user, 2026-12-02: shrinking (to half) and
     // slowing over the barrel's last ~25 m left lips of different sizes and ages side by side, lumps with gaps between them and a
     // doubled curtain; "the final close section (5 meters or so) to keep moving along at a slower curl pace")
-    const slow = FUN.endSlow * band.pace, closeTo = end0 + FUN.endClose, stopAt = closeTo + FUN.endStop * slow + 2 * ds;
     const peelEnd = P.find((p) => p.s >= end0)?.peel ?? band.pace;
     // (no bigger than it stands `ending` s of curl before the end: the builder has the breakers grow toward the inside (Pipe 5.1 ->
     // 6.1 m), "the end of Pipe is getting way too big", the user; held level, not shrunk, so the lips along it match)

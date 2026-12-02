@@ -301,14 +301,16 @@ export function sizeWide(xs, s) {
 // (at the end of a Fun shoulder ride, endBallSpan: the barrel slumps instead, its foam settling to 1 - END_SLUMP of the wave's height
 // where the tube was; standing taller, as a mid-ride barrel end's ball does beside a section, the collapsed barrel rose into a white
 // wall as tall as the wave, its top leaning out: "the lip is coming back up", the user, 2026-12-02 (test/end-shots.mjs))
-const END_SLUMP = 0.35;
+const END_SLUMP = 0.2; // (0.35 sank the end 1.5 m, a trough with the whitewater standing up again behind it, "how much this collapses and goes back up is a bit odd", the user, 2026-12-02)
+const END_SLUMP_IN = 0.6; // (eased in over this much of the span from its back, so it meets the whitewater behind it level, no wall rising there)
 // (the end of a shoulder ride slumps only once it collapses, RIDE.endBall: from the lip coming down (phase 0.7) it squashed the still
 // throwing lip into a flat white slab for ~0.5 s before the collapse, the user's sequence, 2026-12-02, test/end-shots.mjs)
 const ballOnly = (xs, s) => {
   const end = endBallSpan(RIDGE.c + xs);
   if (end) { // (the end of a shoulder ride: slumped once it has collapsed, and it stays down (a mid-ride end's ball shrinks back as it ages: there it stood back up, a full-height wall against the shoulder))
     if (!RIDE.endBall || !(s > 0.7)) return 1;
-    const g = barrelEndAt(RIDGE.c + xs); return g > 0 ? 1 - END_SLUMP * smooth(Math.min(1, g / BARREL_END.full)) * smooth(Math.min(1, (s - 0.7) / 0.8)) : 1;
+    const g = barrelEndAt(RIDGE.c + xs), back = smooth(Math.min(1, (RIDGE.c + xs - end.x0) / (END_SLUMP_IN * FUN_END_BALL * end.k)));
+    return g > 0 ? 1 - END_SLUMP * back * smooth(Math.min(1, g / BARREL_END.full)) * smooth(Math.min(1, (s - 0.7) / 0.8)) : 1;
   }
   const b = barrelBall(xs, s); return b > 0 ? 1 + BARREL_END.ball * b : 1;
 };
@@ -327,7 +329,7 @@ export const ballFor = (xs, s) => {
 // behind the curl (every WW.dx m, x the wave's size), the top of the water, then filled from the back so it never rises going back
 // (a running max from the far end), and each spot's heights lifted by envelope / its own, at most WW.max. A height factor about the
 // trough as the barrel end's ball is (ballFor): drawn and ridden alike.
-const WW = { dx: 3.5, back: 110, max: 1.6, hz: 30, rate: 0.015 }; // (rate: the most a spot's lift changes a reading: it eases in, test/built-end.mjs: a running max moves fast where the bore behind it builds, Haleiwa's end, 8 cm a frame) // (worked out `hz` times a second of ride, not every physics step: it changes slowly; physics and drawing read the same)
+const WW = { near: 1.5, dx: 3.5, back: 110, max: 1.6, hz: 30, rate: 0.015 }; // (rate: the most a spot's lift changes a reading: it eases in, test/built-end.mjs: a running max moves fast where the bore behind it builds, Haleiwa's end, 8 cm a frame) // (worked out `hz` times a second of ride, not every physics step: it changes slowly; physics and drawing read the same)
 let _ww = null, _wwRaw = false;
 function wwLift(xs, s) {
   if (_wwRaw || !WAVE.built || !(xs < 0) || !(s > 0)) return 1;
@@ -357,7 +359,10 @@ function wwLift(xs, s) {
   }
   const u = -xs / _ww.dx, i = Math.min(n - 2, Math.floor(u)), f = Math.min(1, u - i), b = RIDE.time * WW.hz - tq;
   const at = (L) => L[i] + (L[i + 1] - L[i]) * f;
-  return at(_ww.was) + (at(_ww.lift) - at(_ww.was)) * b;
+  // (eased off over the last WW.near grid steps to the curl: cut off there, the water behind it lifted and the wall ahead not, a
+  // crease down the face at the curl, the crest stepping 0.2 m within half a metre at Pipe's takeoff, the user, 2026-12-02)
+  const near = smooth(Math.min(1, u / WW.near));
+  return 1 + (at(_ww.was) + (at(_ww.lift) - at(_ww.was)) * b - 1) * near;
 }
 // (a barrel's end, collapsing (BARREL_END, below), as a ball of whitewater: as its lip comes down (phase 0.7 -> 1.5) the water
 // there is drawn and ridden bigger, so the heap stands about as tall as the lip did (the barrel's bore stands ~1.1 m below its
@@ -493,6 +498,7 @@ export function faceLipAt(xs, s = phaseAt(xs)) {
 // a shoulder that backs off, or a section closed out beside one. Not the wave at a moving curl and the lip it throws: whitewater falls from those through the breaking stages,
 // as it always has. Only broken water is blended (eased in over phases SHOULDER_BROKEN). Worked out once per
 // moment on a grid along the wave (every SB_DX m from SB_X0 to SB_X1), against the nearest shoulder each way.
+const END_SB_EASE = 0.6;
 const SHOULDER_DROP = 0.05, SHOULDER_UNBROKEN = 0.2, SHOULDER_BROKEN = [0, 0.3], LIP_LANDS = 1.3, SB_DX = 2, SB_X0 = -240, SB_X1 = 260;
 const SB_N = Math.round((SB_X1 - SB_X0) / SB_DX) + 1;
 const SB = { s: new Float64Array(SB_N), u: new Float64Array(SB_N), tb: new Float64Array(SB_N), s2: new Float64Array(SB_N), w: new Float64Array(SB_N), t: NaN, c: NaN, size: NaN, ver: -1, on: false };
@@ -524,8 +530,12 @@ function updateShoulderBlend() {
   // (not the end of a Fun shoulder ride's backed-off water, past where its barrel ends: blended toward it, the barrel's landed lip
   // behind the slowing curl was drawn back up toward the unbroken wall, up to 92% of the way, a dark wall standing behind the curl
   // from ~1 s before the end (the user, 2026-12-02: "that lip is coming back up ... it needs to stay down and just have the white
-  // water on the left erase it or cover it from the left to the right"). There the barrel's whitewater covers it as the curl goes)
-  const RE = WAVE.built.rideEnd != null && !WAVE.ridges.loop ? WAVE.built.rideEnd - FUN_END_BALL * (WAVE.sizeK || 1) - RIDGE.c : Infinity;
+  // water on the left erase it or cover it from the left to the right"). There the barrel's whitewater covers it as the curl goes.
+  // Once the end has collapsed (RIDE.endBall) it blends again, eased in over END_SB_EASE s: without it the slumped whitewater met
+  // the full-height shoulder at the mouth in a step, "smooth the final edge which is displayed after collapse", the user)
+  const endIn = RIDE.endBall ? smooth(Math.min(1, (RIDE.time - RIDE.endBall.time) / END_SB_EASE)) : 0;
+  const RE = WAVE.built.rideEnd != null && !WAVE.ridges.loop && !(endIn > 0) ? WAVE.built.rideEnd - FUN_END_BALL * (WAVE.sizeK || 1) - RIDGE.c : Infinity;
+  const endW = (j) => (endIn > 0 && endIn < 1 && WAVE.built.rideEnd != null && RIDGE.c + SB_X0 + j * SB_DX >= WAVE.built.rideEnd - FUN_END_BALL * (WAVE.sizeK || 1) ? endIn : 1);
   for (let i = 0; i < SB_N; i++) {
     const li = landed(S[i]); if (!(li > 0)) continue;
     // (a spot counts as a shoulder as far as it stands unbroken (phase 0: not at all, SHOULDER_UNBROKEN or less: fully), and the
@@ -545,7 +555,7 @@ function updateShoulderBlend() {
           const scale = SCALE * sizeFor(SB_X0 + i * SB_DX, S[i]);
           shapePoints(U[i], S[i], _sbA); shapePoints(U[i], S[j], _sbB);
           let dy = 0; for (let q = 0; q < NP; q++) dy = Math.max(dy, Math.abs(_sbB[q * 2 + 1] - _sbA[q * 2 + 1]) * scale);
-          if (dy > SHOULDER_DROP * d) { const w = un * ws * li * (1 - SHOULDER_DROP * d / dy); if (w > Wt[i]) Wt[i] = w; sw += w; ss += w * S[j]; }
+          if (dy > SHOULDER_DROP * d) { const w = un * ws * li * (1 - SHOULDER_DROP * d / dy) * endW(j); if (w > Wt[i]) Wt[i] = w; sw += w; ss += w * S[j]; }
         }
         if (un >= 1) break;
       }
@@ -909,7 +919,21 @@ export function stepSections(dt) {
 export const setWaveType = setWave; // old name
 
 // Phase from distance to the peel point.
+// The end of a Fun shoulder ride, once it has collapsed: the stopped curl, where broken water met the unbroken shoulder within ~1 m,
+// stood there as a vertical edge, white against dark ("smooth the final edge which is displayed after collapse", the user,
+// 2026-12-02). From END_TAPER.delay s after the collapse, eased in over END_TAPER.ease s, the phase across the mouth (+-END_TAPER.half
+// m x the wave's size) goes smoothly from the whitewater's at one side to the shoulder's at the other: the whitewater tapers into it.
+export const END_TAPER = { delay: 0.4, ease: 0.8, half: 7 };
 export function phaseAt(xs) {
+  const EB = RIDE.endBall; if (!EB || !WAVE.built || WAVE.built.rideEnd == null) return phaseRaw(xs);
+  const L = END_TAPER.half * (WAVE.sizeK || 1), m = EB.x - RIDGE.c, d = xs - m;
+  if (!(d > -L && d < L)) return phaseRaw(xs);
+  const g = smooth(Math.min(1, Math.max(0, (RIDE.time - EB.time - END_TAPER.delay) / END_TAPER.ease))), s = phaseRaw(xs);
+  if (!(g > 0)) return s;
+  const sw = phaseRaw(m - L), sh = phaseRaw(m + L), f = smooth((L - d) / (2 * L));
+  return s + (sh + (sw - sh) * f - s) * g;
+}
+function phaseRaw(xs) {
   // (the rate changes smoothly through the curl: a sharp change there shows
   // as a crease in the wave)
   const k = smooth(Math.min(1, Math.max(0, (xs + 4) / 8)));
