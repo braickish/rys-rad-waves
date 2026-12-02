@@ -18,7 +18,7 @@ const wave = createBuiltWave({ id: 'reef', name: 'Pipe' });
 export const PIPE_SCALE = 2.4; // (2026-12-01: a touch smaller, was 2.6)
 wave.applyBuilt({ ...RIDE, scale: PIPE_SCALE });
 Object.assign(wave, {
-  green: 0, rippleK: hand.rippleK, board: hand.board, // (clear North Shore blue, not Raglan's green; Pipe's ripples and its 6'6")
+  green: 0, pipe: 1, rippleK: hand.rippleK, board: hand.board, // (pipe: its water from photos, shaders.js W.pipe) // (clear North Shore blue, not Raglan's green; Pipe's ripples and its 6'6")
   judgeK: hand.sizeK, // (the judges' sense of its size as the hand-built Pipe had it: a contest wave's scores carry on)
 });
 export default wave;
