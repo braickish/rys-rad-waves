@@ -1710,7 +1710,10 @@ function stepSurf(r, input, dt) {
   // Climbing up the whitewater from below: once you're high on it you pop
   // up onto it and float, without needing to reach the very top.
   const turningNow = r.time - (r.lastTurnTime ?? -9) < T.turnWindow;
-  const highOnFoam = !r.floater && !r.assist && !r.lipSnap && !(r.floatCool > 0) && r.t > top && sinp > 0.2 && cosp > -0.15
+  // (never in the barrel (the user, 2026-12-01: in Pipe's tube the board pointed up the face yet you slid on along it): behind the
+  // curl counts as on the foam, and in the tube you're always behind it, so a moment's climb popped you into a floater, held at
+  // that height and carried along whichever way the board pointed. Climbing in the tube is the barrel's own: its roof, tooHigh)
+  const highOnFoam = !r.tube && !r.floater && !r.assist && !r.lipSnap && !(r.floatCool > 0) && r.t > top && sinp > 0.2 && cosp > -0.15
     && (r.xs < T.curlZone[0] || foamAt(r.xs, r.t) > 0.3) && waveHeightFrac(r.pos[1]) > T.floaterHeight
     && !(turningNow && sinp > 0.55)
     && !(T.snapIntoLip > 0 && youngLip(r.xs) && foamAt(r.xs, r.t) <= 0.65) // (on the lip's edge wait for the top: a turn there snaps)
