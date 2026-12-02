@@ -656,10 +656,11 @@ export const faceFlow = () => (TUNE.faceFlowK ? TUNE.faceFlowK * waveC() : TUNE.
 // caps are fixed numbers (softMax 14.5, maxSpeed 17.5 m/s: Raglan-sized), so on Pipe (curl 12.2 m/s) the barrel held you at
 // 13.7-14.5 m/s whatever your line. On: the caps by the wave's own pace (x curl / curlRef, never below the fixed ones), and the
 // carry feeds you at the pocket's own rate and not while you climb, so dropping and setting the rail pays and climbing costs.
-// ... and with it, one up-face flow for the water you ride and the water drawn (shaders.js, F.water): `waterFlow()`, the wave's
+// ... and with it, one up-face flow for the water you ride: `waterFlow()`, the wave's
 // faceFlow at the bottom of the face, falling with height as liftTop's does (sqrt(1 - 0.88 h)), from nothing on the flats (onset
-// over the first 12% of the face), h by real height (0 at the trough, 1 at the crest, at the curl). It carries you (the lift) and
-// the drawn texture moves at it, so against the water you always travel along your board: no slip. Holding a line against it
+// over the first 12% of the face), h by real height (0 at the trough, 1 at the crest, at the curl). It carries you (the lift).
+// (It drew the water at this speed too, a flow map: too slow and it smeared the ripples, the user, 2026-12-01; the drawn water
+// is back at the wave's speed everywhere, shaders.js.) Holding a line against it
 // means pointing down through the moving water, and that descent is gravity working for you (net = sinp, full): the rail drive;
 // climbing costs. Built waves only.
 export function waterFlow() {
