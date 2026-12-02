@@ -57,7 +57,10 @@ const built = (pol) => { applyBuilt(wave(3)); R.useWave('built'); S.seedSea(1); 
 // (waiting for the section in the pocket, as you would: along the line at height h, cutting back once 6 m ahead of the curl
 // until 3 m ahead. Since the shoulder ahead of a barrel stands tall (wave.js wallAheadPhase, 2026-11-29) a plain line races
 // on ahead of the section, past it before it goes)
-const pocket = (h) => { let back = false; return (r) => { if (r.xs > 6) back = true; if (r.xs < 3) back = false; return { aim: [back ? -0.6 : 1, Math.max(-0.6, Math.min(0.6, 3 * (h - r.height)))] }; }; };
+// (2026-12-01, rail drive: holding a height against the water's uprush as a surfer does, pointing down by the angle that cancels
+// it, -r.lift / speed, and the height correction on top; along the line only: in the cutback it sent the turn diving)
+const hold = (r) => -(r.lift || 0) / Math.max(r.speed, 1);
+const pocket = (h) => { let back = false; return (r) => { if (r.xs > 6) back = true; if (r.xs < 3) back = false; return { aim: [back ? -0.6 : 1, Math.max(-0.8, Math.min(back && h < 0.6 ? 0 : 0.6, (back ? 0 : hold(r)) + 3 * (h - r.height)))] }; }; }; // (the cutback turns back through the bottom, never up the face: with the uprush helping, through the top it climbed to the lip just as the section broke)
 const mid = built(pocket(0.45)), high = built(pocket(0.75));
 console.log(`built barrel section, mid-face: ${mid.how} at ${mid.t.toFixed(1)} s | ${mid.ev.join(' ') || '-'} | top ${mph(mid.vmax)} mph`);
 console.log(`built barrel section, high: ${high.how} at ${high.t.toFixed(1)} s | ${high.ev.join(' ') || '-'} | top ${mph(high.vmax)} mph`);

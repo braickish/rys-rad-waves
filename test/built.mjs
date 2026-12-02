@@ -221,7 +221,10 @@ for (const [mode, data] of Object.entries(payloads)) {
     // (low on the face, and level once there while it waits for the curl: the barrel picks up a rider facing along or up the face.
     // Holding 45% up aimed ~20 deg down, it never got in mid-section, only by chance where the barrel ended, the lip hitting it
     // 0.03 s later (2026-11-30, when barrel ends began to collapse into whitewater and that chance went))
-    R.stepRider(r, { aim: [1, Math.max(near && r.height < 0.45 ? 0 : -0.6, Math.min(0.6, 3 * (0.35 - r.height)))], walk: 0 }, dt);
+    // (2026-12-01, rail drive: the water's uprush lifts you, so holding a line means pointing down by the angle that cancels it,
+    // -r.lift / speed, as a surfer does; "level" waiting for the curl is level in the moving water)
+    const hold = -(r.lift || 0) / Math.max(r.speed, 1);
+    R.stepRider(r, { aim: [1, Math.max(near && r.height < 0.45 ? hold : -0.8, Math.min(0.6, hold + 3 * (0.35 - r.height)))], walk: 0 }, dt);
     if (near && !r.tube && r.xs > -1.2) r.speed *= 0.995; // (until it is in under the lip: stopping 1 m ahead it sat right at the curl, a hair short of the tube, and got in only by chance)
     for (const e of r.events) { if (e.type === 'barrelEnter') entered++; if (e.type === 'barrelExit') exited++; }
     if (r.tube && W.tubeAt(r.xs) < 0.3) inTubeOutside++;

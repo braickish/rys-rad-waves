@@ -42,7 +42,6 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
 const TWIST_WIND_BACK = 1.2; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
-const BACK_FRONT_KNEE = 0.18; // (backside bottom turn: m the front hip comes down toward the front foot, bending that knee)
 const CHEST_MIN_BACK = 45 / 57.3; // (backside: the closest the chest turns to facing the nose, rad)
 const BACK_HAND_TRAIL = 0.5; // (backside bottom turn: m the back hand trails behind its shoulder toward the tail, at the start)
 const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the shoulders turn round: it comes forward with them, the user, 2026-11-28)
@@ -498,10 +497,9 @@ export function surferObjects(pose, rider, info, dt) {
   // Hips drop and slide back over the heels as the knees bend.
   // (deep in the barrel the hips sink further, and leaning onto the front foot moves them forward)
   const hipH = (0.92 - 0.44 * knee - 0.1 * deep - 0.08 * tt - 0.12 * dk - 0.15 * hdB - 0.1 * lb) * (1 - 0.4 * tuck) * (1 - 0.22 * aTuck) * (1 - 0.25 * aGrab); // (a flip's grab: right down over the board) // (an air's tuck: knees up toward the chest; a backside hand-drag stall squats lower)
-  // (a backside bottom turn: weight forward over a deeper-bent front knee, the hips eased forward and down toward the front
-  // foot through the wind-up; the user, 2026-11-28)
-  const bsKnee = fs < 0 && rider.mode === 'surf' ? windup * (1 - deep) * BACK_FRONT_KNEE : 0;
-  const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + bsKnee + 0.4 * lb), v3.mul(bodyUp, hipH - 0.5 * bsKnee), v3.mul(chest, -0.12 * knee - 0.1 * lb)); // (a layback: the hips a little forward and back over the heels, so the back leg reaches out straight to the tail) // (an air's reach: hips back over the tail, the front leg straightens)
+  // (no backside-only shift of the hips toward the front foot: it leaned the bottom turn forward over a bent front knee, unlike
+  // frontside's; taken out 2026-12-01, the user: backside bottom turns should match frontside's)
+  const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + 0.4 * lb), v3.mul(bodyUp, hipH), v3.mul(chest, -0.12 * knee - 0.1 * lb)); // (a layback: the hips a little forward and back over the heels, so the back leg reaches out straight to the tail) // (an air's reach: hips back over the tail, the front leg straightens)
   const hipAx = ten > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), ten)) : f; // (hips square to the nose in a hang ten)
   const hipBack = add(hip, v3.mul(hipAx, -0.12)), hipFront = add(hip, v3.mul(hipAx, 0.12));
   // (deep in the barrel the back knee drops in toward the deck, pointing at the front foot)

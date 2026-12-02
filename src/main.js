@@ -41,7 +41,7 @@ let savedWave = null;
 try { savedWave = localStorage.getItem('rys-rad-waves-wave'); } catch {}
 useWave(params.get('wave') || savedWave || 'point');
 setLayback(params.has('layback')); // (the layback snap, behind ?layback for now; a replay reloads with its recording's)
-setRail(params.has('rail')); // (?rail: rail drive in the barrel, on trial, rider.js RAIL; a replay reloads with its recording's)
+setRail(params.get('rail') !== '0'); // (rail drive, rider.js RAIL: on unless ?rail=0, the old physics for comparison; a replay reloads with its recording's)
 setFlowBase(Number(params.get('flow')) || 0); // (?flow=0.55: built waves' water rushing up the face whatever its slope, on trial, rider.js FLOW_BASE; a replay reloads with its recording's)
 // The surfer: the skinned MakeHuman body (body.js), the only body since 2026-11-18 (the parts surfer was dropped).
 const BODY_FILES = { guy: 'assets/body/guy.glb', girl: 'assets/body/girl.glb' };

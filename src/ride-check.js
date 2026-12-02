@@ -30,7 +30,7 @@ export function rerunRide(rec, { maxSecs = 300 } = {}) {
   if (rec.built) applyBuilt(rec.built);
   R.useWave(rec.wave); S.seedSea(rec.seed); S.goToWave(rec.n);
   R.setLayback((rec.params || {}).layback != null); // (?layback: the layback snap, kept in the recording's params)
-  R.setRail((rec.params || {}).rail != null); // (?rail: rail drive in the barrel, on trial)
+  R.setRail((rec.params || {}).rail !== '0'); // (rail drive: on unless the ride had ?rail=0)
   R.setFlowBase(Number((rec.params || {}).flow) || 0); // (?flow: built waves' base flow up the face, on trial, rider.js FLOW_BASE)
   R.setBacksideSource(() => (rec.stance || W.WAVE.stance || 'goofy') !== (W.WAVE.stance || 'goofy')); // (the ride's own stance: frontside-only moves)
   const r = R.createRider(); R.resetRider(r);

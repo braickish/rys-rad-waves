@@ -12,10 +12,10 @@ import hand from './reef.js';
 import { RIDE } from './pipe-ride.js';
 
 const wave = createBuiltWave({ id: 'reef', name: 'Pipe' });
-// (the size: the reef's ride on its swell has ~2.2 m breakers; x2.6, ~5.7 m, about the hand-built Pipe's ~5.9 m, the speeds by sqrt
+// (the size: the reef's ride on its swell has ~2.2 m breakers; x2.4, ~5.3 m (was x2.6, ~5.7 m, about the hand-built Pipe's ~5.9 m), the speeds by sqrt
 // (built.js applyBuilt). Was x1.6 (~3.5 m, Wikipedia's "average wave is 9 feet (3 m), but it can be as tall as 20"); the user,
 // 2026-12-01: it looked slow, the curl at 12-22 mph against the hand-built's 25: up the size)
-export const PIPE_SCALE = 2.6;
+export const PIPE_SCALE = 2.4; // (2026-12-01: a touch smaller, was 2.6)
 wave.applyBuilt({ ...RIDE, scale: PIPE_SCALE });
 Object.assign(wave, {
   green: 0, rippleK: hand.rippleK, board: hand.board, // (clear North Shore blue, not Raglan's green; Pipe's ripples and its 6'6")

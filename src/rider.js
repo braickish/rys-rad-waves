@@ -683,13 +683,18 @@ export function waterFlowK() {
   return flowKRef.k;
 }
 const flowAtH = (hf) => sstep(0, 0.12, hf) * Math.sqrt(Math.max(0, 1 - 0.88 * hf));
-function railLift(r, pkReach) {
-  const w = waterFlow(), hf = clamp((r.pos[1] - w.y0) / w.H, 0, 1);
-  return w.u * flowAtH(hf) * pkReach * (r.tube ? 1 : crestFade(r, r.height || 0));
+// (`steep`, 0-1, how steep the face is where you are: up toward the crest, outside the barrel, the face rounds over and the water
+// moves with the wave rather than rushing up it, so there the push falls with the slope as it always did (blended in over 50-80%
+// of the face: a line above ~0.85 can't be held, test/crest.mjs); low on the face and in the barrel the slope doesn't matter: the
+// water streams up a barrel's gentle floor too)
+function railLift(r, pkReach, steep) {
+  const w = waterFlow(), hf = clamp((r.pos[1] - w.y0) / w.H, 0, 1), h = r.height || 0;
+  const slopeK = r.tube ? 1 : 1 + ((steep ?? 1) - 1) * sstep(0.5, 0.8, h);
+  return w.u * flowAtH(hf) * pkReach * slopeK * (r.tube ? 1 : crestFade(r, h));
 }
-let RAIL = false;
+let RAIL = true; // (the default since 2026-12-01, the user: it fixed the board's direction in the barrel; ?rail=0 for the old)
 export function setRail(on) { RAIL = !!on; }
-const railK = () => (RAIL ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1);
+const railK = () => (RAIL && WAVE.built ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1); // (built waves only: Trestles kept its cap)
 let FLOW_BASE = 0;
 export function setFlowBase(v) { FLOW_BASE = v > 0 ? Math.min(1, v) : 0; }
 const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : steep);
@@ -1575,7 +1580,13 @@ function stepSurf(r, input, dt) {
     // (pointing down pays only for what goes beyond cancelling the water's lift, so holding a line against it is neutral
     // and trimming in the pocket stays at the peel; climbing costs only your own climb: the lift is the wave's work, free)
     let gSlope = 9.81 * Math.sqrt(Math.max(0, 1 - f.n[1] * f.n[1]));
-    const net = RAIL && WAVE.built ? sinp : sinp < 0 ? Math.min(0, sinp + faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height) / Math.max(r.speed, 1)) : sinp;
+    const gLocal = gSlope; // (the slope under the board)
+    // (rail drive, built waves: holding your line down against the lift is a descent through the moving water too, and pays, but
+    // at the slope under the board: only the drop beyond it gets the steepest-face rate below; at the lip that rate paid you for
+    // merely holding the top, and the curl never caught you there, the user's crest rule, test/crest.mjs)
+    const railOn = RAIL && WAVE.built, liftHere = railOn ? railLift(r, pkReach, steep) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height);
+    const net = sinp < 0 ? Math.min(0, sinp + liftHere / Math.max(r.speed, 1)) : sinp;
+    const hold = railOn && sinp < 0 ? sinp - net : 0; // (the part of pointing down that only cancels the lift: <= 0)
     // Heading down from the lip or in the whitewater, gravity works at the face's steepest angle, not the nearly level
     // crest under the board (8 deg at Raglan's lip): the lip is throwing and the face standing up under you, so the wave
     // drops away beneath you (the user, 2026-11-21: you got stuck on the lip). Going down only (climbing into the lip
@@ -1592,6 +1603,7 @@ function stepSurf(r, input, dt) {
     // speed off a move until mid-face" held you on the lip after snaps and re-entries, the user, 2026-11-21)
     if (net < 0) gDv = -net * gSlope * dropDrag * dt;
     else if (!(r.floater && T.floaterSteer)) gDv = -net * gSlope * dt;
+    if (hold < 0) gDv += -hold * gLocal * dropDrag * (r.tube ? 1 : crestFade(r, height)) * dt; // (... and like the pocket's pace it fades over the top of the face: up there the wave stops working for you, crestFade)
   } else if (T.physPocket?.gravity) {
     // (`physPocket.gravity`: real gravity on the slope under the board, both ways: g sin(face angle) x how much you point
     // down / up it, so a drop gains sqrt(2 g x height) and a climb gives it back; drag above `dropTerminal` as before;
@@ -1662,7 +1674,7 @@ function stepSurf(r, input, dt) {
   if ((r.tube && T.tubeCarry && !(RAIL && WAVE.built) || coCarry) && Math.cos(r.phi) > 0.3 && r.mode === 'surf') { // (?rail: no carry in the barrel, the drive is yours)
     let carry = (T.tubeCarry ?? 1) * tubeHoldAt(r.tube ? tdep : 0) * PEEL_SPEED * (1 + ((T.tubeBackSpeed ?? 1) - 1) * sBack) * (1 + ((T.tubeLeanSpeed ?? 1) - 1) * r.frontLean) * (1 - (1 - T.stallHold) * (r.stallK || 0));
     if (coCarry) carry = Math.min(carry, T.maxSpeed);
-    const carryAccel = RAIL && r.tube ? T.feed * PEEL_SPEED * 0.2 * (1 - climbing) : (T.tubeCarryAccel ?? 8); // (?rail: the pocket's pace, ~2.4 m/s^2 on Pipe, and nothing while you climb)
+    const carryAccel = RAIL && WAVE.built && r.tube ? T.feed * PEEL_SPEED * 0.2 * (1 - climbing) : (T.tubeCarryAccel ?? 8); // (?rail: the pocket's pace, ~2.4 m/s^2 on Pipe, and nothing while you climb)
     if (r.speed < carry) r.speed = Math.min(carry, r.speed + carryAccel * dt);
     r.carry = Math.max(r.carry, carry);
   }
@@ -1680,7 +1692,7 @@ function stepSurf(r, input, dt) {
   }
   // On a heavy wave the water rushes up the face and carries you with it:
   // trimming level drifts you up, so you hold your line pointing a little down.
-  let faceLift = RAIL && WAVE.built ? railLift(r, pkReach) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
+  let faceLift = RAIL && WAVE.built ? railLift(r, pkReach, steep) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
   if (r.tube && (r.slide > 0 || (r.slash && r.slash.released))) faceLift *= T.slashTube.lift; // a barrel slash digs in against the water rushing up
   else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
   r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)

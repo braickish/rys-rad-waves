@@ -812,7 +812,7 @@ const VIEWS = {
   raglan: { name: 'Raglan', start: () => startRaglan() },
   queens: { name: 'Queens', start: () => startQueens() },
   haleiwa: { name: 'Haleiwa', start: () => startHaleiwa(), scale: 1.085 }, // (the game's Haleiwa, a foot bigger than the reef's ride: waves/haleiwa.js HALEIWA_SCALE)
-  pipeline: { name: 'Pipe', start: () => startPipeline(), scale: 2.6 }, // (the game's Pipe, x2.6 the reef's ride: waves/pipe-reef.js PIPE_SCALE)
+  pipeline: { name: 'Pipe', start: () => startPipeline(), scale: 2.4 }, // (the game's Pipe, x2.6 the reef's ride: waves/pipe-reef.js PIPE_SCALE)
 };
 const viewing = VIEWS[new URLSearchParams(location.search).get('view')] || null;
 const VIEW_LOCK = '.panel #tab-edit input, .panel #tab-edit select, .panel #tab-edit button, .extras input, .extras button';
