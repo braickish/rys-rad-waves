@@ -1,7 +1,7 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlowK, setBoards } from './rider.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
-import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead, spitNow } from './wave.js';
+import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead, spitNow, RIDGE } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
@@ -1558,6 +1558,9 @@ async function main() {
     drawn = { pos, phys: a }; rider.pos = pos;
   };
   const restoreDrawn = () => { if (drawn && rider.pos === drawn.pos) rider.pos = drawn.phys; drawn = null; };
+  // (tests, test/end-shots.mjs: step the wave alone on by `secs` at the physics step, with window.__hold set so the frame loop
+  // doesn't step it too: a headless browser draws far slower than real time and never reached a ride's end)
+  window.__ffSea = (secs) => { for (let i = 0; i < Math.round(secs / STEP); i++) stepSea(STEP); return { time: RIDE.time, c: RIDGE.c }; };
   function tick(now) {
     perf?.begin(now);
     restoreDrawn(); // (the physics' own position back, before anything steps it)
@@ -1577,7 +1580,7 @@ async function main() {
     if (state === 'play') {
       const input = player ? null : readInput();
       if (input) lastInput = input;
-      acc += dt;
+      acc += dt; if (window.__hold) acc = 0; // (tests: the physics held, the wave stepped by window.__ffSea instead)
       const ended = () => (rider.mode === 'wipe' && rider.wipeTimer <= 0) || (player && player.done);
       while (acc >= STEP) {
         const inp = player ? (lastInput = playerStep(player, rider)) : input;

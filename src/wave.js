@@ -297,7 +297,11 @@ export function sizeWide(xs, s) {
 // (a barrel end's ball of whitewater stands taller, not wider: drawn wider too (x1.35 across the wave) its foot pushed 4-5 m out
 // over the flats within ~6 m along the wave where the barrel ends, a bump jutting out from the wave across the flats (the user,
 // 2026-12-01: "that ridge coming out from the wave out into the flats ... with the transition from barrel to the other section"))
-export const ballFor = (xs, s) => 1 + BARREL_END.ball * barrelBall(xs, s);
+// (at the end of a Fun shoulder ride, endBallSpan: the barrel slumps instead, its foam settling to 1 - END_SLUMP of the wave's height
+// where the tube was; standing taller, as a mid-ride barrel end's ball does beside a section, the collapsed barrel rose into a white
+// wall as tall as the wave, its top leaning out: "the lip is coming back up", the user, 2026-12-02 (test/end-shots.mjs))
+const END_SLUMP = 0.35;
+export const ballFor = (xs, s) => { const b = barrelBall(xs, s); return b > 0 ? 1 + (endBallSpan(RIDGE.c + xs) ? -END_SLUMP : BARREL_END.ball) * b : 1; };
 // (a barrel's end, collapsing (BARREL_END, below), as a ball of whitewater: as its lip comes down (phase 0.7 -> 1.5) the water
 // there is drawn and ridden bigger, so the heap stands about as tall as the lip did (the barrel's bore stands ~1.1 m below its
 // lip: landing right behind the curl that was a cliff down from it), then it shrinks back as it ages (phase 2.2 -> 5.7))
