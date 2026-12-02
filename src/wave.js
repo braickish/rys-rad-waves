@@ -140,7 +140,7 @@ export function sectionGrace(xs) {
 // is the same wave however many came before it. Without n (switching waves) it moves on to the next map.
 export function startRide(n) {
   layRidges(); // (a wave with ridges lays out this wave's sections)
-  RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null;
+  RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null;
   if (!WAVE.bar) return;
   RIDE.time = -(WAVE.bar.lead || 0); // (you drop in as the peak stands up, `lead` s before it breaks)
   // (which simulated waves: `bar.use` (the user kept 545, 2026-11-19: 1139 closed out too quickly), or ?map=<wave>)
@@ -683,6 +683,12 @@ function stepRidges(dt) {
     notePassed();
     if (WAVE.section && PEEL_SPEED > WAVE_SPEED / Math.tan(WAVE.section.closeout * Math.PI / 180)) RIDE.sectionT = RIDE.time; // (a section going: forgiving whitewater)
     if (!WAVE.ridges.loop && !RIDE.done && RIDGE.c >= WAVE.ridges.length) RIDE.done = { time: RIDE.time, c: RIDGE.c };
+    // (a Fun ride ending in a shoulder, fun.js step 10: once the curl has stopped past the end of the stretch and the lip just behind
+    // it has landed, the bottom of the lip caught up to a vertical curtain at the mouth (the user, 2026-12-02), the end of the barrel
+    // collapses: barrelEndLead, endBall)
+    { const B = WAVE.built, k = WAVE.sizeK || 1;
+      if (B?.rideEnd != null && !RIDE.endBall && RIDGE.c >= B.rideEnd && PEEL_SPEED < 0.5 && behindDist(-2 * k) / WAVE.phase.behind >= LIP_LANDS)
+        RIDE.endBall = { time: RIDE.time, x: RIDGE.c }; }
     SHAPE.ver++;
     return;
   }
@@ -899,6 +905,7 @@ function collapsePhase(xs, s) {
 // and ridden agree, and the foam, the spray where the lip lands (built.js lipImpact) and the tube's own collapse rules follow it.
 // (`delay` s: no collapse until the curl has passed a spot by this long, the user, 2026-12-02: time to get out of the barrel before
 // it goes; it collapsed ~0.3 of a phase after the curl, as the curl passed, with you still in it)
+export const FUN_END_BALL = 25; // (m, x the wave's size: fun.js endBall, the end of a shoulder ride's barrel that collapses)
 export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.6, fade: 8, dx: 0.5, ball: 0.35, blur: 4, delay: 3 };
 // The barrel's spit (the user, 2026-12-02): a barrel collapsing from the inside out toward its mouth blasts the air it held out of
 // the mouth. Here: once a barrel's end collapses (BARREL_END.delay s after the curl), as the collapse front reaches the spot where
@@ -909,16 +916,41 @@ export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.
 const sm01 = (a, b, x) => smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
 export function spitNow() {
   if (!WAVE.built || !WAVE.tubeScale || !WAVE.ridges?.profile) return null;
-  const d = BARREL_END.delay * Math.max(1, PEEL_SPEED), X = RIDGE.c - d, k = WAVE.sizeK || 1;
+  const heavyAt = (x) => sm01(1.9, 2.1, profileAt('xi', x) || 0) * sm01(1 / 12, 1 / 8, profileAt('st', x) || 0);
+  // (a Fun shoulder ride's end: as the collapse reaches the mouth, where the curl stopped, barrelEndLead)
+  if (RIDE.endBall) {
+    const E = RIDE.endBall, EB = endBallSpan(E.x - 2 * (WAVE.sizeK || 1)); if (!EB) return null;
+    const mouth = E.x - 2 * EB.k, at = E.time + (mouth - EB.x0) / (END_BALL_RUN * EB.k);
+    if (RIDE.time < at || RIDE.time > at + 0.25) return null;
+    const h = heavyAt(mouth); return h > 0 ? { level: h, xs: mouth - RIDGE.c } : null;
+  }
+  const k = WAVE.sizeK || 1; let X = RIDGE.c; // (the spot the curl passed `delay` s ago, by its schedule: it may have stopped since)
+  for (let i = 0; i < 400 && X > 0 && curlTime(X) > RIDE.time - BARREL_END.delay; i++) X -= 0.5;
+  const d = RIDGE.c - X;
+  if (endBallSpan(X)) return null; // (the end of a Fun shoulder ride: above, once the lip at the mouth has landed)
   const rise = barrelEndAt(X) - barrelEndAt(X - 3 * k); if (!(rise > 0.01)) return null;
   if ((profileAt('e', X) || 0) > 0.05 || (profileAt('e', X + 6 * k) || 0) > 0.05) return null; // (pinched: the end closes at the mouth)
-  const heavy = sm01(1.9, 2.1, profileAt('xi', X) || 0) * sm01(1 / 12, 1 / 8, profileAt('st', X) || 0);
+  const heavy = heavyAt(X);
   return heavy > 0 ? { level: heavy * Math.min(1, rise * 4), xs: -d } : null;
 }
 // (how far ahead in its stages a spot `s` after the curl passed is drawn and ridden, at X along the reef)
+// (the end of a Fun shoulder ride's barrel: the last FUN_END_BALL m before `rideEnd` (x the wave's size), to where the curl stopped)
+function endBallSpan(X) {
+  const RE = WAVE.built?.rideEnd; if (RE == null || WAVE.ridges?.loop) return null;
+  const k = WAVE.sizeK || 1, x0 = RE - FUN_END_BALL * k;
+  return X >= x0 && X <= (RIDE.endBall ? RIDE.endBall.x - 0.5 : RE + 4 * k) ? { x0, k } : null; // (behind the stopped curl only: the shoulder ahead stays unbroken)
+}
+const END_BALL_RUN = 40; // (m/s, x the wave's size: how fast the collapse runs from deep in the barrel out to the mouth)
 function barrelEndLead(X, s) {
   const g = barrelEndAt(X); if (!(g > 0)) return 0;
-  s -= BARREL_END.delay * Math.max(1, PEEL_SPEED) / WAVE.phase.behind; if (!(s > 0)) return 0; // (phase behind the curl is distance / phase.behind: `delay` s of curl)
+  const EB = endBallSpan(X);
+  if (EB) { // (once the lip at the mouth has landed: from the inside out, each spot as the collapse reaches it; not by the 3 s)
+    if (!RIDE.endBall) return 0;
+    s = (RIDE.time - RIDE.endBall.time - (X - EB.x0) / (END_BALL_RUN * EB.k)) * WAVE.peelSpeed * Math.sqrt(SIZE) / WAVE.phase.behind; if (!(s > 0)) return 0;
+    const B = BARREL_END, d = B.lead * smooth(Math.min(1, g / B.full));
+    return d * smooth(Math.min(1, s / B.rise)) * (1 - smooth(Math.min(1, Math.max(0, (s - B.hold) / (B.back * B.lead)))));
+  }
+  s -= BARREL_END.delay * WAVE.peelSpeed * Math.sqrt(SIZE) / WAVE.phase.behind; if (!(s > 0)) return 0; // (phase is the time since the spot broke x the wave's base pace / phase.behind, behindDist: `delay` s of it. Not the curl's speed now: stopped at the end, that made the delay ~0)
   const B = BARREL_END, d = B.lead * smooth(Math.min(1, g / B.full));
   const up = smooth(Math.min(1, s / B.rise)), down = 1 - smooth(Math.min(1, Math.max(0, (s - B.hold) / (B.back * B.lead))));
   return d * up * down; // (the way back down at most 1.5 / back of the phase's own rate: it never runs backward)
@@ -941,6 +973,10 @@ function barrelEndAt(X) {
       else tTop = Math.max(tTop, t);
       g[i] = Math.max(0, tTop - t); prev = u;
     }
+    // (a Fun ride ending in a shoulder, fun.js step 10: the curl stops at the end of the stretch, `rideEnd`, and the last `endBall`
+    // m of its barrel collapse as a barrel's end does, ramping in toward the mouth, so it goes from the inside out)
+    const RE = WAVE.built?.rideEnd;
+    if (RE != null && !R.loop) { const len = FUN_END_BALL * kz; for (let i = 0; i < n; i++) { const x = i * dx; if (x > RE + 2 * kz) break; g[i] = Math.max(g[i], tubeOfU(uAt(x)) * smooth(Math.min(1, Math.max(0, (x - (RE - len)) / len)))); } }
     // (then smoothed along the reef, two passes of a running mean BARREL_END.blur m (x the wave's size) wide: where the shape stops
     // falling, the top started easing down at once, and where a shape crossed a tube's ends (u 2, 3) g turned a corner, a crease
     // in the water across the flats behind the curl (the user, 2026-12-01, "for all transitions like this"))

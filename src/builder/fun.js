@@ -29,14 +29,16 @@ export const FUN = {
   // (it backs off, runs off the reef, or meets water breaking the other way) backs off as a wave running into a channel does: its
   // shape runs on as it was to the end of the stretch (a barrel stays clean to its end: an ending that crumbled first left the
   // shoulder white before the barrel had collapsed, the user), then over `ending` s of curl at the wave's pace added on it softens
-  // to `endU` while the curl slows to a back-off's crawl (c / tan 70 deg, the builder's floor), so the shoulder ahead stays
-  // unbroken; and the breakers shrink, to endH[0] of themselves by the end of the stretch and endH[1] where it backs off (the user:
+  // to `endU` while the curl stops (within `endStop` s of curl), so the shoulder ahead stays unbroken and the lip at the mouth
+  // lands, a vertical curtain; the last `endBall` m of the barrel (x the wave's size, wave.js barrelEndAt) then collapse as the
+  // barrel's end does, a ball of whitewater inside it, from the inside out to the mouth, each spot BARREL_END.delay s after the
+  // curl passed it; and the breakers shrink, to endH[0] of themselves by the end of the stretch and endH[1] where it backs off (the user:
   // "getting smaller and backing off because of moving into the channel"; the builder has them grow toward the inside). The
   // barrel behind collapses BARREL_END.delay s after the curl (wave.js), spitting if it's heavy. A closeout already ends in a
   // closing section (step 7: pull in or float over), so nothing is added (a second one past the end lurched the curl at
   // Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
   // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
-  ending: 2.5, endU: 0, endH: [0.75, 0.45],
+  ending: 2.5, endU: 0, endH: [0.75, 0.45], endStop: 0.6, endBall: 25,
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -171,8 +173,10 @@ export function funPayload(data) {
       if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH[0]) * before - (FUN.endH[0] - FUN.endH[1]) * after)).toFixed(2);
       if (!(after > 0)) return;
       if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * after).toFixed(3);
-      const crawl = p.c > 0 ? p.c / Math.tan(70 * Math.PI / 180) : 1.5; // (a back-off's curl, as the builder floors it: loop.js BACKOFF)
-      p.peel = p.peel + (crawl - p.peel) * after; p.e = 0; p.k = 0;
+      // (the curl stops within `endStop` s of curl past the end: it breaks no new water, so the lip near it finishes throwing and lands,
+      // the bottom of the lip catching up to a vertical curtain at the mouth before the barrel collapses; a crawl kept breaking new
+      // water and the slant stayed, the user, 2026-12-02)
+      p.peel = p.peel * (1 - sm(Math.min(1, Math.max(0, (p.s - end0) / (FUN.endStop * band.pace))))); p.e = 0; p.k = 0;
     });
   }
   P.forEach((p) => { p.peel = +p.peel.toFixed(2); });
