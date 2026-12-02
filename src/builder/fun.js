@@ -38,7 +38,7 @@ export const FUN = {
   // closing section (step 7: pull in or float over), so nothing is added (a second one past the end lurched the curl at
   // Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
   // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
-  ending: 2.5, endU: 0, endH: [0.5, 0.35], endStop: 1.5, endBall: 25, // (endStop 1.5, was 0.6: stopping in ~5 m squeezed the lip's throw (~10 m+ behind a moving curl) into ~2 m, a flat white slab end-on, the user's sequence)
+  ending: 2.5, endU: 0, endH: 0.4, endClose: 6, endSlow: 0.4, endEase: 3, endStop: 0.5, endBall: 25,
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -168,21 +168,25 @@ export function funPayload(data) {
     for (let s = last.s + ds; s <= end0 + span + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2) }); // (the reading at the end, carried on)
     len = Math.max(len, P[P.length - 1].s); rideEnd = end0;
     const sm = (w) => w * w * (3 - 2 * w), at = (x0, x) => sm(Math.min(1, Math.max(0, (x - x0) / span)));
-    // (the shape and the second step of the size change only past where the curl stops, `stopAt`, on the shoulder it never breaks:
-    // easing the shape down where the curl still broke drew those last metres as smaller half-barrels, the lip tucking back in under
-    // the crest, so the barrel's lip came back up instead of landing and collapsing, the user, 2026-12-02)
-    const stopAt = end0 + FUN.endStop * band.pace + 2 * ds; // (and a couple of the profile's steps of room: the curl comes to rest right about there)
+    // (the barrel runs full size and at its own pace to the end of the stretch; then the closing section, `endClose` m with the curl
+    // at `endSlow` of the wave's pace (eased down over its first `endEase` m), the curtain sweeping along it (wave.js curtainPhase);
+    // then the curl stops within `endStop` s of that slow pace, the lip near it lands, the end collapses and spits. Only past the
+    // stop does the wave soften and shrink, the shoulder backing off into the channel. The user, 2026-12-02: shrinking (to half) and
+    // slowing over the barrel's last ~25 m left lips of different sizes and ages side by side, lumps with gaps between them and a
+    // doubled curtain; "the final close section (5 meters or so) to keep moving along at a slower curl pace")
+    const slow = FUN.endSlow * band.pace, closeTo = end0 + FUN.endClose, stopAt = closeTo + FUN.endStop * slow + 2 * ds;
+    const peelEnd = P.find((p) => p.s >= end0)?.peel ?? band.pace;
+    // (no bigger than it stands `ending` s of curl before the end: the builder has the breakers grow toward the inside (Pipe 5.1 ->
+    // 6.1 m), "the end of Pipe is getting way too big", the user; held level, not shrunk, so the lips along it match)
+    const Hcap = P.filter((p) => p.s <= end0 - span).pop()?.H;
     P.forEach((p) => {
-      const before = at(end0 - span, p.s), after = at(stopAt, p.s);
-      // (the size: down to endH[0] by where the curl stops and endH[1] past it, one smooth ramp across the stop: a barrel backing off
-      // into deeper water shrinks, its lip with it, rather than ending full size in a flat cut where the curl stops, the user's
-      // sequence, 2026-12-02 (thinning its shape instead tucked the lip back in, half-barrels: it came back up))
-      const shrink = sm(Math.min(1, Math.max(0, (p.s - (end0 - span)) / (stopAt - (end0 - span)))));
-      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH[0]) * shrink - (FUN.endH[0] - FUN.endH[1]) * after)).toFixed(2);
-      // (the curl stops within `endStop` s of curl past the end: it breaks no new water, so the lip near it finishes throwing and lands,
-      // the bottom of the lip catching up to a vertical curtain at the mouth before the barrel collapses; a crawl kept breaking new
-      // water and the slant stayed, the user, 2026-12-02)
-      if (p.s > end0) { p.peel = p.peel * (1 - sm(Math.min(1, Math.max(0, (p.s - end0) / (FUN.endStop * band.pace))))); p.e = 0; p.k = 0; }
+      const after = at(stopAt, p.s);
+      if (p.H != null && Hcap != null && p.s > end0 - span) p.H = Math.min(p.H, Hcap);
+      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH) * after)).toFixed(2);
+      if (p.s > end0) {
+        const into = sm(Math.min(1, (p.s - end0) / FUN.endEase)), stop = sm(Math.min(1, Math.max(0, (p.s - closeTo) / (FUN.endStop * slow))));
+        p.peel = (peelEnd + (slow - peelEnd) * into) * (1 - stop); p.e = 0; p.k = 0;
+      }
       if (!(after > 0)) return;
       if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * after).toFixed(3);
     });
