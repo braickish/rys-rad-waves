@@ -168,15 +168,19 @@ export function funPayload(data) {
     for (let s = last.s + ds; s <= end0 + span + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2) }); // (the reading at the end, carried on)
     len = Math.max(len, P[P.length - 1].s); rideEnd = end0;
     const sm = (w) => w * w * (3 - 2 * w), at = (x0, x) => sm(Math.min(1, Math.max(0, (x - x0) / span)));
+    // (the shape and the second step of the size change only past where the curl stops, `stopAt`, on the shoulder it never breaks:
+    // easing the shape down where the curl still broke drew those last metres as smaller half-barrels, the lip tucking back in under
+    // the crest, so the barrel's lip came back up instead of landing and collapsing, the user, 2026-12-02)
+    const stopAt = end0 + FUN.endStop * band.pace + 2 * ds; // (and a couple of the profile's steps of room: the curl comes to rest right about there)
     P.forEach((p) => {
-      const before = at(end0 - span, p.s), after = at(end0, p.s);
+      const before = at(end0 - span, p.s), after = at(stopAt, p.s);
       if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH[0]) * before - (FUN.endH[0] - FUN.endH[1]) * after)).toFixed(2);
-      if (!(after > 0)) return;
-      if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * after).toFixed(3);
       // (the curl stops within `endStop` s of curl past the end: it breaks no new water, so the lip near it finishes throwing and lands,
       // the bottom of the lip catching up to a vertical curtain at the mouth before the barrel collapses; a crawl kept breaking new
       // water and the slant stayed, the user, 2026-12-02)
-      p.peel = p.peel * (1 - sm(Math.min(1, Math.max(0, (p.s - end0) / (FUN.endStop * band.pace))))); p.e = 0; p.k = 0;
+      if (p.s > end0) { p.peel = p.peel * (1 - sm(Math.min(1, Math.max(0, (p.s - end0) / (FUN.endStop * band.pace))))); p.e = 0; p.k = 0; }
+      if (!(after > 0)) return;
+      if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * after).toFixed(3);
     });
   }
   P.forEach((p) => { p.peel = +p.peel.toFixed(2); });
