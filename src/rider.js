@@ -21,7 +21,7 @@
 //  - Turning back into the whitewater, high, turning as you hit: rebound.
 //    Sit in the foam too long and it takes you.
 
-import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir } from './wave.js';
+import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -471,7 +471,14 @@ function waveRules(r, dt) {
 // Where the rideable face tops out at xs (the barrel's roof starts earlier).
 export function topOfFace(xs) {
   const s = phaseAt(xs);
-  if (!WAVE.tubeReal) return WAVE.faceTop(s, xs);
+  if (!WAVE.tubeReal) {
+    // (a built wave's barrel: the top of what you ride under the lip by real height in its own shape, as the sim Pipe's
+    // `tubeReal` (builtTubeLine below), easing in as the lip throws; was the hand-built Pipe's fixed place along the curve (t 11.9),
+    // which on the built barrel's almond shape sat well up its near-vertical back wall: the user, 2026-12-01)
+    const k = WAVE.tubeScale ? tubeAt(xs) * sstep(-0.3, 0.2, s) : 0;
+    if (k > 0) { const open = WAVE.faceTop(s); return open + (builtTubeLine(xs, BUILT_TUBE.top) - open) * k; }
+    return WAVE.faceTop(s, xs);
+  }
   // Waves with `tubeReal` (the sim reef) set both lines by real height instead
   // of a fixed place along the curve: on the open face the top is `faceTop`
   // of the way from the trough up to the crest (t 5.3 put you on top of the
@@ -526,6 +533,16 @@ function faceLineSet(set, s, frac) {
   }
   const u = clamp((s + 0.4) / 0.02, 0, 160), i = Math.min(159, Math.floor(u)) + 146;
   return row[i] + (row[i + 1] - row[i]) * (u - (i - 146));
+}
+
+// A built wave's barrel by real height (the user, 2026-12-01: no per-wave numbers, the barrel ridden by its own shape): the
+// rideable top under the roof and the line above which the lip grabs you, as the sim Pipe's `tubeReal` (top 0.92, fall 0.9 of
+// the tube's height from the trough up to its roof), read off the shapes the wave is blended from at xs (wave.js shapeSet).
+const BUILT_TUBE = { top: 0.92, fall: 0.9 };
+function builtTubeLine(xs, frac) {
+  const s = phaseAt(xs), u = shapeSet(shapeU(xs)), A = Math.max(0, Math.min(SHAPES.length - 1, Math.floor(u))), B = Math.min(SHAPES.length - 1, A + 1), w = u - A;
+  const a = tubeLineSet(A, s, frac);
+  return w > 1e-4 && B !== A ? a + (tubeLineSet(B, s, frac) - a) * w : a;
 }
 
 // The place along the curve (t) on the back wall of the tube at `frac` of the
@@ -595,10 +612,14 @@ export function dropInSpeed() {
 // water's speed up the face at height eta is q = sqrt(c^2 - 2 g eta), and with c^2 = g (depth + H), depth ~ H / 0.78,
 // q / q_bottom = sqrt(1 - 0.88 eta / H): 0.78 at a mid-face takeoff, 0.35 at the top (`height` from the face's bottom
 // stands in for eta / H). Then it fades out over the top (the breaking crest moves with the wave: at full strength there it
-// held a rider under ~14 mph pinned on Pipe's lip pointing down). Not in the tube, where it's what keeps you off the bottom.
+// held a rider under ~14 mph pinned on Pipe's lip pointing down). In the tube the same fall with height (the water slows as it
+// rises toward the lip, wherever the face is), without the crest's fade (the face is over you): at full strength all the way up
+// (as it was, the tube exempt) a built barrel's near-vertical back wall slung you up into the falls whatever your heading, only
+// ~20 deg down holding a line (the user, 2026-12-01: "shifted sideways from where you steer").
 function liftTop(r, height) {
-  if (!TUNE.energy || r.tube) return 1;
-  return Math.sqrt(Math.max(0, 1 - 0.88 * height)) * crestFade(r, height);
+  if (!TUNE.energy) return 1;
+  const q = Math.sqrt(Math.max(0, 1 - 0.88 * height));
+  return r.tube ? q : q * crestFade(r, height);
 }
 // Over the top of the face the wave stops working for you (the user, 2026-11-22: positioned up by the lip you could stay
 // there forever): the face you plane on, with the water rushing up it, is below you, and at the crest the water moves
@@ -1468,6 +1489,7 @@ function stepSurf(r, input, dt) {
   r.boost = Math.max(0, (r.boost || 0) - dt);
   if (r.boost > 0 && r.boost < 0.85 && foam < 0.2) r.boost = 0; // cleared the foam you bounced off
   let foamW = 0; // (how much the whitewater has you: its speed, and its gentler pull, `foamBleedK`)
+  r.faceLip = 0; // (set below when it's worked out: a rebound or a floater left the last one standing, 35 m behind the curl)
   if (r.boost > 0) { /* just rebounded: the foam can't slow you for a moment */ }
   else if (r.floater) target = Math.max(target, r.speed); // floating holds your speed
   else {
@@ -2096,7 +2118,9 @@ function checkHazards(r, dt) {
   tb.depthSum += depth * dt;
   if (ph > T.tubeCollapse && !tb.closeout) { wipe(r, 'Pinched! (too deep: drop down and drive forward)'); r.tube = null; return; }
   // Up in the top of the barrel the lip grabs you and throws you over.
-  const tooHigh = WAVE.tubeReal && !tb.closeout ? r.t < tubeLineT(ph, WAVE.tubeReal.fall) : r.height > T.tubeFallHeight;
+  const tooHigh = WAVE.tubeReal && !tb.closeout ? r.t < tubeLineT(ph, WAVE.tubeReal.fall)
+    : WAVE.tubeScale && !tb.closeout && tubeAt(r.xs) >= 0.5 ? r.t < builtTubeLine(r.xs, BUILT_TUBE.fall) // (a built barrel: by real height, builtTubeLine)
+    : r.height > T.tubeFallHeight;
   if (tooHigh) { wipe(r, 'Over the falls! (too high in the barrel)'); r.tube = null; return; }
   if (r.t > T.tBottom + T.tubeLow) { wipe(r, 'The lip landed on you! (too low)'); r.tube = null; return; }
   // (`tubeFloor` waves, Trestles: the lip lands half way down the face, so once it has, below where it lands it lands on you)
