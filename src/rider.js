@@ -21,6 +21,8 @@
 //  - Turning back into the whitewater, high, turning as you hit: rebound.
 //    Sit in the foam too long and it takes you.
 
+import { withBoard } from './boards.js';
+import { waveById } from './waves/index.js';
 import { surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
@@ -226,8 +228,13 @@ export function setLayback(on) { laybackOn = !!on; }
 let waveRef = null; // cached trough/crest heights for waveHeightFrac
 
 // Make a wave active for riding: its shape (wave.js) and its settings.
+// The board chosen per wave in free surf ({ [waveId]: 'longboard' | 'shortboard' }; main.js; empty in a heat): useWave rides the
+// wave on it (boards.js withBoard). A replay sets the recording's.
+let BOARDS_CHOSEN = {};
+export function setBoards(map) { BOARDS_CHOSEN = map || {}; }
 export function useWave(w) {
-  setWave(w);
+  const wave = typeof w === 'string' ? waveById(w) : w;
+  setWave(withBoard(wave, wave && BOARDS_CHOSEN[wave.id]));
   for (const k of Object.keys(TUNE)) delete TUNE[k];
   Object.assign(TUNE, RIDER_TUNE, WAVE.tune);
   // (nested settings a wave changes only part of, e.g. the reef's `slashTube`, merge over the rider's)
@@ -241,6 +248,8 @@ export function useWave(w) {
   if (ENERGY && TUNE.middleSpeed) Object.assign(TUNE, { middleSpeed: 1, tailSpeed: 0.85, noseSpeed: 0.95, pivotDriveUp: undefined, pivotDriveK: 0.75,
     // (the pivot share by speed: slow (<= 7 mph) 85% away from the face / 50% toward it, fast (>= 15 mph) 60% / 35%)
     pivotFastSpeeds: [3.13, 6.71], pivotMaxFast: 0.6, pivotMaxUpFast: 0.35 });
+  // (a shortboard chosen over the wave's own: its character as factors on the wave's tuning, boards.js withBoard)
+  if (WAVE.boardScale) for (const [k, f] of Object.entries(WAVE.boardScale)) if (typeof TUNE[k] === 'number') TUNE[k] *= f;
   waveRef = null;
 }
 
@@ -1134,7 +1143,10 @@ function stepSurf(r, input, dt) {
   // (shortboard feet: back = sharper, forward = more rail to rail)
   const sBack = Math.max(0, -r.shuf), sFwd = Math.max(0, r.shuf);
   const shufR = 1 + (T.backRadius - 1) * sBack + (T.fwdRadius - 1) * sFwd, shufT = 1 + (T.backTurn - 1) * sBack + (T.fwdTurn - 1) * sFwd;
-  const radius = (T.rTop + (T.rBottom - T.rTop) * low) * (r.bottomCarve ? T.bottomCarveRadius : 1 - (1 - T.hardRadius) * hard) * shufR;
+  // (`steepTurn`, the longboard, boards.js: its arc a little wider on a gentler face, tighter on a steeper one, by the same
+  // sqrt(sin face / sin steepRef) the turn's drive uses, within 0.85-1.25 of its radius)
+  const steepR = T.steepTurn && r.steepS ? clamp(Math.sqrt(Math.sin(T.steepRef * Math.PI / 180) / Math.max(0.05, Math.sin(r.steepS * Math.PI / 180))), 0.85, 1.25) : 1;
+  const radius = (T.rTop + (T.rBottom - T.rTop) * low) * (r.bottomCarve ? T.bottomCarveRadius : 1 - (1 - T.hardRadius) * hard) * shufR * steepR;
   const rateCap = T.turn * (1 + (T.hardRate - 1) * hard) * shufT;
   let rate = tubeTurnK(r, T) * (1 - (T.noseTurnDamp || 0) * r.nose) * clamp(r.speed / radius, T.minTurn, rateCap); // (damped in the barrel: subtler turns the deeper you are)
   if (sBack > 0) rate += (rateCap * tubeTurnK(r, T) - rate) * T.backPivot * sBack; // (back foot: a little more pivot, less tied to speed)

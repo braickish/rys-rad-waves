@@ -1,5 +1,6 @@
 import { createRenderer } from './renderer.js';
-import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlowK } from './rider.js';
+import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlowK, setBoards } from './rider.js';
+import { boardOf, BOARD_CHOICES } from './boards.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
@@ -39,7 +40,16 @@ let rideLog = null;
 // before the renderer builds the wave mesh.
 let savedWave = null;
 try { savedWave = localStorage.getItem('rys-rad-waves-wave'); } catch {}
-useWave(params.get('wave') || savedWave || 'point');
+// The board you ride each wave on in free surf (the user, 2026-12-02: a longboard on any wave; src/boards.js): saved per wave,
+// and in the address as ?board= when it isn't the wave's own (a physics setting: recordings keep it, replays reload with it).
+// Never in a heat: contests ride each wave's own board. A replay rides only its recording's.
+const BOARDS_KEY = 'rys-rad-waves-boards';
+let boardChoice = {};
+if (!HEAT_END && !params.has('replay')) try { boardChoice = JSON.parse(localStorage.getItem(BOARDS_KEY) || '{}') || {}; } catch {}
+const firstWave = params.get('wave') || savedWave || 'point';
+if (!HEAT_END && params.get('board')) boardChoice = { ...boardChoice, [firstWave]: params.get('board') };
+setBoards(boardChoice);
+useWave(firstWave);
 setLayback(params.has('layback')); // (the layback snap, behind ?layback for now; a replay reloads with its recording's)
 setRail(params.get('rail') !== '0'); // (rail drive, rider.js RAIL: on unless ?rail=0, the old physics for comparison; a replay reloads with its recording's)
 setFlowBase(Number(params.get('flow')) || 0); // (?flow=0.55: built waves' water rushing up the face whatever its slope, on trial, rider.js FLOW_BASE; a replay reloads with its recording's)
@@ -459,6 +469,7 @@ function showStep(which) {
   $('lobby').hidden = which !== 'lobby';
   $('waves').hidden = which !== 'surf' && which !== 'solo';
   $('my-breaks-wrap').hidden = which !== 'surf' || !$('my-breaks').children.length;
+  $('boards-wrap').hidden = which !== 'surf' || !!HEAT_END; // (the board pills: free surf only)
   $('heat-start').hidden = which !== 'solo';
   $('start').hidden = which !== 'surf'; // (Solo has Start heat)
   if (which !== 'surf') $('lock-note').hidden = true;
@@ -569,7 +580,13 @@ let lastInput = {};
 let recording = null, lastRecording = null, player = null;
 let replayFrom = null; // ('results': a heat's best wave, watched from the results card; the replay goes back there)
 // (the URL options that change the physics: a recording keeps them, and a replay reloads with them if they differ)
-const PHYS_PARAMS = ['size', 'map', 'moveaccel', 'nosea', 'ridet', 'layback', 'flow', 'rail'];
+const PHYS_PARAMS = ['size', 'map', 'moveaccel', 'nosea', 'ridet', 'layback', 'flow', 'rail', 'board'];
+// (?board= in the address: the board chosen for this wave, if it isn't the wave's own; recordings keep it)
+function syncBoardParam() {
+  const u = new URL(location.href);
+  if (WAVE.boardChosen) u.searchParams.set('board', WAVE.boardChosen); else u.searchParams.delete('board');
+  history.replaceState(null, '', u); params.delete('board'); if (WAVE.boardChosen) params.set('board', WAVE.boardChosen);
+}
 const physicsParams = () => { const o = {}; for (const k of PHYS_PARAMS) if (params.has(k)) o[k] = params.get(k); return o; };
 
 // Play a recording: the wave from its address (a built break from its payload), the inputs from the recording.
@@ -584,6 +601,7 @@ function startReplay(rec) {
     location.replace(u); return;
   }
   if (rec.built) applyBuilt(rec.built);
+  setBoards(want.board ? { [rec.wave]: want.board } : {}); // (the board it was ridden on, if not the wave's own)
   useWave(rec.wave); renderer.rebuildWave();
   seedSea(rec.seed); goToWave(rec.n);
   resetRider(rider);
@@ -860,6 +878,7 @@ function startHeat() {
       note: (code) => flash(code === 'after_horn' ? 'After the horn' : 'Not counted', "that wave didn't count"),
     }).then((l) => { live = l; window.__live = l; }).catch((e) => showError(`Live heat: ${e.message}`));
   }
+  if (WAVE.boardChosen) { setBoards({}); useWave(WAVE.id); renderer.rebuildWave(); syncBoardParam(); } // (a heat rides the wave's own board)
   window.__heat = H;
   seedSea(H.seed);
   heat.scores = []; heat.seen = new Set();
@@ -1412,7 +1431,17 @@ async function main() {
     resetRider(rider);
     try { localStorage.setItem('rys-rad-waves-wave', id); } catch {}
     const u = new URL(location.href); u.searchParams.set('wave', id); if (id !== 'built') u.searchParams.delete('break'); history.replaceState(null, '', u);
+    syncBoardParam();
     drawPicker();
+  };
+  // (the board pills, free surf only: the wave's own board or the other; the choice saved for that wave)
+  const pickBoard = (b) => {
+    if (b === boardOf(WAVE)) return;
+    const own = boardOf(WAVE.boardChosen ? Object.getPrototypeOf(WAVE) : WAVE); // (the wave itself under the chosen board: boards.js withBoard)
+    if (b === own) delete boardChoice[WAVE.id]; else boardChoice[WAVE.id] = b;
+    try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boardChoice)); } catch {}
+    setBoards(boardChoice);
+    pickWave(WAVE.id);
   };
   // Your saved breaks (signed in), as pills under the game's own. A tap reloads with ?break=<id>&pick: boot.js fetches
   // its ride and the page opens on Free surf with it picked, ready for DROP IN.
@@ -1449,6 +1478,13 @@ async function main() {
       e.addEventListener('click', (ev) => { ev.stopPropagation(); location.href = mine ? `builder.html?break=${mine.id}` : 'builder.html'; });
       picker.appendChild(e);
     }
+    const boards = $('boards'); boards.innerHTML = '';
+    for (const [b, label] of BOARD_CHOICES) {
+      const e = card(label, boardOf(WAVE) === b);
+      e.addEventListener('click', (ev) => { ev.stopPropagation(); pickBoard(b); });
+      boards.appendChild(e);
+    }
+    $('boards-wrap').hidden = step !== 'surf' || !!HEAT_END;
     const list = $('my-breaks'); list.innerHTML = '';
     for (const br of saved) {
       const kids = document.createDocumentFragment();

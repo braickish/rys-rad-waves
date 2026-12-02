@@ -10,18 +10,20 @@
 import { createBuiltWave } from './built.js';
 import hand from './queens.js';
 import { RIDE } from './queens-ride.js';
+import { longboardTune, queensShape, LONGBOARD_PROPS } from '../boards.js';
 
 const wave = createBuiltWave({ id: 'queens', name: 'Queens' });
 export const QUEENS_SCALE = 1; // (the wave's size against the reef's ride on the preset's swell: speeds by sqrt, built.js applyBuilt)
 wave.applyBuilt({ ...RIDE, scale: QUEENS_SCALE });
 Object.assign(wave, {
-  board: hand.board, surfer: hand.surfer, outfit: hand.outfit, noseride: hand.noseride, walkKeys: hand.walkKeys, dropknee: hand.dropknee,
-  moveNames: hand.moveNames, turquoise: hand.turquoise, green: 0, rippleK: hand.rippleK, shuffle: false,
+  ...LONGBOARD_PROPS, surfer: hand.surfer, outfit: hand.outfit, turquoise: hand.turquoise, green: 0, rippleK: hand.rippleK, shuffle: false,
   white: hand.white, // (Queens' gentler spray off the whitewater: 0.6 of Raglan's; the built wave carried Raglan's, a big white cloud on a 1 m wave)
   // (the camera's distance and the judges' sense of the wave's size as the hand-built Queens had them (its sizeK 0.7): the built
   // wave's own sizeK, ~0.29 for ~1 m breakers, sets its shape's lengths; main.js camK, judging judgeK)
   camK: hand.sizeK, judgeK: hand.sizeK,
-  // (the longboard's handling over the built wave's: its turns, trim, walking, noseriding, no airs or snaps)
-  tune: { ...wave.tune, ...hand.tune },
+  // (the longboard's handling over the built wave's: src/boards.js, the board's own settings, its speeds by this wave's curl and its
+  // turns by the arc (2026-12-02), with Queens' own wave settings (its face's top and bottom, curl zone, shoulder, flow up the face))
+  tune: { ...wave.tune, ...longboardTune(wave.peelSpeed), ...queensShape() },
+  shortTune: wave.tune, // (ridden on a shortboard in free surf: the built wave's own, boards.js withBoard)
 });
 export default wave;

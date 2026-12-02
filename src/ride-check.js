@@ -28,6 +28,7 @@ export const SCORE_OK = 0.05;  // (scores are to 0.01; room for another engine j
 
 export function rerunRide(rec, { maxSecs = 300 } = {}) {
   if (rec.built) applyBuilt(rec.built);
+  R.setBoards((rec.params || {}).board ? { [rec.wave]: rec.params.board } : {}); // (the board it was ridden on, if not the wave's own: src/boards.js)
   R.useWave(rec.wave); S.seedSea(rec.seed); S.goToWave(rec.n);
   R.setLayback((rec.params || {}).layback != null); // (?layback: the layback snap, kept in the recording's params)
   R.setRail((rec.params || {}).rail !== '0'); // (rail drive: on unless the ride had ?rail=0)
