@@ -25,14 +25,18 @@ export const FUN = {
   // 1.6, ~30 mph, capped a bit further) ...)
   floor: 4.5, // (... and never under this, m/s: the rider's slowest trim, rider.js vLow, ~10 mph)
   // step 10, a clean ending (the user, 2026-12-02: the end of a ride matching how the builder's wave ends, cleanly: past the
-  // stretch the wave held its last reading, a full barrel frozen with the curl stopped, its lip collapsing jagged). Over the
-  // ride's last `ending` s of curl at the wave's pace and as much again added on: a shoulder (it backs off, runs off the reef,
-  // or meets water breaking the other way) opens into a soft crumble (shape `endU`), the curl easing to the band's slowest (the
-  // breakers keep their size: past the stretch the game tapers the shoulder to the swell, wave.js; and step 6 holds the size
-  // within +-20%); a closeout already ends in a closing section (step 7: pull in or float over), so nothing is added (a second
-  // one past the end lurched the curl at Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which. Only a payload that says how it ends (`end`, the builder's DROP IN since 2026-12-02;
-  // older links and saved breaks end as they did).
-  ending: 2.5, endU: 0.4,
+  // stretch the wave held its last reading, a full barrel frozen with the curl stopped, its lip collapsing jagged). A shoulder
+  // (it backs off, runs off the reef, or meets water breaking the other way) backs off as a wave running into a channel does: its
+  // shape runs on as it was to the end of the stretch (a barrel stays clean to its end: an ending that crumbled first left the
+  // shoulder white before the barrel had collapsed, the user), then over `ending` s of curl at the wave's pace added on it softens
+  // to `endU` while the curl slows to a back-off's crawl (c / tan 70 deg, the builder's floor), so the shoulder ahead stays
+  // unbroken; and the breakers shrink, to endH[0] of themselves by the end of the stretch and endH[1] where it backs off (the user:
+  // "getting smaller and backing off because of moving into the channel"; the builder has them grow toward the inside). The
+  // barrel behind collapses BARREL_END.delay s after the curl (wave.js), spitting if it's heavy. A closeout already ends in a
+  // closing section (step 7: pull in or float over), so nothing is added (a second one past the end lurched the curl at
+  // Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
+  // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
+  ending: 2.5, endU: 0, endH: [0.75, 0.45],
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -156,18 +160,21 @@ export function funPayload(data) {
     P.forEach((p, i) => { p.u = +uu[i].toFixed(3); });
   }
   // step 10: a clean ending (full rides; a loop has none)
-  let len = length;
+  let len = length, rideEnd = null;
   if (data.mode === 'full' && data.end === 'shoulder') { // (a closeout already ends in a closing section, step 7: nothing to add, the countdown says closeout)
     const ds = P[1].s - P[0].s, span = FUN.ending * band.pace, last = P[P.length - 1], end0 = len;
     for (let s = last.s + ds; s <= end0 + span + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2) }); // (the reading at the end, carried on)
-    len = Math.max(len, P[P.length - 1].s);
-    const from = end0 - span, sm = (w) => w * w * (3 - 2 * w);
+    len = Math.max(len, P[P.length - 1].s); rideEnd = end0;
+    const sm = (w) => w * w * (3 - 2 * w), at = (x0, x) => sm(Math.min(1, Math.max(0, (x - x0) / span)));
     P.forEach((p) => {
-      const w = sm(Math.min(1, Math.max(0, (p.s - from) / (2 * span)))); if (w <= 0) return;
-      if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * w).toFixed(3);
-      p.peel = p.peel + (band.lo - p.peel) * w; p.e = 0; p.k = 0;
+      const before = at(end0 - span, p.s), after = at(end0, p.s);
+      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH[0]) * before - (FUN.endH[0] - FUN.endH[1]) * after)).toFixed(2);
+      if (!(after > 0)) return;
+      if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * after).toFixed(3);
+      const crawl = p.c > 0 ? p.c / Math.tan(70 * Math.PI / 180) : 1.5; // (a back-off's curl, as the builder floors it: loop.js BACKOFF)
+      p.peel = p.peel + (crawl - p.peel) * after; p.e = 0; p.k = 0;
     });
   }
   P.forEach((p) => { p.peel = +p.peel.toFixed(2); });
-  return { ...data, length: len, base: +squash(data.base, band).toFixed(2), profile: P, funApplied: true };
+  return { ...data, length: len, ...(rideEnd != null ? { rideEnd } : {}), base: +squash(data.base, band).toFixed(2), profile: P, funApplied: true };
 }
