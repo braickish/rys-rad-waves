@@ -22,7 +22,7 @@ struct Frame {
                     // there too: rider.js waterFlowK, Raglan 1, Pipe ~2.1); the foam keeps to x
   hand: vec4f,      // xyz: where a dragging hand touches the face (peel frame), w: how much (0 = not dragging; rider.js handDrag)
   bend: vec4f,      // the shoulder's curve, wave.js BEND: phi(x) = x (k1 + x (k2 + x k3)) over BEND_X0-X1; w 1 when bent
-  fx: vec4f,        // x: the barrel spitting (0-1, main.js spitLevel: a blast as the tube behind the curl closes), y: the wave's size (sizeK)
+  fx: vec4f,        // x: the barrel spitting (0-1, main.js spitLevel, wave.js spitNow), y: the wave's size (sizeK), z: the spitting mouth (m along the wave)
 };
 @group(0) @binding(0) var<uniform> F: Frame;
 fn dirX(p: vec3f) -> vec3f { return vec3f(p.x * F.misc.z, p.y, p.z); } // peel frame <-> world (its own inverse)
@@ -617,7 +617,7 @@ fn respawn(id: u32) -> P {
   // out of the mouth: far more of it, faster, bigger and longer-lived, and from deeper in)
   let k = F.fx.y;
   let S = F.fx.x;
-  let xs = mix(-10.5 - 6.0 * S, -7.5, rnd()) * k;
+  let xs = select(mix(-10.5, -7.5, rnd()) * k, F.fx.z + rs() * 2.0 * k, S > 0.02); // (spitting: from the mouth, wave.js spitNow)
   let L = lipAt(xs);
   if (L[0].x > 2.5 * k * (1.0 + S) || rnd() > 0.15 + 0.85 * S) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
   let c = vec3f(xs, L[1].x, L[1].y);

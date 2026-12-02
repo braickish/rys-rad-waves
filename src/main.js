@@ -1,7 +1,7 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlowK, setBoards } from './rider.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
-import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead, tubeAt } from './wave.js';
+import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead, spitNow } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
@@ -565,7 +565,7 @@ const rider = createRider();
 resetRider(rider);
 let score = 0, best = 0;
 try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
-let spitLevel = 0, spitTube = null; // (the barrel's spit: a blast as the tube behind the curl closes; renderer F.fx.x)
+let spitLevel = 0, spitXs = 0; // (the barrel's spit, wave.js spitNow: a blast out of the mouth as a heavy barrel collapses toward it; renderer F.fx)
 let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0, secSaid = -Infinity, secAhead = null, secPan = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
 const CAM_PAN = params.has('campan');
 const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 4.5, SEC_PAN_PORTRAIT = 1.5, SEC_SWING = 0.2, SEC_SWING_PORTRAIT = 0.6; // (less of a pan since the user, 2026-11-30: it swung too far to the shoulder (and on a laptop too: SEC_SWING 0.35 -> 0.2, same day); a phone held upright looks only SEC_PAN_PORTRAIT further, its narrow view put the surfer at the edge. With a section coming the camera swings SEC_SWING rad (SEC_SWING_PORTRAIT on a phone held upright, whose narrow view needs to look more along the line to show the shoulder) round behind the surfer and looks SEC_PAN m further down the line)
@@ -1663,11 +1663,8 @@ async function main() {
     const side = v3.norm(v3.cross(n, rider.heading));
     const sprayDir = v3.norm(v3.add(v3.mul(side, turnSigned > 0 ? -1 : 1), v3.mul(rider.heading, -0.4)));
     burst = Math.max(0, burst - dt);
-    // (the spit, the user, 2026-12-02: Pipe's barrel ends spitting. The tube ~8 m behind the curl (x the wave's size): as it
-    // closes, how fast it closes sets off a blast that dies away over ~0.8 s)
-    { const tb = WAVE.tubeScale || WAVE.tube ? tubeAt(-8 * Math.min(2.5, Math.max(0.4, WAVE.sizeK || 1))) : 0;
-      const closing = spitTube == null || dt <= 0 ? 0 : Math.max(0, spitTube - tb) / dt;
-      spitLevel = Math.max(spitLevel * Math.exp(-dt / 0.8), Math.min(1, closing * 1.5)); spitTube = tb; }
+    // (the spit, wave.js spitNow: a blast out of the mouth as a heavy barrel collapses toward it, dying away over ~0.8 s)
+    { const sp = spitNow(); spitLevel *= Math.exp(-dt / 0.8); if (sp && sp.level > spitLevel) { spitLevel = sp.level; spitXs = sp.xs; } }
 
     const body = wantBody(); // (the skinned body, once loaded; until then, and for a body not built yet, the parts)
     // (until its model has loaded only the board is drawn: the bodies are fetched at start-up, see main())
@@ -1681,7 +1678,7 @@ async function main() {
       viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, flowX, flowDev: PEEL_SPEED - camPeel,
       rider: rider.pos, spray: sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
       hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toPeelNearRider(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
-      burst: burst > 0 ? burstAmt : 0, spit: spitLevel, camRight, camUp,
+      burst: burst > 0 ? burstAmt : 0, spit: spitLevel, spitXs, camRight, camUp,
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
 
     frameMs = frameMs * 0.95 + (dt * 1000) * 0.05; // smoothed frame time

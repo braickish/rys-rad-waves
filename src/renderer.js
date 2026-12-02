@@ -314,7 +314,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     frameData.set([f.flow ?? 0, f.flowDev ?? 0, f.flowIn ?? 0, f.flowX ?? 0], 60); // (flow: how far the water texture has flowed; flowDev: peel speed beyond its smoothed value; flowIn: how far it has flowed in toward the wave, up its face: both faster on a bigger wave, main.js / rider.js waterFlowK)
     frameData.set(f.hand || [0, 0, 0, 0], 64); // (a hand dragging in the face: where, how much)
     frameData.set([...BEND.k, BEND.k.some((v) => v !== 0) ? 1 : 0], 68); // (the shoulder's curve, wave.js updateBend)
-    frameData.set([f.spit ?? 0, Math.min(2.5, Math.max(0.4, WAVE.sizeK || 1)), 0, 0], 72); // (the barrel's spit, main.js spitLevel; the wave's size, for where the tube is)
+    frameData.set([f.spit ?? 0, Math.min(2.5, Math.max(0.4, WAVE.sizeK || 1)), f.spitXs ?? 0, 0], 72); // (the barrel's spit, main.js spitLevel, and its mouth, m along the wave; the wave's size, for where the tube is)
     device.queue.writeBuffer(frameBuf, 0, frameData);
     device.queue.writeBuffer(camBuf, 0, new Float32Array([...f.camRight, 0, ...f.camUp, 0]));
     const n = Math.min(objects.length, MAX_OBJECTS);

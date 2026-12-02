@@ -13,15 +13,19 @@ const cp = new Float64Array(W.NP * 2), dt = 1 / 60;
 const tall = (x) => { W.controlPoints(W.phaseAt(x), cp, undefined, x); let m = -9; for (let q = 0; q < W.NP; q++) m = Math.max(m, cp[q * 2 + 1]); return m - cp[W.I.TROUGH * 2 + 1]; };
 
 R.useWave('haleiwa'); S.seedSea(1); S.nextWave();
-const ends = [], balls = [];
+const ends = [], open = [], balls = [];
 for (let t = 0; t < 8; t += dt) {
   S.stepSea(dt);
-  const g = W.barrelEnd(-1.5);
-  if (g > 0.5) ends.push(W.phaseAt(-1.5)); // (1.5 m behind the curl, where the barrel has mostly gone)
+  // (2026-12-02, the user: time to get out of the barrel before it goes; a barrel's end collapses BARREL_END.delay s after the curl
+  // has passed: just behind the curl still open, and 1.5 m past where the curl was `delay` s ago, come down)
+  const back = W.BARREL_END.delay * Math.max(1, W.PEEL_SPEED) + 1.5;
+  if (W.barrelEnd(-back) > 0.5) ends.push(W.phaseAt(-back));
+  if (W.barrelEnd(-1.5) > 0.5) open.push(W.phaseAt(-1.5));
   if (t > 5 && t < 6.5) { let lo = Infinity; for (let x = -8; x <= -2; x += 0.5) lo = Math.min(lo, tall(x)); balls.push(lo / tall(0)); }
 }
-console.log(`1.5 m behind the curl where the barrel ends: phase ${Math.min(...ends).toFixed(2)}-${Math.max(...ends).toFixed(2)} (its lip lands by ~1.3)`);
-check(ends.length > 10 && ends.every((s) => s >= 1.0), 'where a barrel ends, its lip has come down just behind the curl (no half-barrel lips there)');
+console.log(`where the barrel ends, ${W.BARREL_END.delay} s after the curl: phase ${Math.min(...ends).toFixed(2)}-${Math.max(...ends).toFixed(2)} (its lip lands by ~1.3); 1.5 m behind the curl: ${Math.min(...open).toFixed(2)}-${Math.max(...open).toFixed(2)}`);
+check(ends.length > 10 && ends.every((s) => s >= 1.0), `where a barrel ends, its lip has come down ${W.BARREL_END.delay} s after the curl passed (no half-barrel lips there)`);
+check(open.length > 10 && open.every((s) => s < 1.0), 'just behind the curl it is still open: time to get out before it goes');
 console.log(`2-8 m behind the curl just past it: the whitewater at least ${(Math.min(...balls) * 100).toFixed(0)}% of the curl's height (before: ~78-83%)`);
 check(balls.length > 10 && Math.min(...balls) >= 0.86, 'it collapses into a ball of whitewater nearly as tall as the lip (at least 86%)');
 

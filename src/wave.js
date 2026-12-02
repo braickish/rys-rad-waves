@@ -892,10 +892,28 @@ function collapsePhase(xs, s) {
 // the collapse lasts, a big ball of whitewater, rather than racing on through the whitewater's stages. Past the stretch, where the
 // shape holds, the tube it had eases down to its own over `fade` m (x the wave's size), so it eases off along the wave. Phase, so the wave drawn
 // and ridden agree, and the foam, the spray where the lip lands (built.js lipImpact) and the tube's own collapse rules follow it.
-export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.6, fade: 8, dx: 0.5, ball: 0.35, blur: 4 };
+// (`delay` s: no collapse until the curl has passed a spot by this long, the user, 2026-12-02: time to get out of the barrel before
+// it goes; it collapsed ~0.3 of a phase after the curl, as the curl passed, with you still in it)
+export const BARREL_END = { lead: 1.3, rise: 0.3, hold: 1.6, back: 2.5, full: 0.6, fade: 8, dx: 0.5, ball: 0.35, blur: 4, delay: 3 };
+// The barrel's spit (the user, 2026-12-02): a barrel collapsing from the inside out toward its mouth blasts the air it held out of
+// the mouth. Here: once a barrel's end collapses (BARREL_END.delay s after the curl), as the collapse front reaches the spot where
+// the barrel lost its reef (g rising along the reef), and only if the mouth is open there (no closing section: a barrel that
+// pinches at its end has nothing to spit). And only the heaviest barrels: breaking hardest (xi, full from 2.1, none from 1.9: Pipe
+// ~2.1, Haleiwa's ~1.86) over a steep reef (its steepest seabed within 30 m seaward, `st`: full from 1:8). Returns
+// { level 0-1, xs: the mouth, m ahead of the curl (behind it: < 0) } or null. main.js turns it into a blast.
+const sm01 = (a, b, x) => smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
+export function spitNow() {
+  if (!WAVE.built || !WAVE.tubeScale || !WAVE.ridges?.profile) return null;
+  const d = BARREL_END.delay * Math.max(1, PEEL_SPEED), X = RIDGE.c - d, k = WAVE.sizeK || 1;
+  const rise = barrelEndAt(X) - barrelEndAt(X - 3 * k); if (!(rise > 0.01)) return null;
+  if ((profileAt('e', X) || 0) > 0.05 || (profileAt('e', X + 6 * k) || 0) > 0.05) return null; // (pinched: the end closes at the mouth)
+  const heavy = sm01(1.9, 2.1, profileAt('xi', X) || 0) * sm01(1 / 12, 1 / 8, profileAt('st', X) || 0);
+  return heavy > 0 ? { level: heavy * Math.min(1, rise * 4), xs: -d } : null;
+}
 // (how far ahead in its stages a spot `s` after the curl passed is drawn and ridden, at X along the reef)
 function barrelEndLead(X, s) {
   const g = barrelEndAt(X); if (!(g > 0)) return 0;
+  s -= BARREL_END.delay * Math.max(1, PEEL_SPEED) / WAVE.phase.behind; if (!(s > 0)) return 0; // (phase behind the curl is distance / phase.behind: `delay` s of curl)
   const B = BARREL_END, d = B.lead * smooth(Math.min(1, g / B.full));
   const up = smooth(Math.min(1, s / B.rise)), down = 1 - smooth(Math.min(1, Math.max(0, (s - B.hold) / (B.back * B.lead))));
   return d * up * down; // (the way back down at most 1.5 / back of the phase's own rate: it never runs backward)
