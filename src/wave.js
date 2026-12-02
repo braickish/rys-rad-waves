@@ -521,6 +521,11 @@ function updateShoulderBlend() {
   // within reach: blended toward its stage by w, so the difference left at any point of the water, (1 - w) x the most any point
   // differs, is at most SHOULDER_DROP x the distance)
   const reach = Math.round(6 / SHOULDER_DROP / SB_DX); // (no wave differs by more than ~6 m: past that no shoulder is near enough to matter)
+  // (not the end of a Fun shoulder ride's backed-off water, past where its barrel ends: blended toward it, the barrel's landed lip
+  // behind the slowing curl was drawn back up toward the unbroken wall, up to 92% of the way, a dark wall standing behind the curl
+  // from ~1 s before the end (the user, 2026-12-02: "that lip is coming back up ... it needs to stay down and just have the white
+  // water on the left erase it or cover it from the left to the right"). There the barrel's whitewater covers it as the curl goes)
+  const RE = WAVE.built.rideEnd != null && !WAVE.ridges.loop ? WAVE.built.rideEnd - FUN_END_BALL * (WAVE.sizeK || 1) - RIDGE.c : Infinity;
   for (let i = 0; i < SB_N; i++) {
     const li = landed(S[i]); if (!(li > 0)) continue;
     // (a spot counts as a shoulder as far as it stands unbroken (phase 0: not at all, SHOULDER_UNBROKEN or less: fully), and the
@@ -532,7 +537,7 @@ function updateShoulderBlend() {
     for (const dir of [1, -1]) {
       for (let n = 1; n <= reach; n++) {
         const j = i + dir * n; if (j < 0 || j >= SB_N) break;
-        if (!(S[j] < 0)) continue;
+        if (!(S[j] < 0) || SB_X0 + j * SB_DX >= RE) continue;
         const un = smooth(Math.min(1, -S[j] / SHOULDER_UNBROKEN));
         const d = n * SB_DX, late = (TB[j] - TB[i]) - d / vRef;
         const ws = smooth(Math.min(1, Math.max(0, late / tLand)));
