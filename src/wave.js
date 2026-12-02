@@ -414,6 +414,7 @@ export function faceLipAt(xs, s = phaseAt(xs)) {
     const cell = faceLipCell(n, C, k); if (!cell) continue;
     const { xc, half, lead, depth } = cell;
     const along = 1 - smooth(Math.min(1, Math.max(0, (Math.abs(X - xc) - half) / (FACE_LIP.ends * k) + 0.5))); if (!(along > 0)) continue; // (level along it, steep ends: the photos)
+    if (xc - lead < 0) continue; // (none that would have broken before the wave did: the curl's time is extended back past the takeoff, so these came on already broken and far down the face the moment the ride began, a block of white over the drop that cleared in a second; the user, 2026-12-02)
     const age = RIDE.time - curlTime(xc - lead); if (!(age > 0)) continue; // (breaks once the curl is `lead` from it)
     const a = Math.max(0, age - FACE_LIP.grow), down = Math.min(1, depth * smooth(Math.min(1, age / FACE_LIP.grow)) + FACE_LIP.fall * a + 0.5 * FACE_LIP.accel * a * a);
     if (down * along > best) { best = down * along; _flBest.down = down; _flBest.along = along; }
