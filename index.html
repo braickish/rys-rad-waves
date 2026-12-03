@@ -72,7 +72,7 @@
   #ending.on, #notice.on { opacity: 1; }
   body.touch #ending, body.touch #notice { width: max-content; max-width: calc(100vw - 32px); white-space: normal; } /* (centered; on a narrow screen the text wraps) */
   #ending small, #notice small { display: block; font-family: Rubik, sans-serif; font-size: 15px; text-shadow: 0 2px 0 rgba(0,0,0,.4); margin-top: 4px; }
-  .replay-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 14px; }
+  .replay-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 24px; } /* (24 px above the paddle-out button, was 14: the user, 2026-12-02) */
   .replay-btns[hidden] { display: none; }
   .replay-btns button { font: 600 14px Rubik, sans-serif; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
   .replay-btns button:hover { background: rgba(255,255,255,.24); }
