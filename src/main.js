@@ -120,7 +120,9 @@ function bodyColors(m, which, outfit, jersey = null, style = {}) {
     let col = L.skin;
     const hipBone = /^(pelvis|spine_01|thigh_[lr]|Root)$/.test(bone) || (bone.startsWith('calf') && y > kneeY + 0.06);
     if (which === 'guy') {
-      if (hipBone && y < waistY && y > kneeY + 0.07) col = y > waistY - 0.035 ? band : (cloth(x, y, z) || shorts);
+      // (the boardshorts up 3 cm from the waist line: at it, his lower back and the top of the crack showed above them, the user, 2026-12-02)
+      const shortsY = waistY + 0.03;
+      if (hipBone && y < shortsY && y > kneeY + 0.07) col = y > shortsY - 0.035 ? band : (cloth(x, y, z) || shorts);
     } else {
       // After the user's reference (hana-likeness.jpg, 2026-11-18): a light-blue floral bralette top with thin
       // straps and a scoop neck, a bare midriff, floral boy-short bottoms (sage, cream and brown), bare arms with a
