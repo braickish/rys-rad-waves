@@ -237,14 +237,32 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   return o;
 }
 
-fn ripple(q: vec2f, t: f32) -> f32 {
-  return noise(q * 0.7) * 0.5 + noise(q * 1.9 + vec2f(t * 0.4, 0.0)) * 0.3 + noise(q * 4.7 + vec2f(0.0, t * 0.6)) * 0.15; // (the fine octave drifting in toward the wave too, with the flow: was - t, out and away, 2026-12-01)
+fn ripple(q: vec2f, t: f32, a: vec4f) -> f32 {
+  // (a: each octave's weight, faded where it's finer than the screen can show, rippleAA)
+  return noise(q * 0.7) * 0.5 * a.x + noise(q * 1.9 + vec2f(t * 0.4, 0.0)) * 0.3 * a.y + noise(q * 4.7 + vec2f(0.0, t * 0.6)) * 0.15 * a.z // (the fine octave drifting in toward the wave too, with the flow: was - t, out and away, 2026-12-01)
+    + noise(q * RIPPLE_FINE + vec2f(t * 0.3, 0.0)) * 0.08 * a.w; // (the finest: only up close, rippleAA)
+}
+// The ripples' octaves anti-aliased (the user, 2026-12-02, from the barrel: "shouldn't it feel faster from close up?"): an octave
+// finer than ~2 pixels can't be drawn; it aliased into curved moire bands over the flats that crawled about on their own, not with
+// the water, and up close there was nothing finer than ~0.4 m to rush past you. Each octave fades out as its cells shrink to
+// under ~2.5 pixels (fw: how far q moves across one pixel), and a finest one, RIPPLE_FINE, shows only near the camera.
+const RIPPLE_FINE = 11.0;
+fn rippleAA(fw: f32) -> vec4f {
+  let f = vec4f(0.7, 1.9, 4.7, RIPPLE_FINE) * fw;
+  return vec4f(1.0) - smoothstep(vec4f(0.3), vec4f(0.65), f);
 }
 
 // Coarse water texture for the wave seen from further off: streaky ribs plus a
 // mottled octave so it doesn't read as regular stripes.
-fn coarseTex(q: vec2f, t: f32) -> f32 {
-  return noise(q) * 0.5 + noise(q * 2.3 + vec2f(0.0, t * 0.3)) * 0.3 + noise(vec2f(q.x * 0.6, q.y * 2.4) * 2.0 - vec2f(t * 0.2, 0.0)) * 0.2;
+// (a: each octave's weight, coarseAA: one finer than the screen can show is drawn as its mean, 0.5. Not anti-aliased, these drew the
+// curved moire bands across the flats seen from the barrel, the user, 2026-12-02)
+fn coarseTex(q: vec2f, t: f32, a: vec3f) -> f32 {
+  let o = vec3f(noise(q), noise(q * 2.3 + vec2f(0.0, t * 0.3)), noise(vec2f(q.x * 0.6, q.y * 2.4) * 2.0 - vec2f(t * 0.2, 0.0)));
+  return dot(mix(vec3f(0.5), o, a), vec3f(0.5, 0.3, 0.2));
+}
+fn coarseAA(fq: vec2f) -> vec3f {
+  let f = vec3f(length(fq), 2.3 * length(fq), length(fq * vec2f(1.2, 4.8)));
+  return vec3f(1.0) - smoothstep(vec3f(0.3), vec3f(0.65), f);
 }
 
 // The water texture's slopes at (along, up): the fine ripples (x, y) and the coarse ribs drawn up the face (z, w; slanted a
@@ -253,17 +271,19 @@ const RIPPLE_SHADE = 0.6;
 struct WaterTex { g: vec4f, rib: f32, h: f32 }
 fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   let q = vec2f(ax + F.flow.x + F.flow.w, up) * 1.8 * rk;
-  let e = 0.06;
-  let h0 = ripple(q, t);
-  let gx = (ripple(q + vec2f(e, 0.0), t) - h0) / e;
-  let gy = (ripple(q + vec2f(0.0, e), t) - h0) / e;
+  let e = 0.02; // (was 0.06: the finest octave's cells are 0.09)
+  let aa = rippleAA(length(fwidth(q)));
+  let h0 = ripple(q, t, aa);
+  let gx = (ripple(q + vec2f(e, 0.0), t, aa) - h0) / e;
+  let gy = (ripple(q + vec2f(0.0, e), t, aa) - h0) / e;
   let fx = ax + F.flow.x + F.flow.w;
   let qc = vec2f((fx + up * 0.35) * 1.3, up * 0.6) * rk;
-  let rib = coarseTex(qc, t);
+  let ca = coarseAA(fwidth(qc));
+  let rib = coarseTex(qc, t, ca);
   let ec = 0.05;
-  let cgx = (coarseTex(qc + vec2f(ec, 0.0), t) - rib) / ec;
-  let cgy = (coarseTex(qc + vec2f(0.0, ec), t) - rib) / ec;
-  return WaterTex(vec4f(gx, gy, cgx, cgy), rib, h0);
+  let cgx = (coarseTex(qc + vec2f(ec, 0.0), t, ca) - rib) / ec;
+  let cgy = (coarseTex(qc + vec2f(0.0, ec), t, ca) - rib) / ec;
+  return WaterTex(vec4f(gx, gy, cgx, cgy), rib, h0 - dot(aa, vec4f(0.25, 0.15, 0.075, 0.04))); // (h: about its own mean, whichever octaves are on)
 }
 
 @fragment fn fs(i: VO) -> @location(0) vec4f {
@@ -355,7 +375,7 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   // "in barrel view ... towards the flats the water looks like it is moving so slow"). Lit only by their tilt toward the sun,
   // which stands across the wave, only their changes across it showed near the camera: streaks along the wave, and from the
   // barrel, looking along it, they slid along their own length, so the water rushing past hardly seemed to move. Faded with them.
-  body *= 1.0 + (w.h - 0.475) * RIPPLE_SHADE * detail / 0.09;
+  body *= 1.0 + w.h * RIPPLE_SHADE * detail / 0.09;
   // The ribs also show as lighter and darker streaks of water up the face.
   body *= 1.0 + (rib - 0.5) * 0.9 * slope * smoothstep(3.0, 12.0, dist);
   // Light shining through thin water (the lip) glows green.

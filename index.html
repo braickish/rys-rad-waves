@@ -64,7 +64,7 @@
   #balance-needle { z-index: 2; position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; left: 50%; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px var(--ink); }
   #balance.danger .track { border-color: var(--pink); }
   #balance small { display: block; margin-top: 6px; font-size: 12px; text-shadow: 0 1px 0 rgba(0,0,0,.5); }
-  #msg small { display: block; font-family: Rubik, sans-serif; font-size: 18px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.4); margin-top: 6px; }
+  #msg small { display: block; font-family: Rubik, sans-serif; font-size: 18px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.4); margin-top: 6px; white-space: normal; width: max-content; max-width: min(88vw, 620px); position: relative; left: 50%; transform: translateX(-50%); } /* (the move's subtext wraps on a phone, centred under the name: one line ran off both sides, the user, 2026-12-02) */
   #msg.pop { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   /* the end of the wave coming (a countdown) and a section ahead: notices at the bottom, where the controls hint was for the
      ride's first seconds (main.js) */
