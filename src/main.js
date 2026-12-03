@@ -469,7 +469,7 @@ function showStep(which) {
   $('lobby').hidden = which !== 'lobby';
   $('waves').hidden = which !== 'surf' && which !== 'solo';
   $('my-breaks-wrap').hidden = which !== 'surf' || !$('my-breaks').children.length;
-  $('boards-wrap').hidden = which !== 'surf' || !!HEAT_END; // (the board pills: free surf only)
+  $('boards-wrap').hidden = true; // (the board pills: off for now, too much on the free-surf page, the user, 2026-12-02; ?board= still picks one)
   $('heat-start').hidden = which !== 'solo';
   $('start').hidden = which !== 'surf'; // (Solo has Start heat)
   if (which !== 'surf') $('lock-note').hidden = true;
@@ -1485,7 +1485,7 @@ async function main() {
       e.addEventListener('click', (ev) => { ev.stopPropagation(); pickBoard(b); });
       boards.appendChild(e);
     }
-    $('boards-wrap').hidden = step !== 'surf' || !!HEAT_END;
+    $('boards-wrap').hidden = true; // (off for now: above)
     const list = $('my-breaks'); list.innerHTML = '';
     for (const br of saved) {
       const kids = document.createDocumentFragment();
