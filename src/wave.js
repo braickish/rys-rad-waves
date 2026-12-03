@@ -273,7 +273,7 @@ function profileAt(key, X) {
 export function shapeU(xs) {
   if (!WAVE.ridges) return 0;
   const P = WAVE.ridges.profile;
-  if (P && P[0].u != null) return Math.min((WAVE.shapes || SHAPES).length - 1, Math.max(0, profileAt('u', RIDGE.c + xs)));
+  if (P && P[0].u != null) return endTaperU(xs, Math.min((WAVE.shapes || SHAPES).length - 1, Math.max(0, profileAt('u', RIDGE.c + xs))));
   return ridgeAt(xs);
 }
 // How much of a tube the wave's shape has at xs (0-1; plan step 7): a built wave's barrel sections, where its shape scale
@@ -763,7 +763,7 @@ function stepRidges(dt) {
     // it has landed, the bottom of the lip caught up to a vertical curtain at the mouth (the user, 2026-12-02), the end of the barrel
     // collapses: barrelEndLead, endBall)
     { const B = WAVE.built, k = WAVE.sizeK || 1;
-      if (B?.rideEnd != null && !RIDE.endBall && RIDGE.c >= B.rideEnd && PEEL_SPEED < 0.5 && behindDist(-2 * k) / WAVE.phase.behind >= END_BALL_AT) // (the lip at the mouth reaching the water: then it collapses, before the landed lip hangs there as a white hook, test/end-shots.mjs)
+      if (B?.rideEnd != null && !RIDE.endBall && RIDGE.c >= B.rideEnd && (PEEL_SPEED < 0.5 || (B.rideStop != null && RIDGE.c >= B.rideStop)) && behindDist(-2 * k) / WAVE.phase.behind >= END_BALL_AT) // (the lip at the mouth reaching the water: then it collapses, before the landed lip hangs there as a white hook, test/end-shots.mjs)
         RIDE.endBall = { time: RIDE.time, x: RIDGE.c }; }
     SHAPE.ver++;
     return;
@@ -920,18 +920,29 @@ export const setWaveType = setWave; // old name
 
 // Phase from distance to the peel point.
 // The end of a Fun shoulder ride, once it has collapsed: the stopped curl, where broken water met the unbroken shoulder within ~1 m,
-// stood there as a vertical edge, white against dark ("smooth the final edge which is displayed after collapse", the user,
-// 2026-12-02). From END_TAPER.delay s after the collapse, eased in over END_TAPER.ease s, the phase across the mouth (+-END_TAPER.half
-// m x the wave's size) goes smoothly from the whitewater's at one side to the shoulder's at the other: the whitewater tapers into it.
-export const END_TAPER = { delay: 0.4, ease: 0.8, half: 7 };
-export function phaseAt(xs) {
-  const EB = RIDE.endBall; if (!EB || !WAVE.built || WAVE.built.rideEnd == null) return phaseRaw(xs);
+// stood there for good as a vertical edge, white against dark (the user, 2026-12-02: "smooth the final edge ... have it be more of a
+// crumbly face once it spits and collapses"). From END_TAPER.delay s after the collapse, eased in over END_TAPER.ease s: across the
+// mouth (+-half m x the wave's size) the phase goes from the whitewater's down to a crumble's (`crumble`, foam spilling at the top),
+// which then fades into the clean shoulder over `ahead` x half further on; and the shape there eases to a soft, spilling one (`u`).
+export const END_TAPER = { delay: 0.4, ease: 0.8, half: 5, ahead: 3, crumble: 0.35, u: 0.4 };
+function endTaperAt(xs) {
+  const EB = RIDE.endBall; if (!EB || !WAVE.built || WAVE.built.rideEnd == null) return null;
   const L = END_TAPER.half * (WAVE.sizeK || 1), m = EB.x - RIDGE.c, d = xs - m;
-  if (!(d > -L && d < L)) return phaseRaw(xs);
-  const g = smooth(Math.min(1, Math.max(0, (RIDE.time - EB.time - END_TAPER.delay) / END_TAPER.ease))), s = phaseRaw(xs);
-  if (!(g > 0)) return s;
-  const sw = phaseRaw(m - L), sh = phaseRaw(m + L), f = smooth((L - d) / (2 * L));
-  return s + (sh + (sw - sh) * f - s) * g;
+  if (!(d > -L && d < L + END_TAPER.ahead * L)) return null;
+  const g = smooth(Math.min(1, Math.max(0, (RIDE.time - EB.time - END_TAPER.delay) / END_TAPER.ease)));
+  return g > 0 ? { g, L, m, d } : null;
+}
+export function phaseAt(xs) {
+  const T = endTaperAt(xs), s = phaseRaw(xs); if (!T) return s;
+  const { g, L, m, d } = T, C = END_TAPER.crumble;
+  const tgt = d < L ? C + (phaseRaw(m - L) - C) * smooth((L - d) / (2 * L)) : C + (s - C) * smooth((d - L) / (END_TAPER.ahead * L));
+  return s + (tgt - s) * g;
+}
+// (the shape there: eased toward a soft, spilling one, from the mouth's back edge to the far end of the crumble)
+function endTaperU(xs, u) {
+  const T = endTaperAt(xs); if (!T) return u;
+  const { g, L, d } = T, w = d < 0 ? smooth((d + L) / L) : d < L ? 1 : 1 - smooth((d - L) / (END_TAPER.ahead * L));
+  return u + (END_TAPER.u - u) * w * g;
 }
 function phaseRaw(xs) {
   // (the rate changes smoothly through the curl: a sharp change there shows
@@ -1035,7 +1046,7 @@ function endBallSpan(X) {
 // whitewater you can ride through (the user, 2026-12-02: "the lip needs to stay down and just turn white and whitewater as the
 // curl moves across ... you can ride through it"; rider.js checkHazards)
 export const rideThroughEnd = (xs) => WAVE.built?.rideEnd != null && !WAVE.ridges?.loop && RIDGE.c >= WAVE.built.rideEnd - 2 * (WAVE.sizeK || 1) && xs <= 0 && !!endBallSpan(RIDGE.c + xs);
-const END_BALL_AT = 1.0; // (the phase the lip just behind the stopped curl has reached when the end collapses: it has come down to the water)
+const END_BALL_AT = 0.75; // (the phase the lip just behind the stopped curl has reached when the end collapses: it has come down to the water)
 // The curtain (the user, 2026-12-02, option B: "the bottom of the lip catches up to a vertical line, then it collapses"): at the end of
 // a Fun shoulder ride, once the curl has slowed into its stop (past `rideEnd`) and until the end collapses (RIDE.endBall), the lip's
 // last CURTAIN.len m (x the wave's size) behind the curl pour down from the crest to the water: their stage ramps from just breaking
@@ -1124,7 +1135,10 @@ function barrelEndAt(X) {
 }
 export const barrelEnd = (xs) => (WAVE.built ? barrelEndAt(RIDGE.c + xs) : 0); // (for built.js: how much of a barrel's end this spot is)
 // (how far ahead in its stages a barrel's end puts this spot at most, in phase: rider.js lets the barrel go there)
-export const barrelEndLeadMax = (xs) => { const g = barrelEnd(xs); return g > 0 ? BARREL_END.lead * smooth(Math.min(1, g / BARREL_END.full)) : 0; };
+// (the end of a Fun shoulder ride's barrel only once it collapses, RIDE.endBall: before, its whole last ~37 m counted, and you were put
+// out of the barrel (and the barrel camera off) through the final section, the user, 2026-12-02: "barrel cam gets turned off for the
+// final section but needs to stay on")
+export const barrelEndLeadMax = (xs) => { const g = barrelEnd(xs); if (!(g > 0) || (!RIDE.endBall && endBallSpan(RIDGE.c + xs))) return 0; return BARREL_END.lead * smooth(Math.min(1, g / BARREL_END.full)); };
 
 // The wall ahead of the curl on a built break (the user, 2026-11-26, from inside a barrel: the wall ahead fell away, half as
 // tall 30 m down the line). Ahead of the curl the wave is drawn as earlier stages of its break, and those go back to a small
