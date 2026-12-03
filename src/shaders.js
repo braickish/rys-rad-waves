@@ -393,7 +393,10 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   // (brighter, whiter (the user, 2026-11-30): was 0.78 + 0.22 up - 0.22 in the hollows, a grey-blue white)
   let skyF = 0.9 + 0.14 * nf.y - 0.14 * (1.0 - clamp(lb0 / 1.1, 0.0, 1.0));
   let streak = smoothstep(0.78, 0.95, noise(vec2f((ax + F.flow.x) * 0.6, (i.pp.y + i.pp.z) * 4.0)));
-  let onFace = smoothstep(-1.5, -0.3, phase) * (1.0 - smoothstep(1.0, 1.4, phase)) * smoothstep(0.3, 1.5, i.wpos.y);
+  // (only on the open face ahead of the curl, gone by phase 0.3: inside a barrel, seen from the barrel camera looking along the
+  // wave, they drew as long straight lines across the face and roof; "need to keep it smooth across the face", the user, 2026-12-02,
+  // inside Pipe's tube just before the spit. Behind the curl the lip and the whitewater's own foam stand in for them)
+  let onFace = smoothstep(-1.5, -0.3, phase) * (1.0 - smoothstep(-0.1, 0.3, phase)) * smoothstep(0.3, 1.5, i.wpos.y);
   foam = max(foam, streak * onFace * 0.18);
   // Face lips (wave.js faceLipAt; haleiwa-section-1/5.jpg): the upper face broken out down to i.fl.x of its height, a band of
   // white with a scalloped, ragged lower edge (by the reef: it holds its place along the wave), open face below it with a lace
