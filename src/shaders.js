@@ -249,7 +249,8 @@ fn coarseTex(q: vec2f, t: f32) -> f32 {
 
 // The water texture's slopes at (along, up): the fine ripples (x, y) and the coarse ribs drawn up the face (z, w; slanted a
 // little, the way the water draws up and along the wall).
-struct WaterTex { g: vec4f, rib: f32 }
+const RIPPLE_SHADE = 0.6;
+struct WaterTex { g: vec4f, rib: f32, h: f32 }
 fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   let q = vec2f(ax + F.flow.x + F.flow.w, up) * 1.8 * rk;
   let e = 0.06;
@@ -262,7 +263,7 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   let ec = 0.05;
   let cgx = (coarseTex(qc + vec2f(ec, 0.0), t) - rib) / ec;
   let cgy = (coarseTex(qc + vec2f(0.0, ec), t) - rib) / ec;
-  return WaterTex(vec4f(gx, gy, cgx, cgy), rib);
+  return WaterTex(vec4f(gx, gy, cgx, cgy), rib, h0);
 }
 
 @fragment fn fs(i: VO) -> @location(0) vec4f {
@@ -350,6 +351,11 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   body = mix(body, mix(PIPE_FLATS, PIPE_FACE, smoothstep(0.0, 1.5, i.wpos.y)), W.pipe);
   let diff = max(dot(n, sun), 0.0);
   body *= 0.6 + 0.4 * diff;
+  // The fine ripples also darken in their troughs and lighten on their tops, the same whichever way they run (the user, 2026-12-02:
+  // "in barrel view ... towards the flats the water looks like it is moving so slow"). Lit only by their tilt toward the sun,
+  // which stands across the wave, only their changes across it showed near the camera: streaks along the wave, and from the
+  // barrel, looking along it, they slid along their own length, so the water rushing past hardly seemed to move. Faded with them.
+  body *= 1.0 + (w.h - 0.475) * RIPPLE_SHADE * detail / 0.09;
   // The ribs also show as lighter and darker streaks of water up the face.
   body *= 1.0 + (rib - 0.5) * 0.9 * slope * smoothstep(3.0, 12.0, dist);
   // Light shining through thin water (the lip) glows green.
