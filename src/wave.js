@@ -951,7 +951,10 @@ function phaseRaw(xs) {
   let s;
   if (WAVE.bar) {
     s = barPhase(xs); // (a wave with a bar: the time since it broke there, from the simulation's break map)
-  } else s = behindDist(xs) / (WAVE.phase.behind + (WAVE.phase.ahead - WAVE.phase.behind) * k) + earlyPhase(xs);
+  } else {
+    const den = WAVE.phase.behind + (WAVE.phase.ahead - WAVE.phase.behind) * k;
+    s = aheadFloor(xs, behindDist(xs) / den + earlyPhase(xs), den);
+  }
   if (s > 0 && WAVE.built) s = curtainPhase(xs, s); // (the end of a Fun shoulder ride: the lip's last metres a curtain, below)
   if (s > 0 && WAVE.built) s += barrelEndLead(RIDGE.c + xs, s); // (a barrel's end collapses: below)
   if (s > COLLAPSE[0] - 0.2 && WAVE.built) s = collapsePhase(xs, s); // (a barrel takes its lip's fall to collapse: below)
@@ -974,6 +977,20 @@ function phaseRaw(xs) {
 }
 
 const smooth = (f) => f * f * (3 - 2 * f);
+// The wall ahead of a slowing curl (built waves): ahead of the curl a spot's stage is the time until the curl gets there, so as the
+// curl slowed into the end of Pipe's ride (11.7 m/s down to ~1) the wall went from the tube's mouth to the shoulder's stage within
+// 1-2 m (8 m at full pace): the face bent out into the tube and sharply back away at the mouth (the user, 2026-12-02: "too much of a
+// bend outward into the tube and then back away right at the end of the tube"). Ahead of the curl the stage never falls away along
+// the wave faster than at the wave's own pace (-xs m, less AHEAD_SOFT, in phase over `den`), eased in over 2 x AHEAD_SOFT m so
+// there's no crease, and exactly as before wherever the curl keeps up the pace. On the whole phase, the lead of a section breaking
+// ahead included: a floor on the time alone let a section past the end of Haleiwa's stretch, which the curl never reaches, break
+// (test/built-end.mjs).
+const AHEAD_SOFT = 0.5;
+function aheadFloor(xs, s, den) {
+  if (!(xs > 0) || !WAVE.ridges?.profile) return s;
+  const W2 = AHEAD_SOFT / den, f = -xs / den, g = s - f; // (g < 0: the stage falls away faster than at the wave's pace here)
+  return g >= 0 ? s : g <= -2 * W2 ? f - W2 : s + g * g / (4 * W2);
+}
 
 // A barrel collapses as fast as its lip falls (the user, 2026-11-30: behind Haleiwa's curl "an edge that runs from the wave out into
 // the flats"): from the lip landing (phase COLLAPSE[0]) to the wall of whitewater standing (COLLAPSE[1], built.js KF_TUBE withBore's

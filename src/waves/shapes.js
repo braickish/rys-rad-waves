@@ -160,7 +160,7 @@ export function withBore(kf, { from, sOf, collapse, ts: tsOver }) {
 // to where the lip lands. Now the back wall sweeps forward under the lip, so the opening narrows to a point where it lands.)
 const ALMOND_FULL = [[-40, 0], [-30, 0], [-8, 0.4], [-2.5, 2.7], [0, 4.2], [1.45, 4.5], [2.95, 4.05], [4.1, 2.75], [4.6, 0.05], [4.3, 0.1], [3.6, 2.1], [2.3, 3.5], [1.2, 2.75], [2.3, 1.0], [3.6, -0.3], [22, 0]]; // (the run out to the flats, and the lip landing on it: wave.js runOut)
 export const KF_ALMOND_HEAD = KF_PIPE_HEAD.map((k) => {
-  if (k.s === 0.25) return { s: 0.25, p: [[-40, 0], [-30, 0], [-8, 0.4], [-2.5, 2.6], [0, 4.1], [1.4, 4.45], [2.85, 4.2], [3.95, 3.5], [4.5, 2.8], [4.22, 2.74], [3.45, 3.3], [2.4, 3.72], [1.6, 3.05], [1.75, 1.15], [3.5, -0.5], [22, 0]] };
+  if (k.s === 0.25) return { s: 0.25, p: [[-40, 0], [-30, 0], [-8, 0.4], [-2.5, 2.6], [0, 4.1], [1.4, 4.45], [2.85, 4.2], [3.95, 3.5], [4.5, 2.8], [4.22, 2.74], [3.45, 3.3], [2.4, 3.72], [1.6, 3.05], [2.45, 1.15], [3.5, -0.5], [22, 0]] }; // (13, the foot of the back wall: 2.45, was 1.75, back behind both the face before it (3.0) and the full tube's (2.3), so going through the tube toward the mouth the lower wall bulged ~0.2 m into the tube and then backed away again just before the mouth; sharp at Pipe's end, where the slowing curl squeezes the stages into ~3 m; the user, 2026-12-02)
   if (k.s === 0.8) return { s: 0.8, p: ALMOND_FULL };
   if (k.s === 1.3) { // (closing: the full tube scaled to 80% about the foot of the back wall, as KF_PIPE's)
     const o = [0.85, -0.2];
