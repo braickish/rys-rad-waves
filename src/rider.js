@@ -769,7 +769,8 @@ function wipe(r, reason, ended = false) { // (ended: the ride ended without a fa
 //  - `jump` (turned out toward the flats): a short glide, then a hop off to the side of the board;
 //  - `dive` (turned toward the wave): you jump off toward the whitewater and dive head first under it, the board left to it;
 //  - `kick`: over the back of a backing-off shoulder (backingOff), before the end comes.
-export const STEP_OFF = { glide: 0.9, kickGlide: 0.3, jumpGlide: 0.15, step: 0.35, jump: 0.4, slow: 1.6, boardSlow: 1.1, turn: 2.2, hide: 1.4, diveHide: 0.7, divePitch: 1.9, under: 2.2 }; // (s, 1/s, rad/s, rad; under: m, how far below the water your feet go stepping or jumping off: the figure, ~1.9 m feet to the top of the head, all under; at 1.15, chest deep, the shoulders were 0.4 m out)
+export const STEP_OFF = { glide: 0.5, kickGlide: 0.3, jumpGlide: 0.15, step: 0.28, jump: 0.38, sink: 3.4, // (sink: m/s, how fast you go down once in; the user, 2026-12-02: the step-off was "too slow and falls into the water too slowly": a 0.9 s glide, a 0.35 s step and sinking at 1.6 m/s, ~1.4 s to go under)
+   slow: 1.6, boardSlow: 1.1, turn: 2.2, hide: 1.4, diveHide: 0.7, divePitch: 1.9, under: 2.2 }; // (s, 1/s, rad/s, rad; under: m, how far below the water your feet go stepping or jumping off: the figure, ~1.9 m feet to the top of the head, all under; at 1.15, chest deep, the shoulders were 0.4 m out)
 // (Turning right then picks it: a turn swinging the nose up the face is toward the wave, down the face away from it. At the
 // top of the face the board's held level along the line whatever you press, so the turn you're making counts first, then
 // which way the board points.)
@@ -844,9 +845,14 @@ function stepStepOff(r, dt) {
     r.heading = v3.norm(v3.rej(so.dir, so.n));
     if (so.time >= so.glide) {
       // the step: off the beach side of the board, a little forward
-      const side = v3.norm(v3.cross([0, 1, 0], so.dir)), toBeach = side[2] >= 0 ? side : v3.mul(side, -1);
+      // (heading straight in, neither side faces the beach: then the side on down the line, the way you were going; it took
+      // whichever came out of the rounding, sometimes back toward the wave)
+      const side = v3.norm(v3.cross([0, 1, 0], so.dir)), along = so.dir[0] >= 0 ? 1 : -1;
+      const toBeach = Math.abs(side[2]) > 0.25 ? (side[2] >= 0 ? side : v3.mul(side, -1)) : (side[0] * along >= 0 ? side : v3.mul(side, -1));
       so.phase = 'step'; so.t0 = so.time; so.P0 = r.pos.slice();
-      so.stepDir = v3.norm(v3.add(v3.mul(toBeach, 0.9), v3.mul(so.dir, 0.35)));
+      // (jumping: off the front, the way you're pointed, a little to the side; it went off the side, the user, 2026-12-02: "if they
+      // jump off the board and they're pointing towards shore, they jump the opposite way")
+      so.stepDir = so.kind === 'jump' ? v3.norm(v3.add(v3.mul(so.dir, 0.9), v3.mul(toBeach, 0.35))) : v3.norm(v3.add(v3.mul(toBeach, 0.9), v3.mul(so.dir, 0.35)));
       so.board = { P: r.pos.slice(), dir: so.dir.slice(), s: so.s, n: so.n };
     }
   } else if (so.phase === 'step') {
@@ -857,7 +863,7 @@ function stepStepOff(r, dt) {
     const carry = v3.mul(v3.add(w, v3.mul(so.dir, so.s * 0.6)), so.time - so.t0);
     const P = v3.add(so.P0, v3.add(carry, v3.mul(so.stepDir, (jump ? 1.2 : 0.7) * u)));
     r.pos = [P[0], P[1] + (jump ? 0.5 : 0.22) * Math.sin(Math.PI * u), P[2]];
-    if (u >= 1) { so.phase = 'drop'; so.vy = -0.5; }
+    if (u >= 1) { so.phase = 'drop'; so.vy = jump ? -1.5 : -1.2; } // (already coming down off the hop)
   } else {
     // The drop: feet first, slowing hard once in, on down until you're all the way under (the user, 2026-11-29: head and
     // shoulders stayed above the water, chest deep, until you went from view); then you go along with the water as the
@@ -866,7 +872,7 @@ function stepStepOff(r, dt) {
     const inWater = r.pos[1] < water;
     so.vy += (inWater ? 0 : -9.8) * dt;
     if (inWater) {
-      so.vy += (-1.6 - so.vy) * (1 - Math.exp(-dt * 6)); // (sinking in, slowed by the water)
+      so.vy += (-STEP_OFF.sink - so.vy) * (1 - Math.exp(-dt * 4)); // (sinking in, slowed by the water)
       if (so.splashT == null) { so.splashT = so.time; so.sea = water; r.events.push({ type: 'stepSplash' }); }
     }
     r.pos = v3.add(r.pos, [w[0] * dt, so.vy * dt, w[2] * dt]);
