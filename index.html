@@ -79,6 +79,13 @@
   .replay-btns button.share-btn { background: var(--pink); border-color: #fff; }
   .replay-btns button.share-btn:hover { background: #ff5aa0; }
   .replay-btns button[hidden] { display: none; }
+  /* (phones: one-word labels, one row with room between, the user, 2026-12-02: "Share video / Watch it / Switch wave" were a little
+     tight; the full words stay in the page for screen readers and tests) */
+  @media (max-width: 560px) {
+    .replay-btns { gap: 12px; flex-wrap: nowrap; }
+    .replay-btns button { padding: 10px 16px; font-size: 15px; }
+    .replay-btns .lg { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  }
   /* (plain solid white icons, the user, 2026-11-30: text symbols like ▶ came out as colored emoji on phones) */
   .ico { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin-right: 0.4em; fill: currentColor; }
   #video { background: rgba(11,26,36,.35); z-index: 20; }
@@ -387,7 +394,7 @@
     <div class="big" id="over-score">0</div>
     <div style="margin:6px 0 18px">points in <span id="over-time">0</span>s</div>
     <div id="over-note" class="replay-note"></div>
-    <div class="replay-btns" hidden><button data-act="share" class="share-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share video</button><button data-act="watch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Watch it</button><button data-act="save"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save replay</button><button data-act="switch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 2 8l5 5V9.5h11v-3H7zM17 11v3.5H6v3h11V21l5-5z"/></svg>Switch wave</button></div>
+    <div class="replay-btns" hidden><button data-act="share" class="share-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share<span class="lg"> video</span></button><button data-act="watch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Watch<span class="lg"> it</span></button><button data-act="save"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save<span class="lg"> replay</span></button><button data-act="switch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 2 8l5 5V9.5h11v-3H7zM17 11v3.5H6v3h11V21l5-5z"/></svg>Switch<span class="lg"> wave</span></button></div>
     <div class="go"><span class="desk">Space to paddle back out</span><span class="mob">Tap to paddle back out</span></div>
   </div>
   <a id="over-reef" class="reef-link" hidden>View reef and swell settings</a>
@@ -402,7 +409,7 @@
     <div class="sheet-judges" id="judge-panel"></div>
     <div class="sheet-heat" id="judge-heat"></div>
     <div class="sheet-reason" id="judge-reason"></div>
-    <div class="replay-btns" hidden><button data-act="share" class="share-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share video</button><button data-act="watch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Watch it</button><button data-act="save"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save replay</button><button data-act="switch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 2 8l5 5V9.5h11v-3H7zM17 11v3.5H6v3h11V21l5-5z"/></svg>Switch wave</button></div>
+    <div class="replay-btns" hidden><button data-act="share" class="share-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share<span class="lg"> video</span></button><button data-act="watch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Watch<span class="lg"> it</span></button><button data-act="save"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save<span class="lg"> replay</span></button><button data-act="switch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 2 8l5 5V9.5h11v-3H7zM17 11v3.5H6v3h11V21l5-5z"/></svg>Switch<span class="lg"> wave</span></button></div>
     <div class="go" id="judge-go"><span class="desk">Space to paddle back out</span><span class="mob">Tap to paddle back out</span></div>
   </div>
 </div>
