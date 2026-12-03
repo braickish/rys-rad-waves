@@ -130,8 +130,9 @@
   .rr b { font-family: Bungee, sans-serif; font-size: 18px; color: var(--yellow); }
   .rr.you { background: rgba(0,194,199,.28); }
   .results-note { margin: -4px 0 12px; }
-  #hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 13px; background: rgba(11,26,36,.45); padding: 7px 14px; border-radius: 20px; pointer-events: none; white-space: nowrap; transition: opacity .8s; }
+  #hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 13px; background: rgba(11,26,36,.45); padding: 7px 14px; border-radius: 20px; pointer-events: none; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; transition: opacity .8s; } /* (wraps rather than running off a phone's sides, the user, 2026-12-02) */
   #hint.gone { opacity: 0; }
+  body:has(#over:not([hidden])) #hint { display: none; } /* (the end card's reef link sits where the hint does) */
   #hint.warn { background: var(--pink); }
   #hint.warn::after { content: "  ·  CROUCH (Shift) in the barrel!"; font-weight: 700; }
   .panel { position: fixed; inset: 0; display: grid; place-items: safe center; overflow-y: auto; background: linear-gradient(180deg, rgba(11,26,36,.15), rgba(11,26,36,.55)); text-align: center; padding: 16px; }
@@ -154,7 +155,7 @@
   .logo { font-family: 'Bungee Shade', Bungee, sans-serif; font-size: clamp(38px, 9vw, 76px); line-height: .92; color: var(--yellow); text-shadow: 4px 4px 0 var(--pink), 8px 8px 0 var(--teal); transform: rotate(-4deg); margin: 0 0 40px; }
   .logo span { display: block; color: #fff; }
   .card { max-width: 460px; margin: 0 auto; }
-  .reef-link { display: block; margin-top: 16px; color: #fff; font-size: 14px; text-decoration: none; cursor: pointer; } /* (a wave made in the builder: its reef and swell, read only; main.js showReefLink) */
+  .reef-link { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap; color: #fff; font-size: 14px; text-decoration: none; cursor: pointer; } /* (a wave made in the builder: its reef and swell, read only; main.js showReefLink. Centered at the bottom of the screen, the user, 2026-12-02) */
   .reef-link[hidden] { display: none; }
   .go { display: inline-block; font-family: Bungee, sans-serif; font-size: 20px; background: var(--pink); color: #fff; padding: 12px 22px; border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); animation: bob 1.2s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateY(-4px); } }
@@ -388,8 +389,8 @@
     <div id="over-note" class="replay-note"></div>
     <div class="replay-btns" hidden><button data-act="share" class="share-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share video</button><button data-act="watch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Watch it</button><button data-act="save"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save replay</button><button data-act="switch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 2 8l5 5V9.5h11v-3H7zM17 11v3.5H6v3h11V21l5-5z"/></svg>Switch wave</button></div>
     <div class="go"><span class="desk">Space to paddle back out</span><span class="mob">Tap to paddle back out</span></div>
-    <a id="over-reef" class="reef-link" hidden>View reef and swell settings</a>
   </div>
+  <a id="over-reef" class="reef-link" hidden>View reef and swell settings</a>
 </div>
 
 <div class="panel" id="judge" hidden>
