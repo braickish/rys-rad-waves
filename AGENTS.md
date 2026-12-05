@@ -913,9 +913,9 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
   The pivot also swings slower as the board slows (`pivotSpeedRef` 5 m/s, `pivotSlowMin` 0.4; it used to be the same
   at any speed): away from the wall from the tail, 24 / 38 / 52 / 57 deg in 0.3 s at 4 / 7 / 10 / 13 mph (was
   52 / 55 / 57 / 57).
-  Pivots also work the first few feet out onto the flats, easing off further out (`pivotFlats` [0.33, 0.5] surface
-  units past `tBottom`: full to ~1.2 m, rail turns by ~2.3 m; the user's idea, after a hard cutoff at the bottom
-  made turns facing the whitewater slow). A pivot started within that lasts until you let go of the turn
+  Pivots also work out on the flats (`pivotFlats` [0.8, 1.2] surface units past `tBottom`, beyond the flats' edge, so
+  all the way out; was [0.33, 0.5], off past ~2 m: the user, 2026-12-05, a tail turn back toward the face out there was
+  a slow rail turn; first the user's idea, after a hard cutoff at the bottom made turns facing the whitewater slow). A pivot started within that lasts until you let go of the turn
   (`r.pivotHeld`) even if it swings you further out: facing the whitewater, a turn down the face used to drop to a
   slow rail turn partway round (1.1-1.6 s for 120 deg instead of 0.5). Further out on the flats and in the barrel
   turns stay on the rail, and from the tail a cutback is a
@@ -1030,7 +1030,13 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     (`topDrive`), and cruising speed climbs with height, so the high line is fast. A turn started while pointing down the face
     (`bottomCarve`) commits at once: full lean, a slightly wider arc (`bottomCarveRadius`), more drive
     (`bottomCarveDrive`). There's no automatic bottom turn: head down
-    without turning and you ride out onto the flats (`tFlats`) and bog down.
+    without turning and you ride out onto the flats and bog down.
+  - The flats (every wave, 2026-12-05, the user: you could get too far out): you ride out at most `FLATS_REACH` 1.5x the
+    face's height past its bottom (rider.js `flatsEdge`; was a fixed place on each shape, `tFlats`, 1.1-2.9x the face from
+    wave to wave, now only the outer limit). Out there the turn's drive fades to none at the edge (`r.flatsOut`, 0 at the
+    bottom .. 1 at the edge: no slope to turn into speed), and the trough's water draws you back toward the face
+    (`FLATS_PULL`, half the face's uprush at the edge). A bottom turn at the foot of the face is unchanged; one well out
+    on the flats costs speed instead of making it.
   - Speed never builds faster than `maxAccel` (~22 mph/s when slow, tapering to `maxAccelFast` of
     that as you get fast), whatever is feeding it, so nothing surges.
   - Each move costs some speed (`moveScrub`), spends any banked turn drive, and the drop off it gets no

@@ -477,6 +477,23 @@ function waveRules(r, dt) {
   r.driveCap = T.driveAccel * clamp(Math.sqrt(r.curlS / T.curlRef), ...T.driveCurlK) * clamp(Math.sqrt(Math.sin(r.steepS * rad) / Math.sin(T.steepRef * rad)), ...T.driveSteepK);
 }
 
+// The flats in front of the wave (the user, 2026-12-05: "you can get too far out into the flats", on every wave). How far out you
+// can ride is FLATS_REACH x the face's height at xs, measured across the water from the bottom of the face (it was a fixed place
+// along each shape's curve, tFlats, which came to 1.1-2.9x the face from wave to wave: Trestles 1.2x, Raglan 2.8x), never
+// further than tFlats. Out there the turn's drive fades to none at the edge (no slope to turn into speed), and the water under the
+// trough, which moves back toward the wave, draws you in toward the face: FLATS_PULL x the face's uprush at the edge (faceFlow).
+export const FLATS_REACH = 1.5, FLATS_PULL = 0.5;
+export function flatsEdge(xs, top = topOfFace(xs)) {
+  const T = TUNE, Pb = surface(xs, T.tBottom), H = surface(xs, top)[1] - Pb[1], want = FLATS_REACH * Math.max(0.3, H);
+  const out = (t) => { const P = surface(xs, t); return Math.hypot(P[1] - Pb[1], P[2] - Pb[2]); };
+  if (out(T.tFlats) <= want) return T.tFlats;
+  let lo = T.tBottom, hi = T.tFlats;
+  for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (out(m) < want) lo = m; else hi = m; }
+  return lo;
+}
+// How far out on the flats you are: 0 at the bottom of the face, 1 at the edge
+const flatsOut = (r, edge) => (r.t > TUNE.tBottom ? clamp((r.t - TUNE.tBottom) / Math.max(1e-3, edge - TUNE.tBottom), 0, 1) : 0);
+
 // Where the rideable face tops out at xs (the barrel's roof starts earlier).
 export function topOfFace(xs) {
   const s = phaseAt(xs);
@@ -1106,6 +1123,7 @@ function stepSurf(r, input, dt) {
   const foam = foamAt(r.xs, r.t);
   const top = topOfFace(r.xs);
   const height = clamp((T.tBottom - r.t) / (T.tBottom - top), 0, 1); // 0 bottom, 1 top
+  r.flatsOut = r.t > T.tBottom ? flatsOut(r, flatsEdge(r.xs, top)) : 0; // (out on the flats: 0 at the bottom of the face .. 1 at the edge)
   const low = 1 - sstep(0.15, 0.6, height); // 1 at the bottom of the face, 0 up top
   // (the wave's power for speed: the pocket, or a steep wall standing up anywhere along it, whichever is more; moves and
   // zones still go by the pocket alone)
@@ -1474,7 +1492,7 @@ function stepSurf(r, input, dt) {
   // low on the wave, turns the drop into speed up the face.
   // Carving near the top of the wave drives you too (a high line is the fast
   // line), just less than a bottom turn.
-  const driveLow = 1 - sstep(0.35, 0.9, height); // starts higher up the face, and works out on the flats too
+  const driveLow = (1 - sstep(0.35, 0.9, height)) * (1 - sstep(0, 1, r.flatsOut || 0)); // starts higher up the face, and fades out across the flats (none at their edge: no slope to turn into speed)
   const high = sstep(0.55, 0.95, height);
   // (Only your own carving drives you, not the quick assisted pivots.)
   const pivotK = (1 - (r.pivot || 0) * (1 - ((r.pivotUp ? T.pivotDriveUp : null) ?? T.pivotDriveK ?? 0))) // (a fin pivot isn't on the rail: only `pivotDriveK` of a carve's drive, `pivotDriveUp` turning toward the lip)
@@ -1715,7 +1733,7 @@ function stepSurf(r, input, dt) {
   if (r.tube && (r.slide > 0 || (r.slash && r.slash.released))) faceLift *= T.slashTube.lift; // a barrel slash digs in against the water rushing up
   else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
   r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)
-  let rise = r.speed * sinp + faceLift;
+  let rise = r.speed * sinp + faceLift + (r.flatsOut ? FLATS_PULL * faceFlow() * sstep(0, 1, r.flatsOut) : 0); // (out on the flats the trough's water draws you back toward the face)
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.
   if (r.tube && rise > 0) rise *= 1 - (T.tubeClimbDamp || 0) * (0.65 + 0.35 * r.tubeDamp);
@@ -1724,7 +1742,7 @@ function stepSurf(r, input, dt) {
   // as before at most, where the curve's own pace is under 0.3 m per unit (the lip's tip))
   { const P = surface(r.xs, r.t), ptl = Math.max(0.3, Math.hypot(f.Pt[1], f.Pt[2])), d = -rise * dt;
     r.t = tByDist(r.xs, r.t, d, P, ptl, Math.abs(d) / 0.3); }
-  r.t = Math.min(r.t, T.tFlats); // ride out onto the flats in front if you don't turn back up
+  if (r.t > T.tBottom) r.t = Math.min(r.t, flatsEdge(r.xs)); // ride out onto the flats in front if you don't turn back up, as far as FLATS_REACH x the face
   if (r.lipSnap) r.t += (r.lipSnap.t - r.t) * (1 - Math.exp(-dt * 12)); // the snap holds you just under the lip
 
   // --- floater: riding along the top of the whitewater ---

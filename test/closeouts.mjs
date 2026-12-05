@@ -67,7 +67,9 @@ console.log(`built barrel section, high: ${high.how} at ${high.t.toFixed(1)} s |
 check(mid.ev.includes('closeout:barrel') && mid.ev.includes('barrelOut') && mid.how === 'riding', 'built: mid-face under the section, into its barrel and spat out the far end, riding on');
 check(high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float') && high.how === 'riding', 'built: high on the face, up over the section and back out on the open face, riding on');
 // ... in its barrel and stalling (heading up toward the roof and back off the line) it takes you
-const stall = built(((p) => (r) => (r.tube ? { aim: [0.2, 0.98] } : p(r)))(pocket(0.45)));
+// (waiting at 0.55 of the face, was 0.45 as the mid-face rider: since the flats cost drive and draw you back (2026-12-05), its cutbacks
+// back through the bottom bring it to the section a moment later, into the open barrel's end where the lip was already landing)
+const stall = built(((p) => (r) => (r.tube ? { aim: [0.2, 0.98] } : p(r)))(pocket(0.55)));
 console.log(`built barrel section, stalling in it: ${stall.how} at ${stall.t.toFixed(1)} s | ${stall.ev.join(' ') || '-'}`);
 check(stall.ev.includes('closeout:barrel') && !stall.ev.includes('barrelOut') && stall.r.mode === 'wipe', 'built: stalling up in the closeout barrel, it takes you');
 

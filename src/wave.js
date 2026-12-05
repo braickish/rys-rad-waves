@@ -141,6 +141,8 @@ export function sectionGrace(xs) {
 export function startRide(n) {
   layRidges(); // (a wave with ridges lays out this wave's sections)
   RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null; RIDE.seq = (RIDE.seq || 0) + 1; // (each ride's own: caches keyed on its clock, wwLift)
+  SHAPE.ver++; // (and a new shape: caches keyed on SHAPE.ver (rider.js waveC, waterFlowK, tubeHeight) were kept from the last ride's final step if nothing
+  // had stepped the shape since, a different wave; test/determinism.mjs caught it once the flats' pull read the wave's speed out there, 2026-12-05)
   if (!WAVE.bar) return;
   RIDE.time = -(WAVE.bar.lead || 0); // (you drop in as the peak stands up, `lead` s before it breaks)
   // (which simulated waves: `bar.use` (the user kept 545, 2026-11-19: 1139 closed out too quickly), or ?map=<wave>)
