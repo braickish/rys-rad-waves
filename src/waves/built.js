@@ -29,6 +29,7 @@ const pipeFaceTop = (s) => 5.3 + (11.9 - 5.3) * sstep(-0.3, 0.2, s); // (Pipe's 
 
 const FALLBACK = { v: 1, mode: 'loop', side: 'left', length: 200, base: 7.6, H: 2.1, profile: [{ s: 0, peel: 7.6, k: 0, H: 2.1 }, { s: 200, peel: 7.6, k: 0, H: 2.1 }] };
 export const BROKEN_SLOW = 2, BROKEN_FROM = 1.8;
+export const POCKET_AHEAD = 0.75; // (s of the curl's travel to half the pocket's power ahead of it: the pocket below)
 export const BUILT_KEY = 'rys-rad-waves-built';
 // What the surfer wears by the water's temperature (the user, 2026-11-22: Build a Break's Water slider; looks only), °F:
 // [up to, outfit (main.js bodyColors), name]. Usual surf guides' bands.
@@ -135,7 +136,14 @@ function applyBuilt(data) {
     // (the pocket: Raglan+'s, which ends at the curl; where the shape has a tube, Pipe's, which carries on in behind the curl:
     // in a barrel you ride behind the curl, and on Raglan+'s pocket the wave fed you nothing there; the user, 2026-11-22:
     // hard to make it back out of the tube)
-    pocket: (xs) => { const a = raglanPlus.pocket(xs / k), tk = env.tubeAt(xs); return tk > 0 ? a + (reef.pocket(xs / k) - a) * tk : a; },
+    // Ahead of the curl it reaches by time at the curl's pace, not by the wave's height (a wave rule, the user, 2026-12-04): half
+    // power where the curl will be in POCKET_AHEAD s, as on every wave tuned by hand (Raglan+ 0.66 s, Trestles 0.83, the hand-built
+    // Queens 0.87). Scaled by height, Queens' ~1 m breakers had a pocket shorter than the longboard (half power 1.35 m ahead of the
+    // curl, 0.27 s): a hang five just ahead of the curl pearled as if out on the shoulder, and hang ten had a strip ~1 m wide.
+    pocket: (xs) => {
+      if (xs >= 0) return Math.exp(-Math.LN2 * (xs / (data.base * POCKET_AHEAD)) ** 2);
+      const a = raglanPlus.pocket(xs / k), tk = env.tubeAt(xs); return tk > 0 ? a + (reef.pocket(xs / k) - a) * tk : a;
+    },
     board: data.board === 'gun' ? 'gun' : raglanPlus.board, // (the board you chose at DROP IN)
     outfit: data.water != null ? outfitFor(data.water)[1] : raglanPlus.outfit, // (what the water's temperature calls for; older links: Raglan's wetsuit)
     tune: { ...T, curlZone: T.curlZone.map((x) => x * k), startXs: 4 * k, shoulderReach: T.shoulderReach * k, snapIntoLip: T.snapIntoLip * k,

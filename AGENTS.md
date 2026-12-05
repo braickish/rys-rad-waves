@@ -665,7 +665,9 @@ section (25-30 deg), backing off (slower than 70 deg, or a gap), or closing out 
 - Out of the tube (the user, 2026-11-22: a bit more boost in the tube; hard to make it out, especially in small tubes): two
   causes. A built wave's pocket was Raglan+'s, which ends at the curl, so behind it in a barrel the wave fed you nothing
   (pocket 0, cruise ~0.85x the curl); built.js `pocket` now blends in Pipe's (which carries on ~9 m behind the curl) by
-  `tubeAt`, as the face top and foam already did. And in the tube trimming now holds the curl's own speed x `tubeHold` 1.08
+  `tubeAt`, as the face top and foam already did. (Ahead of the curl, since 2026-12-04, it reaches by time at the curl's pace,
+  `POCKET_AHEAD` 0.75 s to half power, as every hand-tuned wave did (0.66-0.87 s), not by the wave's height: on Queens' ~1 m
+  breakers it ended 1.35 m ahead, shorter than the longboard, so hang five pearled just ahead of the curl.) And in the tube trimming now holds the curl's own speed x `tubeHold` 1.08
   (rider.js ENERGY_TUNE, every tube wave): a built barrel is usually a fast section, where the open face's hold (wall pace
   plus half the section's extra) left you ~0.9x the curl with no pumping possible, and a small tube is short, so a
   shortfall pinched you first there. Placed 30% in, trimming low: built barrels 2-3 m at 8-10 m/s were all pinched in
