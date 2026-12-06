@@ -7,7 +7,7 @@
 //   - lean: into the turn, harder the faster you turn; in a big turn the
 //     inside hand drags toward the water
 
-import { v3, frameAt, STEP_OFF, waterNear } from './rider.js';
+import { v3, frameAt, STEP_OFF } from './rider.js';
 import { basis } from './math.js';
 import { WAVE, toWorld } from './wave.js';
 import { BOARDS } from './mesh.js';
@@ -130,7 +130,6 @@ export function boardObjects(f, ub, Lb, bc) {
   return objs;
 }
 
-export const BOARD_FIT = { on: true }; // (the board fitted to the water, surferObjects; tests turn it off to compare)
 export function createPose() {
   return { knee: 0.3, lean: 0, roll: 0, boardUp: [0, 1, 0] };
 }
@@ -315,40 +314,9 @@ export function surferObjects(pose, rider, info, dt) {
   // toward it. It was up to ~27 deg; 2026-11-18, the user: the board lifted too much, mostly in the away pivot.)
   const tipT = 0.08 * tl + 0.2 * pv * clamp(Math.abs(info.turn) / 2.5, 0, 1);
   pose.tip = (pose.tip || 0) + (tipT - (pose.tip || 0)) * (1 - Math.exp(-dt * 10));
-  let tip = pose.tip;
+  const tip = pose.tip;
   if (tip > 0) { bf = v3.norm(rotateAbout(bf, Lb, -tip)); ub = v3.norm(rotateAbout(ub, Lb, -tip)); }
-  let tipUp = v3.mul(u, 0.75 * boardShape().half * Math.sin(tip));
-  // The board fitted to the water (the user, 2026-12-05: on Queens the longboard's nose flashed under the water and was gone in
-  // turns): it's drawn straight, laid along the face under your feet, and a board longer than the face is curved (the 9'0" on
-  // Queens' ~0.9 m face, ~3x) cut through the water at its nose. Where the nose would be under, the board tips nose up and lifts
-  // just enough to clear it, the tail let sit up to 4 cm in; the tail kept out too. You go with it (your feet are on it). It
-  // rises at once and eases back (~0.15 s), so it never flashes under for a frame. Not while pearling (the nose dips on
-  // purpose, above), in the tube (the water over you) or in the air. Drawing only: the ride is the same. Every board, but only
-  // a board long for its wave ever needs it.
-  pose.fitN = pose.fitN || 0; pose.fitT = pose.fitT || 0; // (how far the nose and the tail are raised, m)
-  let fitNT = 0, fitTT = 0;
-  const h = boardShape().half;
-  if (BOARD_FIT.on && rider.mode === 'surf' && !rider.tube && !rider.stepOff) {
-    const bs0 = boardShape(), rl = 0.12 * Math.abs(Math.sin(pose.roll)), pearl = 1 - sstepS(0.05, 0.2, dip0);
-    for (let pass = 0; pass < 2; pass++) { // (twice: tipped, the ends meet the face's curve somewhere else)
-      const a = Math.asin(clamp((fitNT - fitTT) / (2 * h), -0.6, 0.6));
-      const bf1 = v3.norm(rotateAbout(bf, Lb, -a)), ub1 = v3.norm(rotateAbout(ub, Lb, -a));
-      const C = add(p, v3.mul(u, 0.04 + rl + (fitNT + fitTT) / 2), tipUp);
-      const under = (x, ry) => { // (how far under the water along the board's normal, m: + under)
-        const Q = add(C, v3.mul(bf1, x), v3.mul(ub1, ry)), w = waterNear(Q[0], Q[2], Q[1]);
-        return w ? (w.y - Q[1]) * w.ny : 0;
-      };
-      fitNT += Math.max(0, under(h, bs0.rocker(1)) + 0.01) * pearl; fitTT += Math.max(0, under(-h, bs0.rocker(-1)) - 0.04);
-    }
-  }
-  const ease = 1 - Math.exp(-dt * 7);
-  // (up at once, back down over ~0.15 s: rising over ~40 ms instead let the tail sit under in 12% of frames on Queens, and at
-  // once is no jerkier there than the board was without the fit, its tilt's 99th-percentile rate 346 deg/s against 378)
-  pose.fitN = fitNT > pose.fitN ? fitNT : pose.fitN + (fitNT - pose.fitN) * ease;
-  pose.fitT = fitTT > pose.fitT ? fitTT : pose.fitT + (fitTT - pose.fitT) * ease;
-  pose.fitP = Math.asin(clamp((pose.fitN - pose.fitT) / (2 * h), -0.6, 0.6)); pose.fitL = (pose.fitN + pose.fitT) / 2;
-  if (Math.abs(pose.fitP) > 1e-4) { bf = v3.norm(rotateAbout(bf, Lb, -pose.fitP)); ub = v3.norm(rotateAbout(ub, Lb, -pose.fitP)); tip += pose.fitP; }
-  if (pose.fitL > 1e-4) tipUp = add(tipUp, v3.mul(u, pose.fitL));
+  const tipUp = v3.mul(u, 0.75 * boardShape().half * Math.sin(tip));
 
   // --- pose drivers ---
   const speed = v3.len(rider.vel);
@@ -520,7 +488,7 @@ export function surferObjects(pose, rider, info, dt) {
     lift = [lift[0] + 0.06 * Math.sin(Math.PI * (ps[0] - Math.floor(ps[0]))), lift[1] + 0.06 * Math.sin(Math.PI * (ps[1] - Math.floor(ps[1])))];
   } else if (pose.shuf) pose.shuf = null;
   // (along the board as drawn: when the nose dips the feet go down with it)
-  const du = dip > 0 || tip !== 0 ? v3.norm(rotateAbout(u, Lb, dip - tip)) : u;
+  const du = dip > 0 || tip > 0 ? v3.norm(rotateAbout(u, Lb, dip - tip)) : u;
   // (side by side in a hang ten: the front foot on the side of its own hip facing the nose, -T, the back foot +T)
   const Tb = v3.mul(Lb, ss);
   let backFoot = add(B, v3.mul(bf, st[0]), v3.mul(du, bs.rocker(st[0] / bs.half) + lift[0]), v3.mul(Tb, side));
@@ -787,8 +755,7 @@ export function surferObjects(pose, rider, info, dt) {
   // Board (banked onto its rail). Going over the falls you've come off it:
   // it's drawn on its own where the wave has taken it (rider.fallsBoard).
   // (stepping off: still under your feet while you glide, on its own once you've stepped off it)
-  pose.board = { c: add(p, v3.mul(u, 0.04 + railLift), tipUp), bf, ub }; // (where the board is drawn: its middle, along it, its deck's up; tests)
-  if (!rider.falls && (!rider.stepOff || rider.stepOff.phase === 'glide')) objs.push(...boardObjects(bf, ub, Lb, pose.board.c));
+  if (!rider.falls && (!rider.stepOff || rider.stepOff.phase === 'glide')) objs.push(...boardObjects(bf, ub, Lb, add(p, v3.mul(u, 0.04 + railLift), tipUp)));
   if (rider.stepOff?.board) {
     const b = rider.stepOff.board, W = toWorld;
     const wu = W(b.n), wf = v3.norm(v3.rej(W(b.dir), wu));

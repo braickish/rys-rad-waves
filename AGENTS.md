@@ -861,11 +861,7 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
   (`BOARDS.longboard`: wide round nose with little nose rocker, single fin, `noseStance` for the hang five; shortened
   from 9'6" and changed from yellow 2026-11-17, the user's call). On a steep face it sits mostly level with the
   wave-side rail cut into the wave (`faceTilt` 0.35 of the face's slope, the user's description) and rolls half as
-  far onto its rail in turns (`rollK`). Every board is drawn fitted to the water (surfer.js, `BOARD_FIT`; the user,
-  2026-12-05: on Queens the 9'0" nose flashed under in turns, the board ~3x the ~0.9 m face, a straight plank laid along a
-  curved face): where its nose or tail would be under (the tail may sit 4 cm in), it tips and lifts just enough to clear,
-  you with it, at once, easing back over ~0.15 s; not while pearling, in the tube or in the air. Queens: nose >5 cm under
-  25% of frames -> 0, tail 20% -> 0.7%. Drawing only. Longboard feel in its `tune`:
+  far onto its rail in turns (`rollK`). Longboard feel in its `tune`:
   slower turns (turn rate 2.4 vs 5.2 rad/s) sized to the small wave, glides and carries speed (`bleed` 0.55, `climb`
   4), ~12 mph in the pocket (`vPocket` 5.2). Peel 4.8 m/s and wave speed 3.9 m/s (2026-11-17: the user found the wave
   felt slow; it had peeled at 3.0, and the surfer's speed had been cut to 4.0 m/s because she outran that slow peel).

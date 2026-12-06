@@ -810,13 +810,6 @@ function waterY(x, z) {
   const ys = verticalHits(slice(x), z).filter((h) => h.ny > 0).map((h) => h.y);
   return ys.length ? Math.max(...ys) : 0;
 }
-// (the water's surface under or over a spot, the one nearest to height y (not a barrel's lip over you): its height and how
-// level it is (ny, 1 flat .. 0 vertical); null off the slice. For drawing (surfer.js: the board fitted to the water))
-export function waterNear(x, z, y) {
-  let best = null;
-  for (const h of verticalHits(slice(x), z)) if (h.ny > 0 && (!best || Math.abs(h.y - y) < Math.abs(best.y - y))) best = h;
-  return best;
-}
 function waterNormal(x, z) {
   const d = 0.3, gx = (waterY(x + d, z) - waterY(x - d, z)) / (2 * d), gz = (waterY(x, z + d) - waterY(x, z - d)) / (2 * d);
   return v3.norm([-gx, 1, -gz]);
