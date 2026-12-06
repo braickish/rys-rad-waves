@@ -633,7 +633,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, overTheBack: false,
-    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, drop: false, dropPend: 0, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -1018,8 +1018,14 @@ export function stepRider(r, input, dt) {
     if (r.stepOff) stepStepOff(r, dt);
     return;
   }
+  const p0 = r.mode === 'surf' && r.pos ? r.pos : null;
   if (r.mode === 'surf') stepSurf(r, input, dt);
   else stepAir(r, input, dt);
+  // (how you're really moving on the face, smoothed over a few steps: what you carry if the water lets go, startDrop. The
+  // speed along the face's frame doesn't do: on a lip's underside its 'along the wave' points out to sea, and a drop off
+  // Haleiwa's curl flew 6 m out over the flats)
+  if (p0 && r.mode === 'surf' && dt > 0) { const v = v3.mul(v3.sub(r.pos, p0), 1 / dt), k = 1 - Math.exp(-dt * 30); r.moveVel = r.moveVel ? v3.add(r.moveVel, v3.mul(v3.sub(v, r.moveVel), k)) : v; }
+  else if (r.mode !== 'air') r.moveVel = null;
   r.held = r.mode === 'surf' && WAVE.ridges ? { xs: r.xs, t: r.t, y: surface(r.xs, r.t)[1] } : null; // (holdHeight, next step)
   for (const e of r.events) {
     if ((e.type === 'move' && e.move !== 'bottomTurn') || e.type === 'land') {
@@ -1039,6 +1045,7 @@ export function stepRider(r, input, dt) {
   r.unload = Math.max(0, (r.unload || 0) - dt);
   if (r.events.some((e) => e.type === 'move' && ['snap', 'verticalSnap', 'reentry', 'topTurn', 'lip180', 'slash'].includes(e.move))) r.unload = 0.45;
   // (a vertical snap's pose plays out over ~0.9 s: up over the lip, round, and the compress coming back down)
+  r.dropAgo = (r.dropAgo ?? 9) + dt; // (time since the water let you go: no letting go again straight after landing)
   if (r.vSnap != null) { r.vSnap += dt; if (r.vSnap > 0.9 || r.mode !== 'surf') r.vSnap = null; }
   if (r.laybackT != null) { r.laybackT += dt; if (r.laybackT > 1.0 || r.mode !== 'surf') r.laybackT = null; }
 }
@@ -1082,6 +1089,18 @@ function startCheckTurn(r, combo) {
   r.events.push({ type: 'move', move: 'check', speed: r.speed, combo, xs: r.xs });
 }
 
+// The water letting go (stepSurf, above): off the face where you are, at your speed and heading, falling (stepAir).
+export const RELEASE = { on: true, ny: 0.05, steps: 2, regrab: 0.3 }; // (ny: past vertical by ~3 deg before it counts; steps: in a row)
+function startDrop(r, f) {
+  syncPose(r, f);
+  if (r.moveVel) r.vel = r.moveVel.slice(); // (as you were really moving: stepRider)
+  { const into = v3.dot(r.vel, f.n); if (into < 0) r.vel = v3.sub(r.vel, v3.mul(f.n, into)); } // (none of it into the water: you leave along it or away)
+  r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
+  r.airAxis = [0, 1, 0]; r.airAlong = Math.cos(r.phi) >= 0 ? 1 : -1;
+  r.pos = v3.add(f.P, v3.mul(f.n, 0.02)); // (just off the water, so the first step doesn't meet it again)
+  r.launchSpeed = r.speed; r.drop = true; r.dropPend = 0; r.lipSnap = null; r.bigAir = false;
+  r.events.push({ type: 'drop', speed: r.speed, xs: r.xs, t: r.t });
+}
 function startLipSnap(r, top, target) {
   r.lipSnap = { t: Math.max(r.t, top + TUNE.snapLine), target, time: 0, standing: true };
   lockInput(r);
@@ -1761,6 +1780,24 @@ function stepSurf(r, input, dt) {
     r.t = tByDist(r.xs, r.t, d, P, ptl, Math.abs(d) / 0.3); }
   if (r.t > T.tBottom) r.t = Math.min(r.t, flatsEdge(r.xs)); // ride out onto the flats in front if you don't turn back up, as far as FLATS_REACH x the face
   if (r.lipSnap) r.t += (r.lipSnap.t - r.t) * (1 - Math.exp(-dt * 12)); // the snap holds you just under the lip
+  // The water lets go (the user, 2026-12-05): it only pushes on the board, never pulls. Where the face under you leans past
+  // vertical (an overhang: a pitching lip's underside), gravity draws you off it, and only your speed round the curve presses you
+  // into it (v^2 x its curvature, across the wave). Not enough of that, RELEASE.steps steps running, and the board leaves the
+  // water: you fall under gravity from there and land on the face below (stepAir; a drop, not an air: not scored as one).
+  // Before, the curve held you wherever it went: a vertical snap at the curl rode the throwing lip's underside, the spot
+  // flickering between its layers (Haleiwa, ~5 jolts a snap). Not in the tube (its walls and roof have rules of their own), on
+  // a floater, in a closeout, or within RELEASE.regrab s of landing one.
+  if (RELEASE.on && !r.tube && !r.inBarrel && !r.floater && !r.closeout && !(r.dropAgo < RELEASE.regrab) && r.t < T.tBottom) {
+    const fr = frameAt(r.xs, r.t);
+    if (fr.n[1] < -RELEASE.ny) {
+      const sp = FACE_SPAN.m || 0.4, pace = Math.max(0.05, Math.hypot(fr.Pt[0], fr.Pt[1], fr.Pt[2])), dtc = Math.min(0.8, sp / pace);
+      const Pa = surface(r.xs, r.t - dtc), Pb = surface(r.xs, r.t + dtc);
+      const bend = 2 * ((Pa[0] + Pb[0]) / 2 - fr.P[0]) * fr.n[0] + 2 * ((Pa[1] + Pb[1]) / 2 - fr.P[1]) * fr.n[1] + 2 * ((Pa[2] + Pb[2]) / 2 - fr.P[2]) * fr.n[2];
+      const kappa = bend / (sp * sp), vc = r.speed * Math.sin(r.phi); // (curving toward you +; your speed up or down the face)
+      r.dropPend = vc * vc * Math.max(0, kappa) < G * -fr.n[1] ? (r.dropPend || 0) + 1 : 0;
+      if (r.dropPend >= RELEASE.steps) return startDrop(r, fr);
+    } else r.dropPend = 0;
+  }
 
   // --- floater: riding along the top of the whitewater ---
   // Pivots out of a move point you straight down from the lip (a little
@@ -1979,6 +2016,7 @@ function stepSurf(r, input, dt) {
       // as on Raglan, where the top is the crest: from below it the pop started under the lip.)
       if (WAVE.bar) { let tc = r.t, yc = -1e9; for (let t = 2; t <= r.t; t += 0.02) { const y = surface(r.xs, t)[1]; if (y > yc) { yc = y; tc = t; } } r.t = tc; }
       f = frameAt(r.xs, r.t);
+      r.drop = false;
       r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
       r.airAxis = [0, 1, 0]; // spins in the air turn about straight up, through your middle, the same way as on the face (the user, 2026-11-30: "like you aren't rotating through center": about the face's normal at the lip, ~30 deg off vertical, the board wobbled nose up and down through a spin)
       r.airAlong = cosp >= 0 ? 1 : -1; // (which way along the line the board settles, before any spin)
@@ -2087,6 +2125,7 @@ function stepAir(r, input, dt) {
   // front face, land there.)
   if (!hit) hit = segmentHit(slice(prev[0], 10), prev[2], prev[1], r.pos[2], r.pos[1]);
   if (!hit && r.vel[1] < 0 && !r.overTheBack) hit = segmentHit(sl, r.pos[2], r.pos[1] + 0.5, r.pos[2], r.pos[1]);
+  if (hit && r.drop && hit.ny < 0.05) hit = null; // (falling off a lip: its underside isn't somewhere to land, only water facing up)
   if (hit && r.vel[2] * hit.nz + r.vel[1] * hit.ny < 0) {
     const half = Math.round(r.airSpin / Math.PI);
     const spinErr = Math.abs(r.airSpin - half * Math.PI);
@@ -2124,7 +2163,8 @@ function stepAir(r, input, dt) {
     syncPose(r, frameAt(r.xs, r.t));
     // (a landing pointing down only scores the half-turns you've really done: 135 deg or more counts as a 180)
     const spins = downOK ? Math.floor(Math.abs(r.airSpin) / Math.PI + 0.25) * 180 : Math.abs(half) * 180;
-    r.events.push({ type: 'land', spins, flips, airTime: r.airTime, big: !!r.bigAir, backwards: !!r.fakie }); // (flips: + backflips, - front flips)
+    if (r.drop) { r.drop = false; r.dropAgo = 0; r.events.push({ type: 'dropLand', airTime: r.airTime }); } // (off a lip: landed, not an air)
+    else r.events.push({ type: 'land', spins, flips, airTime: r.airTime, big: !!r.bigAir, backwards: !!r.fakie }); // (flips: + backflips, - front flips)
     r.bigAir = false;
     return;
   }

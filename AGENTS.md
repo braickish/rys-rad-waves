@@ -1031,6 +1031,12 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     (`bottomCarve`) commits at once: full lean, a slightly wider arc (`bottomCarveRadius`), more drive
     (`bottomCarveDrive`). There's no automatic bottom turn: head down
     without turning and you ride out onto the flats and bog down.
+  - The water lets go (rider.js `RELEASE`, `startDrop`; 2026-12-05, the user's idea): it only pushes. On a face leaning past
+    vertical (a lip's underside) your speed round the curve (v^2 x curvature, across the wave) has to press you into it, or
+    after 2 steps you fall off: air mode carrying how you were really moving (`r.moveVel`, none of it into the water),
+    landing only on water facing up, a `drop` / `dropLand` event (not judged as an air). Not in the tube, on a floater or a
+    closeout. Fires on Haleiwa (vertical snaps at the curl: off the throwing lip to mid-face, ~0.45 s) and the hidden
+    hand-built Pipe; never on Raglan, Queens, Pipe, Trestles, Dynamic. Meant to grow into snaps up on a barrelling lip.
   - The face under you is taken across the board's footing (rider.js `FACE_SPAN` 0.4 m either way, a centred chord for
     `frameAt`'s slope up the face; 2026-12-05, the user: vertical snaps on Haleiwa jerky): Haleiwa's wall tucks back in ~4 cm
     for ~30 cm, 0.7-1 m below the top, and its tilt under you swung ~40 deg in a tenth of a second coming down through it.
