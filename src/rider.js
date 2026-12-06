@@ -394,10 +394,22 @@ export function foamAt(xs, t) {
 
 // Surface frame at (xs, t): point, tangents, outward normal, and the unit
 // directions down the line (e1) and up the face (e2).
+// The face's direction up and down the wave at a spot is taken across the board's footing, FACE_SPAN.m either way by real
+// distance (a centred chord), not at a point: a board bridges a kink shorter than itself (the user, 2026-12-05: vertical snaps
+// on Haleiwa jerky; its wall ahead of the curl tucks back in ~4 cm for ~30 cm, 0.7-1 m below the top, the lip thickening over
+// the wall, past vertical by up to 15 deg: coming down through it the face's tilt under you swung ~40 deg in a tenth of a
+// second). On a smooth curve, a barrel's included, a centred chord lies along the curve's own slope, so only kinks shorter
+// than the span are evened out. Pt keeps the curve's own pace (m per unit t) at the spot, its direction the chord's.
+export const FACE_SPAN = { m: 0.4 };
 export function frameAt(xs, t) {
   const h = 0.02, hx = 0.05;
   const P = surface(xs, t);
-  const Pt = v3.mul(v3.sub(surface(xs, t + h), surface(xs, t - h)), 1 / (2 * h));
+  let Pt = v3.mul(v3.sub(surface(xs, t + h), surface(xs, t - h)), 1 / (2 * h));
+  if (FACE_SPAN.m > 0) {
+    const pace = Math.hypot(Pt[0], Pt[1], Pt[2]), dt = Math.min(0.8, FACE_SPAN.m / Math.max(0.05, pace));
+    const ch = v3.sub(surface(xs, t + dt), surface(xs, t - dt)), cl = Math.hypot(ch[0], ch[1], ch[2]);
+    if (cl > 1e-6) Pt = v3.mul(ch, pace / cl);
+  }
   const Px = v3.mul(v3.sub(surface(xs + hx, t), surface(xs - hx, t)), 1 / (2 * hx));
   const n = v3.norm(v3.cross(Pt, Px));
   // e1: level along the wave (the horizontal direction on the face), so a

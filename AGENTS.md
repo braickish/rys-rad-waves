@@ -1031,6 +1031,10 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     (`bottomCarve`) commits at once: full lean, a slightly wider arc (`bottomCarveRadius`), more drive
     (`bottomCarveDrive`). There's no automatic bottom turn: head down
     without turning and you ride out onto the flats and bog down.
+  - The face under you is taken across the board's footing (rider.js `FACE_SPAN` 0.4 m either way, a centred chord for
+    `frameAt`'s slope up the face; 2026-12-05, the user: vertical snaps on Haleiwa jerky): Haleiwa's wall tucks back in ~4 cm
+    for ~30 cm, 0.7-1 m below the top, and its tilt under you swung ~40 deg in a tenth of a second coming down through it.
+    Smooth curves (barrels too) are unchanged; carving, sudden tilts (>8 deg a step) Haleiwa 381 -> 67, Queens 102 -> 13.
   - The flats (every wave, 2026-12-05, the user: you could get too far out): you ride out at most `FLATS_REACH` 1.5x the
     face's height past its bottom (rider.js `flatsEdge`; was a fixed place on each shape, `tFlats`, 1.1-2.9x the face from
     wave to wave, now only the outer limit). Out there the turn's drive fades to none at the edge (`r.flatsOut`, 0 at the
