@@ -483,6 +483,10 @@ function waveRules(r, dt) {
 // further than tFlats. Out there the turn's drive fades to none at the edge (no slope to turn into speed), and the water under the
 // trough, which moves back toward the wave, draws you in toward the face: FLATS_PULL x the face's uprush at the edge (faceFlow).
 export const FLATS_REACH = 1.5, FLATS_PULL = 0.5;
+// (the edge is a cushion, not a wall: from FLATS_CUSHION of the way out, the motion carrying you further out eases off to none at
+// the edge, so you slow and settle there and the pull brings you back; the user, 2026-12-05: a hard stop at the edge was too
+// harsh, you ran into it at full speed and slid along an invisible line)
+export const FLATS_CUSHION = 0.6;
 export function flatsEdge(xs, top = topOfFace(xs)) {
   const T = TUNE, Pb = surface(xs, T.tBottom), H = surface(xs, top)[1] - Pb[1], want = FLATS_REACH * Math.max(0.3, H);
   const out = (t) => { const P = surface(xs, t); return Math.hypot(P[1] - Pb[1], P[2] - Pb[2]); };
@@ -1734,6 +1738,7 @@ function stepSurf(r, input, dt) {
   else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
   r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)
   let rise = r.speed * sinp + faceLift + (r.flatsOut ? FLATS_PULL * faceFlow() * sstep(0, 1, r.flatsOut) : 0); // (out on the flats the trough's water draws you back toward the face)
+  if (rise < 0 && r.flatsOut > FLATS_CUSHION) rise *= 1 - sstep(FLATS_CUSHION, 1, r.flatsOut); // (heading out near the edge: eased off, the cushion)
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.
   if (r.tube && rise > 0) rise *= 1 - (T.tubeClimbDamp || 0) * (0.65 + 0.35 * r.tubeDamp);

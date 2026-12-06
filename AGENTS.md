@@ -1035,7 +1035,8 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     face's height past its bottom (rider.js `flatsEdge`; was a fixed place on each shape, `tFlats`, 1.1-2.9x the face from
     wave to wave, now only the outer limit). Out there the turn's drive fades to none at the edge (`r.flatsOut`, 0 at the
     bottom .. 1 at the edge: no slope to turn into speed), and the trough's water draws you back toward the face
-    (`FLATS_PULL`, half the face's uprush at the edge). A bottom turn at the foot of the face is unchanged; one well out
+    (`FLATS_PULL`, half the face's uprush at the edge). The edge is a cushion, not a wall (the user, 2026-12-05: too harsh):
+    from `FLATS_CUSHION` 0.6 of the way out, motion further out eases off to none at the edge. A bottom turn at the foot of the face is unchanged; one well out
     on the flats costs speed instead of making it.
   - Speed never builds faster than `maxAccel` (~22 mph/s when slow, tapering to `maxAccelFast` of
     that as you get fast), whatever is feeding it, so nothing surges.
