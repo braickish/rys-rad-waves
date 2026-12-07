@@ -206,6 +206,9 @@ export function surferObjects(pose, rider, info, dt) {
     if (pose.airOff) { pose.airOff = v3.mul(pose.airOff, Math.exp(-dt * 8)); if (v3.len(pose.airOff) < 0.002) pose.airOff = null; }
   }
   if (pose.airOff) p = v3.add(p, pose.airOff);
+  // (an air cancelled into the lip's turn, rider.js stepAir: drawn from where you were, easing onto the lip over ~0.1 s)
+  if (rider.drawOff) { pose.drawOff = rider.drawOff; rider.drawOff = null; }
+  if (pose.drawOff) { p = v3.add(p, pose.drawOff); pose.drawOff = v3.mul(pose.drawOff, Math.exp(-dt * 25)); if (v3.len(pose.drawOff) < 0.002) pose.drawOff = null; }
   // A flip in the air (rider.js stepAir airFlip: + a backflip): the board and you turn over end over end, about the board's
   // own crosswise axis (nose up and over backwards for +), held exactly (no smoothing lag while it turns over).
   const flipA = rider.mode === 'air' ? rider.airFlip || 0 : 0;

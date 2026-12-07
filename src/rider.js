@@ -632,8 +632,8 @@ export function createRider() {
     foam: 0, foamTime: 0, pocket: 0,
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
-    tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, overTheBack: false,
-    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, drop: false, dropPend: 0, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
+    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -807,6 +807,10 @@ export const STEP_OFF = { glide: 0.5, kickGlide: 0.3, jumpGlide: 0.15, step: 0.2
 // (Turning right then picks it: a turn swinging the nose up the face is toward the wave, down the face away from it. At the
 // top of the face the board's held level along the line whatever you press, so the turn you're making counts first, then
 // which way the board points.)
+// (turning at the lip: the board turning or you holding a turn (stepSurf, lastTurnInput: your input counts while a move has the
+// board, the fins grip or an assist turns it); how long ago, and which way, whichever was last)
+const turnAgo = (r) => r.time - Math.max(r.lastTurnTime ?? -9, r.lastTurnInput ?? -9);
+const turnDirLast = (r) => ((r.lastTurnInput ?? -9) > (r.lastTurnTime ?? -9) ? r.lastTurnInputDir || 0 : r.lastTurnDir || 0);
 const turningTo = (r) => (r.time - r.lastTurnTime < 0.4 ? r.lastTurnDir * (Math.cos(r.phi) >= 0 ? 1 : -1) : 0); // (+1 toward the wave, -1 away, 0 not turning)
 const intoWave = (r) => { const t = turningTo(r); return t > 0 || (!t && Math.sin(r.phi) > 0.2); };
 function endChoice(r, kind) {
@@ -1089,6 +1093,7 @@ function startCheckTurn(r, combo) {
   r.events.push({ type: 'move', move: 'check', speed: r.speed, combo, xs: r.xs });
 }
 
+export const AIR_GRACE = 0.12; // (s after an air launches that a turn still makes it the lip's turn: stepAir)
 // The water letting go (stepSurf, above): off the face where you are, at your speed and heading, falling (stepAir).
 export const RELEASE = { on: true, ny: 0.05, steps: 2, regrab: 0.3 }; // (ny: past vertical by ~3 deg before it counts; steps: in a row)
 function startDrop(r, f) {
@@ -1233,6 +1238,7 @@ function stepSurf(r, input, dt) {
   // along the wave, the surfer's left is up the face. Nothing depends on
   // which way you're riding, so it can never flip.
   const steer = clamp((input.turn || 0) + (input.tilt || 0), -1, 1);
+  if (steer) { r.lastTurnInput = r.time; r.lastTurnInputDir = Math.sign(steer); } // (you asking to turn, whether or not the board can yet: the lip's turn-or-air check, `turnWindow`)
   // Toward the wall of the wave or away, decided once when a turn starts and kept until you let go (2026-11-18, the
   // user): toward the wall = the swing's first ~25 deg takes the nose further up the face (from straight down
   // either way is toward the wall, from straight up either way away). It used to be re-decided every frame from the
@@ -1852,7 +1858,7 @@ function stepSurf(r, input, dt) {
   // --- the top: what happens depends on where you hit it, and whether you're turning ---
   // Climbing up the whitewater from below: once you're high on it you pop
   // up onto it and float, without needing to reach the very top.
-  const turningNow = r.time - (r.lastTurnTime ?? -9) < T.turnWindow;
+  const turningNow = turnAgo(r) < T.turnWindow;
   // (never in the barrel (the user, 2026-12-01: in Pipe's tube the board pointed up the face yet you slid on along it): behind the
   // curl counts as on the foam, and in the tube you're always behind it, so a moment's climb popped you into a floater, held at
   // that height and carried along whichever way the board pointed. Climbing in the tube is the barrel's own: its roof, tooHigh)
@@ -1880,7 +1886,7 @@ function stepSurf(r, input, dt) {
   // showing and spins round to the right.
   if (ready && !r.tube && !r.floater && !r.assist && !r.lipSnap && !r.slash && r.rideDir >= 0
     && r.t > top && r.t <= snapZoneT(r.xs, top) && sinp > T.snapUp
-    && r.time - (r.lastTurnTime ?? -9) < T.turnWindow && r.lastTurnDir < 0
+    && turnAgo(r) < T.turnWindow && turnDirLast(r) < 0
     && (r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3
       || T.snapIntoLip > 0 && youngLip(r.xs) && foamAt(r.xs, r.t + 0.6) <= 0.65 // (snapIntoLip: a bit into the breaking lip, while it's young)
       || vertSnapOk(r, sinp)
@@ -1907,14 +1913,17 @@ function stepSurf(r, input, dt) {
   // where the lip curls out and down overhead, 2026-12-01)
   const underLip = WAVE.tubeScale && top > airTop + 0.5 && r.t > airTop + 0.5; // (the line the top branch below holds you under, the same)
   const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && !underLip && r.t > airTop && r.t - airTop < 3 && sinp > 0.4
-    && r.time - (r.lastTurnTime ?? -9) >= T.turnWindow && r.vy >= T.airMinRise && r.time - (r.lastBusy ?? -9) >= T.airMoveGap
+    && turnAgo(r) >= T.turnWindow && r.vy >= T.airMinRise && r.time - (r.lastBusy ?? -9) >= T.airMoveGap
     && r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3 && foamAt(r.xs, airTop + 0.6) <= 0.3
     && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed))
     && r.pos[1] + r.heading[1] * T.noseAhead * Math.min(1, WAVE.sizeK || 1) >= surface(r.xs, airTop)[1]; // (the nose's reach in proportion to the wave, up to Raglan's: on a smaller wave the same 0.9 m is more of the face, and built waves launched from three-quarters of the way up it, landing at its foot, out on the flats; the user, 2026-11-30)
   if (!r.tube && !r.floater && !r.assist && !r.lipSnap && (r.t <= top || earlyAir) && sinp > 0) {
     if (!earlyAir) r.t = top;
     const ph = phaseAt(r.xs);
-    const turning = r.time - (r.lastTurnTime ?? -9) < T.turnWindow;
+    // (turning: the board turning, or you holding a turn, in the last `turnWindow` s. Your input counts even while a move has the
+    // board, the fins grip or an assist turns it and the board isn't answering yet: holding a turn into the lip there launched
+    // an air (the user, 2026-12-06: airs when trying to snap / vertical snap))
+    const turning = turnAgo(r) < T.turnWindow;
     // Turning as you meet the lip right where it's breaking is still a snap (Raglan `snapIntoLip`, the user,
     // 2026-11-18: those turns were giving floaters): up to that far behind the curl's edge, with a little more foam.
     const onLip = T.snapIntoLip > 0 && r.rideDir >= 0 && youngLip(r.xs) && r.xs <= T.curlZone[0] + 0.5 && foamAt(r.xs, r.t + 0.6) <= 0.65;
@@ -1955,7 +1964,7 @@ function stepSurf(r, input, dt) {
       //    pointed down the face and forward, away from the whitewater.
       //  - Turning toward the whitewater: only a quick 180, carrying on round
       //    to point straight back down the wave.
-      const towardWhitewater = !autoSnap && (r.lastTurnDir || -1) > 0;
+      const towardWhitewater = !autoSnap && (turnDirLast(r) || -1) > 0;
       let checkTurned = false, vertDone = false;
       // The 180 off the top only comes up out of a bottom turn, right by the
       // curl, or straight out of a roundhouse (then it's a rebound). Anywhere
@@ -2042,6 +2051,7 @@ function stepSurf(r, input, dt) {
         r.vel = [r.speed * cosp - PEEL_SPEED, up, 1.2 * Math.min(1, WAVE.sizeK || 1)];
         r.events.push({ type: 'launch', big, vy: r.vy, since: r.time - (r.lastBusy ?? -9) }); // (vy, since: how fast you were rising, time since the last move)
         r.bigAir = big;
+        r.airGrace = { until: r.time + AIR_GRACE, phi: r.phi, speed: r.speed, cool: r.moveCooldown, t: r.t }; // (a turn straight after: the lip's turn after all, stepAir)
         r.moveCooldown = T.moveGap;
       } else {
         r.vel = [r.speed * cosp - PEEL_SPEED, 1.5 + sinp * 1.5, -2.5]; // up and over, out the back
@@ -2084,6 +2094,31 @@ function stepSurf(r, input, dt) {
 }
 
 function stepAir(r, input, dt) {
+  // A turn started just after an air launched is the turn you were going for at the lip (the user, 2026-12-06: airs when trying
+  // to snap / vertical snap): an air goes as the nose clears the lip, the board's middle still 0.25-0.6 m below it, ~35-60 ms
+  // before it gets there, and only a turn already going counts (`turnWindow`). Within AIR_GRACE s of the launch, turning the
+  // snap's way takes you back onto the lip as you were, turning: the snap or vertical snap. (A spin that way starts after it.)
+  if (r.airGrace) {
+    // (Left/Right only, and only the way a snap turns, the nose down the face away from the whitewater: Up/Down in the air are
+    // flips, and a spin the other way stays a spin)
+    const steer = clamp(input.turn || 0, -1, 0);
+    if (r.time > r.airGrace.until || r.overTheBack) r.airGrace = null;
+    else if (steer) {
+      const g = r.airGrace; r.airGrace = null;
+      // (back onto the face where it's nearest the board, between where you left it and the top: the top line itself sits up to
+      // ~0.8 m back over the crest's round, a jump into the wave)
+      const was = r.pos.slice();
+      const xs = r.pos[0], top = topOfFace(xs), t1 = Math.max(top, g.t + 0.5); let bt = top, bd = Infinity;
+      for (let t = top; t <= t1; t += 0.05) { const P = surface(xs, t), d = Math.hypot(P[1] - r.pos[1], P[2] - r.pos[2]); if (d < bd) { bd = d; bt = t; } }
+      r.mode = 'surf'; r.xs = xs; r.t = bt; r.phi = g.phi; r.speed = g.speed; r.moveCooldown = g.cool;
+      r.airSpin = 0; r.airFlip = 0; r.flipRate = 0; r.bigAir = false; r.lastY = undefined; r.vy = 0;
+      r.lastTurnInput = r.time; r.lastTurnInputDir = Math.sign(steer);
+      syncPose(r, frameAt(r.xs, r.t));
+      r.drawOff = v3.sub(was, r.pos); // (drawn easing from where you were onto the lip, surfer.js: no pop)
+      r.events.push({ type: 'airCancel' });
+      return;
+    }
+  }
   r.airTime += dt;
   const prev = r.pos;
   r.vel = v3.add(r.vel, [0, -G * dt, 0]);

@@ -31,6 +31,7 @@ export function logStep(log, r, dt, curl) {
   for (const e of r.events) {
     if (e.type === 'move') log.moves.push({ kind: e.move, ...at(), combo: !!e.combo, tube: !!e.tube });
     else if (e.type === 'launch') log.launch = { ...at(), big: !!e.big };
+    else if (e.type === 'airCancel') log.launch = null; // (a turn straight after the launch: the lip's turn, not an air; rider.js stepAir)
     else if (e.type === 'land') {
       const L = log.launch || at();
       log.moves.push({ kind: 'air', t: log.time, speed: L.speed, pocket: L.pocket, height: L.height, stalled: !!L.stalled, spins: e.spins || 0, flips: e.flips || 0, big: !!e.big, backwards: !!e.backwards, airTime: e.airTime || 0 });

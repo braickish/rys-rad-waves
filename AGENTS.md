@@ -1031,6 +1031,11 @@ bot's real ride. Not yet: a heat timer, priority / interference, other players.
     (`bottomCarve`) commits at once: full lean, a slightly wider arc (`bottomCarveRadius`), more drive
     (`bottomCarveDrive`). There's no automatic bottom turn: head down
     without turning and you ride out onto the flats and bog down.
+  - Turn or air at the lip (2026-12-06, the user: airs when trying to snap / vertical snap): an air launches as the nose clears
+    the lip (board's middle 0.25-0.6 m below it, ~35-60 ms early) unless you're turning, within `turnWindow` 0.08 s: the board
+    turning or you holding a turn (`lastTurnInput`; counts while a move has the board). A Left/Right turn the snap's way within
+    `AIR_GRACE` 0.12 s of the launch cancels the air (`airCancel`, judging drops it): back onto the face nearest the board,
+    turning, so it snaps there; drawn easing over ~0.1 s (`drawOff`). Up/Down (flips) and spins the other way are untouched.
   - The water lets go (rider.js `RELEASE`, `startDrop`; 2026-12-05, the user's idea): it only pushes. On a face leaning past
     vertical (a lip's underside) your speed round the curve (v^2 x curvature, across the wave) has to press you into it, or
     after 2 steps you fall off: air mode carrying how you were really moving (`r.moveVel`, none of it into the water),
