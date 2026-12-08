@@ -34,11 +34,11 @@ export const FUN = {
   // barrel's end does, a ball of whitewater inside it, from the inside out to the mouth, each spot BARREL_END.delay s after the
   // curl passed it; and the breakers shrink, to endH[0] of themselves by the end of the stretch and endH[1] where it backs off (the user:
   // "getting smaller and backing off because of moving into the channel"; the builder has them grow toward the inside). The
-  // barrel behind collapses BARREL_END.delay s after the curl (wave.js), spitting if it's heavy. A closeout ends past the stretch
-  // with `closeEnd` s of wave breaking all at once as the curl gets there (below: leads only, the curl's own pace untouched; a closing
-  // section's lead with the curl slowed for it lurched the curl at Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
+  // barrel behind collapses BARREL_END.delay s after the curl (wave.js), spitting if it's heavy. A closeout ends with all of the
+  // wave past the stretch breaking at once as the curl gets there, full size (below, closeAt; the curl's own pace untouched: a
+  // closing section with the curl slowed for it lurched the curl at Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
   // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
-  ending: 2.5, endFade: 3, endH: 0.3, closeEnd: 3, closeKeep: 0.4, endClose: 3, endSlow: 0.8, endEase: 1.5, endStop: 0.5, endBall: 25,
+  ending: 2.5, endFade: 3, endH: 0.3, closeEnd: 3, endClose: 3, endSlow: 0.8, endEase: 1.5, endStop: 0.5, endBall: 25,
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -197,22 +197,14 @@ export function funPayload(data) {
     });
   }
   // (a closeout, the builder's Ending or the reef's own (the user, 2026-12-08: "an ending to the wave that breaks from the wave model ...
-  // two options: closeout or shoulder"): past the end of the stretch `closeEnd` s of the wave's pace more of the wave, all of it
-  // breaking at once as the curl gets to the end: each spot's lead (`e`, the builder's clock: wave.js earlyLead) just what puts its
-  // break there. It was only the curl stopping, the wave there standing on unbroken, a countdown saying closeout)
+  // two options: closeout or shoulder"): as the curl gets to the end of the stretch, all of the wave past it breaks at once and
+  // turns to whitewater, at its full size ("it shouldn't lessen its height like the shoulder"): wave.js earlyLead from `closeAt`.
+  // The profile runs on `closeEnd` s of the wave's pace past it at the end's reading. It was only the curl stopping, the wave there
+  // standing on unbroken, a countdown saying closeout)
   let closeAt = null;
   if (data.mode === 'full' && data.end === 'closeout') {
-    const ds = P[1].s - P[0].s, last = P[P.length - 1], end0 = len, v = Math.max(0.5, Math.hypot(last.peel, last.c || 0));
+    const ds = P[1].s - P[0].s, last = P[P.length - 1], end0 = len;
     for (let s = last.s + ds; s <= end0 + FUN.closeEnd * band.pace + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2), k: 0 });
-    // (its far part smaller, to endH of itself by the end: the wave past it stood on at full height, unbroken, a wall beside the
-    // closeout's whitewater)
-    const span = FUN.closeEnd * band.pace, sm = (w) => w * w * (3 - 2 * w);
-    P.forEach((p) => {
-      if (!(p.s > end0)) return;
-      p.e = +Math.max(p.e || 0, (p.s - end0) / v).toFixed(2);
-      const w = sm(Math.min(1, Math.max(0, (p.s - end0 - FUN.closeKeep * span) / ((1 - FUN.closeKeep) * span))));
-      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH) * w)).toFixed(2);
-    });
     len = P[P.length - 1].s; closeAt = end0;
   }
   P.forEach((p) => { p.peel = +p.peel.toFixed(2); });

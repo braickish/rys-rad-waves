@@ -690,7 +690,7 @@ function showRide() {
     const er = row([['shoulder', 'Shoulder'], ['closeout', 'Closeout']].map(([v, label]) => btn(label + (v === reef ? ' (reef)' : ''), en === v, () => { state.ending = v === reef ? null : v; save(); showRide(); })));
     er.insertBefore(Object.assign(document.createElement('span'), { textContent: 'Ending', style: 'font-size:13px;color:var(--dim);width:70px;align-self:center' }), er.firstChild);
     const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px';
-    n.textContent = en === 'closeout' ? 'The inside closes out: a stretch past the end throws all at once. Dive under it or jump off.' : 'The shoulder backs off into the channel, getting smaller. Kick out over the top.';
+    n.textContent = en === 'closeout' ? 'It closes out: the whole rest of the wave throws at once and turns to whitewater. Dive under it or jump off.' : 'The shoulder backs off into the channel, getting smaller. Kick out over the top.';
     el.appendChild(n);
   }
   const go = btn(state.wave && state.wave.waves.length > 1 && cur() ? `DROP IN · ${cur().name}` : 'DROP IN', false, dropIn, 'go'); // (which wave, when there's more than one) go.disabled = !rideStretch();

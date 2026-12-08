@@ -807,6 +807,7 @@ function stepRidges(dt) {
     const h = SCHED_STEP, step = (x) => (Math.floor(x / h + 1e-9) + 1) * h; // (in the schedule's own steps: by whole metres its speed came in steps)
     for (let n = 0; n < 40000 && breaksAtBuilt(step(f)) <= t; n++) f = step(f);
     { const i = step(f) - h, a = breaksAtBuilt(i), b = breaksAtBuilt(i + h); if (b > a && t > a) f = Math.max(f, i + h * Math.min(1, (t - a) / (b - a))); }
+    { const C = WAVE.built?.closeAt; if (C != null && !WAVE.ridges.loop) f = Math.min(f, Math.max(C, RIDE.front)); } // (a closeout's end: the curl stops where it closes out, everything past it breaking at once: earlyLead)
     RIDE.front = Math.max(RIDE.front, f);
     PEEL_SPEED = Math.min(CURL_MAX * Math.sqrt(SIZE), Math.max(0, (RIDE.front - RIDGE.c) / dt));
     RIDGE.c += PEEL_SPEED * dt;
@@ -1010,6 +1011,12 @@ function phaseRaw(xs) {
   } else {
     const den = WAVE.phase.behind + (WAVE.phase.ahead - WAVE.phase.behind) * k;
     s = aheadFloor(xs, behindDist(xs) / den + earlyPhase(xs), den);
+    // (a Fun closeout's end, fun.js closeAt: all of the wave past it breaks at once as the curl gets there, each spot at the
+    // stage the water at the curl is (the user, 2026-12-08: "the remainder of the wave ... needs to turn to whitewater and be a similar
+    // size"); before that it stands up with it. A lead from where it closes (earlyLead) didn't do: ahead of the curl the time to it
+    // and a lead go into phase at different rates, so far spots broke early, and as old whitewater, small)
+    const C = WAVE.built?.closeAt;
+    if (C != null && RIDGE.c + xs > C && !WAVE.ridges.loop) s = Math.max(s, (RIDE.time - curlTime(C)) * WAVE.peelSpeed * Math.sqrt(SIZE) / WAVE.phase.behind);
   }
   if (s > 0 && WAVE.built) s = curtainPhase(xs, s); // (the end of a Fun shoulder ride: the lip's last metres a curtain, below)
   if (s > 0 && WAVE.built) s += barrelEndLead(RIDGE.c + xs, s); // (a barrel's end collapses: below)
