@@ -10,7 +10,7 @@ const acct = new URL('../src/account.js', import.meta.url), was = fs.readFileSyn
 fs.writeFileSync(acct, was.replace(/^const LIVE = true;/m, 'const LIVE = false;')); // (the lock off while this runs; put back below)
 try {
   const b = await openBrowser({ shots: prefix });
-  await b.go(b.base + `?play&wave=${wave}&seed=3&cam=${cam}`);
+  await b.go(b.base + `?play&wave=${wave}&seed=3&cam=${cam}${process.env.PHOTO ? `&photo=${process.env.PHOTO}` : ''}`); // (PHOTO=x,y,z[,lx,ly,lz]: the photo camera placed, main.js)
   await b.waitFor("window.__dbg && window.__dbg.state === 'play' && window.__ffSea", 30000);
   await b.evaluate('window.__hold = true');
   let at = await b.evaluate('window.__ffSea(0)').then((r) => r.time);

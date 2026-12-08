@@ -36,13 +36,20 @@ const reef = {
       sstep(1.25, 1.55, s) * sstep(2.9, 4.1, t) * (1 - sstep(10, 40, -xs) * 0.5), // whitewater behind the barrel (from as the tube collapses), over the top of the bore too (point.js whitewaterTop)
       Math.exp(-(((t - 8.1) / 0.7) ** 2)) * sstep(0.45, 0.75, s) * (1 - sstep(1.7, 2.5, s)) * 0.95, // the lip crashing onto the water
       sstep(13.6, 14.3, t) * sstep(0.9, 1.3, s) * (1 - sstep(3, 6, s)) * 0.55, // where it lands
-      sstep(4.0, 5.2, t) * (1 - sstep(8.6, 9.3, t)) * sstep(0.05, 0.3, s) * (1 - sstep(1.4, 1.8, s)) * 0.9, // the thrown lip: white and frothy across its outside and the curtain
+      // the thrown lip (the user's Pipe sequence, 2026-12-07): see-through teal near the crest, only feathered white there (the
+      // spray blowing back off it), going white as it falls toward its tip and the curtain, and all white once the tube is about
+      // to collapse. (Was white and frothy across its whole outside, 2026-11-16, so from the channel it read as thin white water
+      // and not a thick glassy tongue: from the channel the barrel was a white mound with no opening.)
+      sstep(4.0, 5.2, t) * (1 - sstep(8.6, 9.3, t)) * sstep(0.05, 0.3, s) * (1 - sstep(1.4, 1.8, s))
+        * (0.12 + 0.63 * sstep(5.8, 7.8, t) + (0.9 - 0.12 - 0.63 * sstep(5.8, 7.8, t)) * sstep(0.9, 1.4, s)),
       Math.exp(-(((t - 4.7) / 0.6) ** 2)) * sstep(-0.9, -0.4, s) * (1 - sstep(0.3, 0.6, s)) * 0.35, // feathering along the crest of the wall ahead
     );
   },
   thin: (s, t) => Math.min(1,
     // the lip as it pitches: light glowing through it
     Math.exp(-(((t - 8) / 2.4) ** 2)) * sstep(-0.6, 0.1, s) * (1 - sstep(0.2, 0.6, s)) * 1.1 // (glows while it pitches; once thrown it's white water, not glass)
+    // the thrown lip's thick part near the crest, lit through as in the Pipe sequence (2026-12-07), fading as it whitens
+    + Math.exp(-(((t - 6.0) / 1.2) ** 2)) * sstep(0.1, 0.4, s) * (1 - sstep(0.8, 1.2, s)) * 0.5
     // the wall ahead of the curl: a narrower band just under the crest than the
     // lip's, fading out down the face and toward the shoulder quickly (it used
     // to reach half way down the wall, taller than the lip's glow)

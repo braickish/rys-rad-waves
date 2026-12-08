@@ -1204,6 +1204,9 @@ function updateCamera(dt) {
     const sc = WAVE.scale / 1.75;
     want = [8 * sc, 2.0 * sc, 34 * sc];
     look = [0, 3.0 * sc, 3];
+    // (?photo=x,y,z[,lx,ly,lz]: placed elsewhere, at Pipe's size scale, e.g. down the line from the beach looking back into the
+    // barrel as the user's Pipe sequence was shot, 2026-12-07: ?cam=3&photo=26,6,28,-6,3,2)
+    if (params.has('photo')) { const v = params.get('photo').split(',').map(Number); want = [v[0] * sc, v[1] * sc, v[2] * sc]; if (v.length >= 6) look = [v[3] * sc, v[4] * sc, v[5]]; }
     shot = 'photo';
   } else if (camMode === 4) {
     // Barrel view (testing): in the middle of the tube `?camx=` m behind the curl (default 7, where the barrel camera sits
