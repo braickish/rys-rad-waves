@@ -111,7 +111,7 @@ export function buildLipTable(data = new Float32Array(LIP.count * 12)) {
     // The crest: the highest point of the cross-section's top.
     let best = -1e9;
     for (let t = 3.0; t <= 6.5; t += 0.25) { at(t, b); if (b[1] > best) { best = b[1]; d[1] = b[1]; d[2] = b[2]; } }
-    const plume = WAVE.plume ? WAVE.plume(s) : 0;
+    const plume = WAVE.plume ? WAVE.plume(s, xs) : 0; // (xs: a built wave's by its shape there)
     const impact = WAVE.lipImpact ? WAVE.lipImpact(s, xs) : 0; // (xs: a built wave's by its shape there)
     data.set([a[1], a[2], dy / l, dz / l, (a[1] + c[1]) * 0.5, (a[2] + c[2]) * 0.5, s, white, d[1], d[2], plume, impact], i * 12);
   }

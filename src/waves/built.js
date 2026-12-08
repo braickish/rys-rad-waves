@@ -81,6 +81,9 @@ const wave = {
   // (where the lip lands: whitewater bursting up, as Pipe's, where it barrels; and where a barrel ends, its lip landing right
   // behind the curl as the reef gives out (wave.js barrelEnd), the burst of the barrel collapsing into whitewater)
   lipImpact: (s, xs) => (xs === undefined ? 0 : reef.lipImpact(s) * Math.min(1, Math.max(env.tubeAt(xs), env.barrelEnd(xs)))),
+  // (the offshore plume, spray blowing back off the crest, as Pipe's where it barrels (the user's Pipe sequence, 2026-12-07: spray
+  // off the whole crest). Built waves had none: Pipe lost its plume when it became a built wave, 2026-12-01)
+  plume: (s, xs) => (xs === undefined ? 0 : reef.plume(s) * Math.min(1, env.tubeAt(xs))),
   thin: (s, t) => { const w = env.setTube(env.SHAPE.a); return raglanPlus.thin(s, t) * (1 - w) + (w > 0 ? reef.thin(s, t) * w : 0); },
   tune: {
     ...raglanPlus.tune,

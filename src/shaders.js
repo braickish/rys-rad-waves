@@ -606,7 +606,7 @@ fn respawn(id: u32) -> P {
   if (r0 >= 0.43 && r0 < 0.5) {
     // Offshore plume: spray torn off the top of the wave, rising and blowing
     // back over it (away from the face, so it never fills the tube).
-    let xs = mix(-18.0, 14.0, rnd());
+    let xs = min(mix(-18.0, 14.0, rnd()) * F.fx.y, F.params.x + (F.params.z - 1.0) * F.params.y); // (within the lip table) // (along a stretch in proportion to the wave, F.fx.y: Pipe's built barrel is ~2x the hand-built's)
     let L = lipAt(xs);
     if (rnd() > L[2].z) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
     let pos = vec3f(xs, L[2].x - 0.1 + rnd() * 0.2, L[2].y + 0.2 + rs() * 0.3);
