@@ -637,7 +637,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -746,13 +746,31 @@ let FLOW_BASE = 0;
 export function setFlowBase(v) { FLOW_BASE = v > 0 ? Math.min(1, v) : 0; }
 const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : steep);
 
+// Where you take off (built waves, the builder's Takeoff; the user, 2026-12-07, from a Pipe sequence: standing up at the peak as
+// the face goes vertical, a near free fall with the lip pitching behind you). `shoulder` is the old start (startXs, 3/4 up the
+// face). `peak` and `deep` start at the very top, just ahead of the curl where the wave is about to throw: found by its stage
+// (`phase`, wave.js phaseAt: 0 at the curl, the lip throwing; more negative further ahead, still standing up), so any wave's
+// takeoff is at the same moment of its break whatever its size or pace. Pointed down the face at `phi` (0 along the line, -90
+// straight down). Deep's face goes past vertical as you stand: the water lets go (startDrop) and you free-fall ~0.5 s to the
+// bottom, steering the landing (stepAir, `steer` rad/s); straight down from too deep, the lip lands on you.
+export const TAKEOFF = {
+  peak: { phase: -0.2, height: 0.95, phi: -65 },
+  deep: { phase: -0.09, height: 1.0, phi: -75 },
+  steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
+};
+function takeoffXs(phase) {
+  for (let xs = 0; xs < 40; xs += 0.05) if (phaseAt(xs) <= phase) return xs;
+  return TUNE.startXs ?? 4;
+}
 export function resetRider(r) {
   Object.assign(r, createRider());
   if (TUNE.startXs != null) r.xs = TUNE.startXs; // where this wave drops you in
+  const to = TAKEOFF[TUNE.takeoff];
+  if (to) { r.xs = takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
   // You drop in high, 3/4 of the way up the face (the user, 2026-11-22: as on a real takeoff, the drop's height is what
   // gets you up to speed, so pointing down pays from the start; was a fixed spot, mid-face on Raglan and Queens).
   const top = topOfFace(r.xs);
-  r.t = TUNE.tBottom - (TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
+  r.t = TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
   if (TUNE.energy) r.speed = dropInSpeed(); // (energy pocket: you drop in keeping pace with the curl; the drop adds the rest)
   syncPose(r, frameAt(r.xs, r.t));
 }
@@ -1108,6 +1126,7 @@ function startDrop(r, f) {
   r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
   r.airAxis = [0, 1, 0]; r.airAlong = Math.cos(r.phi) >= 0 ? 1 : -1;
   r.pos = v3.add(f.P, v3.mul(f.n, 0.02)); // (just off the water, so the first step doesn't meet it again)
+  if (r.takeoff && r.time > 1) r.takeoff = false; // (only a drop straight off the takeoff is its free fall)
   r.launchSpeed = r.speed; r.drop = true; r.dropPend = 0; r.lipSnap = null; r.bigAir = false;
   r.events.push({ type: 'drop', speed: r.speed, xs: r.xs, t: r.t });
 }
@@ -2131,6 +2150,22 @@ function stepAir(r, input, dt) {
   if (!r.overTheBack) r.vel[0] = Math.max(r.vel[0], TUNE.airDrift); // the wave carries you along (no drifting back into the whitewater)
   r.pos = v3.add(r.pos, v3.mul(r.vel, dt));
   r.xs = r.pos[0];
+  // (the takeoff's free fall: Left/Right angle the board for the landing, as turning on the face; no spins, no flips, and no
+  // settling toward along the line: the board stays pointed down the face as you stood up on it)
+  // The board's angle across the face is kept as on the face (`phi`, steered as there: + toward along the line) and the board is
+  // drawn pointing that way down the wave below you, pitched down as you fall (the heading the water let go of points down and
+  // back in under an overhanging top: landed as it was, it read as pointing back up the wave). You land on that angle.
+  if (r.takeoff && r.drop) {
+    const st = clamp((input.turn || 0) + (input.tilt || 0), -1, 1);
+    r.phi = clamp(r.phi + st * TAKEOFF.steer * dt, -170 / 57.3, -10 / 57.3);
+    const down = v3.norm([0, -(0.6 + 0.6 * clamp(-r.vel[1] / 6, 0, 1)), 1]); // (down the wave: toward the shore, z+)
+    r.heading = v3.norm(v3.add(v3.mul([1, 0, 0], Math.cos(r.phi)), v3.mul(down, -Math.sin(r.phi))));
+    return airTouch(r, prev);
+  }
+  return airTouch(r, prev, input, dt);
+}
+function airTouch(r, prev, input, dt) {
+  if (input) {
   // Spin with a fresh Left/Right press after takeoff.
   const steer = clamp(input.turn || 0, -1, 1);
   if (!steer) r.spinArmed = true;
@@ -2157,6 +2192,7 @@ function stepAir(r, input, dt) {
   if (TUNE.airLandDown) want = v3.norm(rotate(v3.norm([r.airAlong || 1, r.vel[1] < 0 ? -0.35 : 0.25, 0]), r.airAxis || [0, 0, 1], r.airSpin));
   const kh = 1 - Math.exp(-dt * 3);
   r.heading = v3.norm(v3.add(r.heading, v3.mul(v3.sub(want, r.heading), kh)));
+  }
 
   const sl = slice(r.xs, 10);
   let hit = segmentHit(sl, prev[2], prev[1], r.pos[2], r.pos[1]);
@@ -2192,10 +2228,10 @@ function stepAir(r, input, dt) {
     // backwards for a moment, then it spins back round to forwards.
     const vt = v3.rej(v3.add(r.vel, [PEEL_SPEED, 0, 0]), fl.n);
     const ph1 = Math.atan2(v3.dot(vt, fl.e2), v3.dot(vt, fl.e1));
-    r.phi = downOK ? boardAng : Math.cos(ph1) >= 0 ? -0.35 : Math.PI + 0.35;
+    r.phi = r.takeoff && r.drop ? r.phi : downOK ? boardAng : Math.cos(ph1) >= 0 ? -0.35 : Math.PI + 0.35; // (the takeoff's fall: as you steered it)
     // Backwards = the nose points back along the line, against your travel.
     const noseAlong = v3.dot(r.heading, fl.e1), travelAlong = Math.cos(r.phi);
-    r.fakie = !downOK && noseAlong * travelAlong < 0 && Math.abs(noseAlong) > 0.2 ? { time: 0, spin: 0 } : null;
+    r.fakie = !(r.takeoff && r.drop) && !downOK && noseAlong * travelAlong < 0 && Math.abs(noseAlong) > 0.2 ? { time: 0, spin: 0 } : null;
     r.speed = clamp((r.launchSpeed || r.speed) * 0.92, TUNE.minSpeed, TUNE.maxSpeed); // keep most of your takeoff speed
     // Landing in the whitewater (a big air off the curl drifts back ~2-3 m into it): the foam can't slow you or catch
     // you for `airLandFoamGrace` s while you ride out of it (gone once you're clear). (2026-11-18, the user: loosen up
@@ -2204,7 +2240,7 @@ function stepAir(r, input, dt) {
     syncPose(r, frameAt(r.xs, r.t));
     // (a landing pointing down only scores the half-turns you've really done: 135 deg or more counts as a 180)
     const spins = downOK ? Math.floor(Math.abs(r.airSpin) / Math.PI + 0.25) * 180 : Math.abs(half) * 180;
-    if (r.drop) { r.drop = false; r.dropAgo = 0; r.events.push({ type: 'dropLand', airTime: r.airTime }); } // (off a lip: landed, not an air)
+    if (r.drop) { r.drop = false; r.dropAgo = 0; r.events.push({ type: 'dropLand', airTime: r.airTime, takeoff: r.takeoff }); r.takeoff = false; } // (off a lip: landed, not an air)
     else r.events.push({ type: 'land', spins, flips, airTime: r.airTime, big: !!r.bigAir, backwards: !!r.fakie }); // (flips: + backflips, - front flips)
     r.bigAir = false;
     return;
@@ -2505,7 +2541,7 @@ export function bigAirSpeedAt(xs) {
 }
 
 export function groundSpeed(r) {
-  if (r.mode === 'surf') return r.speed;
+  if (r.mode === 'surf' || (r.mode === 'air' && r.drop && r.takeoff)) return r.speed; // (the takeoff's fall: your board speed, as on the face, not the wave's own movement and the fall added in)
   return v3.len(v3.add(r.vel, [PEEL_SPEED, 0, WAVE_SPEED]));
 }
 

@@ -1564,6 +1564,7 @@ async function main() {
   // doesn't step it too: a headless browser draws far slower than real time and never reached a ride's end)
   window.__placeRider = (xs) => { rider.xs = xs; stepRider(rider, {}, 0); return rider.pos; }; // (tests, test/end-shots.mjs: the surfer held there, so the riding camera looks from where a player was)
   window.__ffSea = (secs) => { for (let i = 0; i < Math.round(secs / STEP); i++) stepSea(STEP); return { time: RIDE.time, c: RIDGE.c }; };
+  window.__ffRide = (secs, input = {}) => { for (let i = 0; i < Math.round(secs / STEP); i++) { stepSea(STEP); stepRider(rider, input, STEP); } return { time: RIDE.time, mode: rider.mode, xs: rider.xs }; }; // (tests, test/takeoff-shots.mjs: the wave and the surfer stepped on together, held)
   function tick(now) {
     perf?.begin(now);
     restoreDrawn(); // (the physics' own position back, before anything steps it)

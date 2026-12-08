@@ -195,7 +195,9 @@ export function surferObjects(pose, rider, info, dt) {
   // through the air, easing back out once you've landed (~0.3 s). Drawing only.
   // The board level in the air (the user, 2026-11-30: its nose came up, "like the stall position"): the heading's own pitch
   // (up off the lip, down coming in, rider.js stepAir) taken out as you leave the water, and back as you land (~0.1 s each way).
-  pose.airLevel = (pose.airLevel || 0) + ((rider.mode === 'air' && !rider.overTheBack ? 1 : 0) - (pose.airLevel || 0)) * (1 - Math.exp(-dt * 14));
+  // (the takeoff's free fall, rider.js TAKEOFF: not an air; the board stays pointed down the wave and you stay in your crouch)
+  const takeoffFall = rider.mode === 'air' && rider.drop && rider.takeoff;
+  pose.airLevel = (pose.airLevel || 0) + ((rider.mode === 'air' && !rider.overTheBack && !takeoffFall ? 1 : 0) - (pose.airLevel || 0)) * (1 - Math.exp(-dt * 14));
   if (pose.airLevel > 0.001) { const lv = v3.rej(f, [0, 1, 0]); if (v3.len(lv) > 0.1) f = v3.norm(lerp3(f, v3.norm(lv), pose.airLevel)); }
   const stMid = (boardShape().stance[0] + boardShape().stance[1]) / 2; // (your middle along the board, m from its middle: behind it)
   if (rider.mode === 'air' && !rider.overTheBack) {
@@ -240,9 +242,12 @@ export function surferObjects(pose, rider, info, dt) {
   const W = v3.mul(T, fs); // (toward the wave, across the board)
 
   // Air phases (see the air pose below).
-  const flying = rider.mode === 'air' && !rider.overTheBack;
+  const flying = rider.mode === 'air' && !rider.overTheBack && !takeoffFall;
   if (flying && !pose.airVy0) pose.airVy0 = Math.max(1, rider.vel[1]);
   if (!flying && pose.airVy0) { pose.airVy0 = 0; if (rider.mode === 'surf') pose.landAge = 0; }
+  if (pose.wasFall && !takeoffFall && rider.mode === 'surf') pose.landAge = 0; // (landing the takeoff's fall: the same absorb as an air's)
+  pose.wasFall = takeoffFall;
+  pose.fallW = (pose.fallW || 0) + ((takeoffFall ? 1 : 0) - (pose.fallW || 0)) * (1 - Math.exp(-dt * 12)); // (the fall's crouch, eased in and out)
   pose.landAge = (pose.landAge ?? 9) + dt;
   const sAir = flying ? rider.vel[1] / pose.airVy0 : 0;
   const aStretch = flying ? sstepS(0.4, 0.8, sAir) : 0;
@@ -358,6 +363,7 @@ export function surferObjects(pose, rider, info, dt) {
     kneeT += (0.22 - kneeT) * aStretch;
   }
   if (aLand > 0.01) kneeT += (0.95 - kneeT) * aLand;
+  if (pose.fallW > 0.01) kneeT += (0.85 - kneeT) * pose.fallW; // (the takeoff's fall: crouched low over the board, as in the Pipe sequence)
   if (vsUp > 0.01) kneeT = Math.max(kneeT, 0.6 * vsUp); // (low, weight on the back foot: vertical-snap-3)
   // (backside bottom turn: sunk down low on the heels, so the front hand reaches the water: backside-2; the wind-up as of
   // the last frame, set below)
@@ -685,6 +691,12 @@ export function surferObjects(pose, rider, info, dt) {
       handBack = lerp3(handBack, rail(mid, true), aGrab);
       handFront = lerp3(handFront, rail(st[1] + 0.12, false), aGrab);
     }
+  }
+  // (the takeoff's fall: the back hand down to the toe rail between the feet, the front arm out ahead for balance)
+  if (pose.fallW > 0.01) {
+    const rail = add(B, v3.mul(bf, mid), v3.mul(Tb, 0.2), v3.mul(ub, 0.02));
+    handBack = lerp3(handBack, rail, 0.8 * pose.fallW);
+    handFront = lerp3(handFront, add(shFront, v3.mul(across, 0.5), v3.mul(bodyUp, 0.05), v3.mul(chest, 0.15)), pose.fallW);
   }
   if (tuck > 0) {
     // arms wrapped round the shins

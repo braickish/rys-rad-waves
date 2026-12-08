@@ -27,7 +27,7 @@ const COL = { yellow: [255, 212, 38], pink: [255, 61, 139], red: '#ff4b4b' };
 // ones; on the research site's shallow shelf a big swell closed out across the bay. The beach break keeps the gentle shelf.)
 const reefCoast = () => Object.assign(defaultCoast(), { deep: true });
 const state = { blocks: dynamicPreset(), coast: reefCoast(), sel: null, swell: { H: 1.6, T: 15, dir: 0 }, grid: null, rays: null, wave: null, dirty: true, ms: 0,
-  loop: { on: false, side: 'right', a: null, b: null, info: null }, hover: null, board: 'shortboard', pick: 0, water: 66, fun: true, scale: 1, edges: 'sharp' }; // (edges: the reef pieces' edges, sharp or soft, the user, 2026-11-24: a global setting, sharp by default; kept across presets) // (fun / scale: the surfable-waves plan step 1, 2026-11-24: Fun or Real, and a size override on the wave the swell makes) // (water: its temperature, °F: what the surfer wears, looks only) // (pick: which wave, when the design makes more than one (plan step 8))
+  loop: { on: false, side: 'right', a: null, b: null, info: null }, hover: null, board: 'shortboard', takeoff: 'shoulder', pick: 0, water: 66, fun: true, scale: 1, edges: 'sharp' }; // (edges: the reef pieces' edges, sharp or soft, the user, 2026-11-24: a global setting, sharp by default; kept across presets) // (fun / scale: the surfable-waves plan step 1, 2026-11-24: Fun or Real, and a size override on the wave the swell makes) // (water: its temperature, °F: what the surfer wears, looks only) // (pick: which wave, when the design makes more than one (plan step 8))
 // The wave you're looking at and would ride: one of the design's waves (rays.js analyse: A the main one, then other peaks and
 // waves that reform inside).
 const cur = () => (state.wave ? state.wave.waves[state.pick] || state.wave.waves[0] : null);
@@ -71,7 +71,7 @@ function recompute() {
 // Keep the loop on the ride as the wave changes (a new stretch if it has none, or it no longer fits).
 // The design is remembered (in this browser) so coming back from riding it finds it as you left it.
 const SAVE_KEY = 'rys-rad-waves-builder';
-const designOf = () => ({ blocks: state.blocks, coast: state.coast, swell: state.swell, board: state.board, water: state.water, fun: state.fun, scale: state.scale, edges: state.edges, pick: state.pick, pickKey: state.pickKey, loop: { on: state.loop.on, side: state.loop.side, a: state.loop.a, b: state.loop.b }});
+const designOf = () => ({ blocks: state.blocks, coast: state.coast, swell: state.swell, board: state.board, takeoff: state.takeoff, water: state.water, fun: state.fun, scale: state.scale, edges: state.edges, pick: state.pick, pickKey: state.pickKey, loop: { on: state.loop.on, side: state.loop.side, a: state.loop.a, b: state.loop.b }});
 function save() {
   if (state.view) return; // (viewing a listed wave's reef: your own design in this browser stays as it was)
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(designOf())); } catch {}
@@ -80,7 +80,7 @@ function save() {
 // (a design as save() keeps it, from this browser or a cloud break: accounts plan task 7)
 function applyDesign(j) {
   if (!j || !Array.isArray(j.blocks)) return false;
-  state.blocks = j.blocks; if (j.coast && Array.isArray(j.coast.pts)) state.coast = extendCoast(j.coast); if (j.board) state.board = j.board; if (Number.isFinite(j.water)) state.water = j.water; if (typeof j.fun === 'boolean') state.fun = j.fun; if (Number.isFinite(j.scale)) state.scale = j.scale; if (j.edges === 'soft' || j.edges === 'sharp') state.edges = j.edges; if (j.pick) state.pick = j.pick; if (j.pickKey) state.pickKey = j.pickKey; Object.assign(state.swell, j.swell || {}); Object.assign(state.loop, j.loop || {});
+  state.blocks = j.blocks; if (j.coast && Array.isArray(j.coast.pts)) state.coast = extendCoast(j.coast); if (j.board) state.board = j.board; if (['shoulder', 'peak', 'deep'].includes(j.takeoff)) state.takeoff = j.takeoff; if (Number.isFinite(j.water)) state.water = j.water; if (typeof j.fun === 'boolean') state.fun = j.fun; if (Number.isFinite(j.scale)) state.scale = j.scale; if (j.edges === 'soft' || j.edges === 'sharp') state.edges = j.edges; if (j.pick) state.pick = j.pick; if (j.pickKey) state.pickKey = j.pickKey; Object.assign(state.swell, j.swell || {}); Object.assign(state.loop, j.loop || {});
   return true;
 }
 function restore() {
@@ -620,7 +620,7 @@ function ridePayload() { // (what DROP IN hands the game, or null: also saved wi
   if (state.dirty) recompute();
   clearTimeout(refineTimer); refine(); // (the wave you ride is always the refined one)
   const L = state.loop, st = rideStretch(); if (!st) return null;
-  return { ...wavePayload(cur()[L.side], L.side, L.on ? 'loop' : 'full', st.a, st.b, state.swell, state.board), water: state.water, fun: state.fun, scale: state.scale }; // (the water's temperature: the outfit; Fun / Real and the size override: the surfable-waves plan)
+  return { ...wavePayload(cur()[L.side], L.side, L.on ? 'loop' : 'full', st.a, st.b, state.swell, state.board), takeoff: state.takeoff, water: state.water, fun: state.fun, scale: state.scale }; // (takeoff: where you take off, rider.js TAKEOFF) (the water's temperature: the outfit; Fun / Real and the size override: the surfable-waves plan)
 }
 async function dropIn() {
   const data = ridePayload(); if (!data) return;
@@ -672,6 +672,13 @@ function showRide() {
   const br = row([btn('Shortboard', state.board === 'shortboard', () => { state.board = 'shortboard'; save(); showRide(); }), btn('Gun', state.board === 'gun', () => { state.board = 'gun'; save(); showRide(); })]);
   br.insertBefore(Object.assign(document.createElement('span'), { textContent: 'Board', style: 'font-size:13px;color:var(--dim);width:70px;align-self:center' }), br.firstChild);
   if (big && state.board !== 'gun') { const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px'; n.textContent = `These are ~${ft(side.H * state.scale)} ft waves: a gun holds the speed they need.`; el.appendChild(n); }
+  // where you take off (the user, 2026-12-07, from a Pipe sequence): on the open face ahead of the curl as before, at the peak as it
+  // stands up, or deep, under the lip as it pitches: a free fall to the bottom (rider.js TAKEOFF)
+  const tk = row([['shoulder', 'Shoulder'], ['peak', 'Peak'], ['deep', 'Deep']].map(([v, label]) => btn(label, state.takeoff === v, () => { state.takeoff = v; save(); showRide(); })));
+  tk.insertBefore(Object.assign(document.createElement('span'), { textContent: 'Takeoff', style: 'font-size:13px;color:var(--dim);width:70px;align-self:center' }), tk.firstChild);
+  { const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px';
+    n.textContent = { shoulder: 'Drop in on the open face, a little ahead of the curl.', peak: 'Stand up at the peak as it goes steep, right ahead of the curl.', deep: 'Stand up under the lip as it pitches: a free fall to the bottom. Steer the fall to make it.' }[state.takeoff];
+    el.appendChild(n); }
   const go = btn(state.wave && state.wave.waves.length > 1 && cur() ? `DROP IN · ${cur().name}` : 'DROP IN', false, dropIn, 'go'); // (which wave, when there's more than one) go.disabled = !rideStretch();
   const r = row([go]); r.style.marginTop = '12px';
 }

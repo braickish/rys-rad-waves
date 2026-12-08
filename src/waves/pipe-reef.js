@@ -16,7 +16,8 @@ const wave = createBuiltWave({ id: 'reef', name: 'Pipe' });
 // (built.js applyBuilt). Was x1.6 (~3.5 m, Wikipedia's "average wave is 9 feet (3 m), but it can be as tall as 20"); the user,
 // 2026-12-01: it looked slow, the curl at 12-22 mph against the hand-built's 25: up the size)
 export const PIPE_SCALE = 2.4; // (2026-12-01: a touch smaller, was 2.6)
-wave.applyBuilt({ ...RIDE, scale: PIPE_SCALE });
+// (takeoff: deep, at the peak as it pitches: the user, 2026-12-07, from a Pipe sequence; rider.js TAKEOFF)
+wave.applyBuilt({ ...RIDE, scale: PIPE_SCALE, takeoff: 'deep' });
 Object.assign(wave, {
   green: 0, pipe: 1, rippleK: hand.rippleK, board: hand.board, // (pipe: its water from photos, shaders.js W.pipe) // (clear North Shore blue, not Raglan's green; Pipe's ripples and its 6'6")
   judgeK: hand.sizeK, // (the judges' sense of its size as the hand-built Pipe had it: a contest wave's scores carry on)
