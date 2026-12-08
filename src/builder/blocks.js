@@ -199,7 +199,7 @@ export const PIPELINE = {
   swell: { H: 1.8, T: 17, dir: 0 }, // (a classic First Reef day: a long-period NW swell)
   reefs: [
     // { x' of the peak's apex, y', size, depth, slope (the peak's), left arm { angle, length, slope }, right arm, back }
-    { x: 1160, y: 420, size: 1, depth: 0.7, slope: '1:10', left: { angle: 45, length: 223, slope: '1:1' }, right: { angle: 60, length: 212, slope: '1:10' } },
+    { x: 1160, y: 420, size: 1, depth: 0.7, slope: '1:5', left: { angle: 45, length: 223, slope: '1:1' }, right: { angle: 60, length: 212, slope: '1:10' } },
     { x: 1110, y: 540, size: 1.5, depth: 1.2, back: 'lagoon' },
     { x: 970, y: 540, size: 2.5, depth: 1.2, back: 'lagoon' },
   ],

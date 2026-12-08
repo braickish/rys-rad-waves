@@ -8,7 +8,7 @@ const acct = new URL('../src/account.js', import.meta.url), was = fs.readFileSyn
 fs.writeFileSync(acct, was.replace(/^const LIVE = true;/m, 'const LIVE = false;')); // (the Wave Pass lock off while this runs, as test/end-shots.mjs)
 try {
   const b = await openBrowser({ shots: prefix });
-  await b.go(b.base + `?play&wave=${wave}&seed=3&cam=${cam}`);
+  await b.go(b.base + `?play&wave=${wave}&seed=3&cam=${cam}${process.env.PHOTO ? `&photo=${process.env.PHOTO}` : ''}`);
   await b.waitFor("window.__dbg && window.__dbg.state === 'play' && window.__ffRide", 30000);
   await b.evaluate('window.__hold = true');
   let at = 0;

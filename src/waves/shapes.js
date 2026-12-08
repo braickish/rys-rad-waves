@@ -110,6 +110,8 @@ export function matchTs(kf, w = 2.6) {
 // (behind a collapsed tube the foam apron is this size: the full one (0.15 H deep, 1.8 H out) lifted the flats behind the curl
 // 0.25-0.5 m out to ~12 m from the whitewater where in front of the curl they're at sea level; the user, 2026-11-25)
 const TUBE_APRON = 0.35;
+// (the burst as the tube collapses: the front half way, raised by BURST x H, by point (4 the crest .. 7 down the front))
+const BURST = 0.22, BURST_W = [0, 0, 0, 0, 0.3, 0.8, 1, 0.7];
 export function withBore(kf, { from, sOf, collapse, ts: tsOver }) {
   const head = kf.filter((k) => k.s <= from), last = head[head.length - 1];
   const H = Math.max(...last.p.map((q) => q[1])), zc = last.p[4][0], out = [...head];
@@ -127,13 +129,23 @@ export function withBore(kf, { from, sOf, collapse, ts: tsOver }) {
     // closing tube's to the wall's toe, ahead of the tip. Closed onto the tip with the rest, it lifted the flats from the
     // drawdown (~-0.5) to above sea level for a moment and back down to the toe: a shelf of water out in front of the
     // whitewater behind the curl; the user, 2026-11-25)
+    // (2026-12-07, the user, from cross-sections of Pipe's collapse: "shouldn't the face stay more where it was (the surface you
+    // ride on) instead of being pushed out". Half way, the tube's inside closed onto the tip dragged the face ~2 m out to where
+    // the lip landed and left a small curl standing in front of the wave. Now the tube fills: the face and the water in front of
+    // it (12-14) stay where they were, the roof (11) comes down onto the face and the inside of the curtain (9-10) goes with
+    // the curtain, so the cavity closes from the top; the front (4-7) stands up over it as the whitewater bursts, BURST x H
+    // above the halfway height, highest out over the tube (the user's sketch: a white dome above the crest, down to where the
+    // lip landed). Then the whitewater wall as before, its base where the lip landed.)
     const tip = [last.p[8][0], Math.max(last.p[8][1], 0.04 * H)];
+    const half = (q, i) => [(q[0] + wall.p[i][0]) / 2, (q[1] + wall.p[i][1]) / 2];
+    const h7 = half(last.p[7], 7), d7 = [h7[0] - last.p[7][0], h7[1] - last.p[7][1]];
     const mid = { s: (from + collapse) / 2, p: last.p.map((q, i) => {
       if (i < 2 || i === 15) return q;
-      if (i <= 7) return [(q[0] + wall.p[i][0]) / 2, (q[1] + wall.p[i][1]) / 2];
+      if (i <= 7) { const m = half(q, i); return [m[0], m[1] + BURST * H * (BURST_W[i] || 0)]; }
       if (i === 8) return tip;
-      if (i === 14) return [Math.max(tip[0] + 0.25 * H, (q[0] + wall.p[i][0]) / 2), (q[1] + wall.p[i][1]) / 2];
-      const f = 0.12 * (i - 8) / 6; return [tip[0] + (wall.p[i][0] - tip[0]) * f, tip[1] + (wall.p[i][1] - tip[1]) * f];
+      if (i === 9 || i === 10) return [q[0] + d7[0], q[1] + d7[1] + BURST * H * BURST_W[7] * 0.5];
+      if (i === 11) { const f = last.p[12]; return [q[0] + (f[0] - q[0]) * 0.7, q[1] + (f[1] - q[1]) * 0.7]; }
+      return q; // (12-14: the face and the trough in front of it)
     }) };
     out.push(mid, wall);
   }

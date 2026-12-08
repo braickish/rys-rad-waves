@@ -167,7 +167,12 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let ball = select(1.0, slices[i * 3u + 2u].z, slices[i * 3u + 2u].z > 0.0); // (a barrel end's ball: taller only, wave.js ballFor)
   let szy = mix(sz * ball, 1.0, smoothstep(13.0, 14.0, tc));
   let lz = slices[i * 3u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
-  return vec3f(sl.x, e.y * W.scale * szy, e.x * W.scale * sz * kz);
+  let z0 = e.x * W.scale * sz; // (lr: wave.js LEAN_REACH, the lean about the crest within it, the flats beyond just moved with it: widened
+  // all the way out, the column next to the unscaled edge folded back over it, a sliver across the sky)
+  // (then back to nothing over the next 1.5 reaches: wave.js leanReach)
+  let lr = 10.0 * W.scale * sz; let u = abs(z0) / lr;
+  let share = sign(z0) * select(max(0.0, 1.0 - (u - 1.0) / 1.5), u, u <= 1.0);
+  return vec3f(sl.x, e.y * W.scale * szy, z0 + (kz - 1.0) * lr * share);
 }
 
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {

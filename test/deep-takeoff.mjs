@@ -1,8 +1,10 @@
-// The takeoff (rider.js TAKEOFF; the user, 2026-12-07, from a Pipe sequence: standing up at the peak as it goes vertical, a near
-// free fall with the lip pitching behind you, then rail set and into the barrel). Pipe takes off deep: you start at the very top
-// just ahead of the curl, the water lets go and you free-fall to the bottom. Steering in the fall angles the landing; no spins or
-// flips there. Each line: what the player does over the first second, then how the ride goes for 3 s.
-//   node test/takeoff.mjs [wave=reef]
+// The takeoff (rider.js TAKEOFF; the user, 2026-12-07, from a Pipe sequence and a photo: catch it before it kicks over, ~2 s
+// before the peak throws, on a face that isn't vertical yet). Pipe takes off deep: the ride starts wave.js TAKEOFF_LEAD s before
+// the peak breaks (PEAK_WIDTH m of it at once), just along from where it will throw, high on the face as it stands up. Ride down
+// as it steepens and you're in; hang at the top until it throws and the face goes vertical under you: the water lets go and you
+// free-fall to the bottom (steering the landing, no spins or flips). Each line: what the player does, then how the ride goes
+// for 3.5 s.
+//   node test/deep-takeoff.mjs [wave=reef]
 import * as W from '../src/wave.js';
 import * as R from '../src/rider.js';
 import * as S from '../src/sea.js';
@@ -11,54 +13,59 @@ let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 const dt = 1 / 120, wave = process.argv[2] || 'reef';
 const d = () => W.waveDir(); // (main.js hands the keys over turned by the wave's direction)
+const lead = W.TAKEOFF_LEAD.deep;
 const plays = {
   'no input': () => ({}),
-  'angle along the line in the fall': (t) => (t < 0.3 ? { turn: d() } : {}),
-  'angle back toward the curl in the fall': (t) => (t < 0.3 ? { turn: -d() } : {}),
-  'straight down, bottom turn on landing': (t) => (t > 0.6 && t < 1.1 ? { turn: d() } : {}),
-  'angled a little, then trim along': (t) => (t < 0.15 || (t > 0.6 && t < 0.9) ? { turn: d() } : {}),
+  'straight down, bottom turn': (t) => (t > lead - 0.6 && t < lead ? { turn: d() } : {}),
+  'angled a little, then trim along': (t) => (t < 0.15 || (t > lead - 0.6 && t < lead - 0.3) ? { turn: d() } : {}),
+  'hang at the top until it throws (late)': (t) => (t < lead + 0.1 ? { aim: [d(), 0.9] } : {}),
 };
+const makes = ['no input', 'straight down, bottom turn', 'angled a little, then trim along'];
 function ride(play) {
   R.useWave(wave); S.seedSea(3); S.nextWave();
   const r = R.createRider(); R.resetRider(r); r.events = [];
-  const start = { xs: r.xs, h: r.height, phase: W.phaseAt(r.xs), phi: r.phi * 57.3 };
+  const start = { xs: r.xs, phase: W.phaseAt(r.xs), time: W.RIDE.time, phi: r.phi * 57.3 };
   const out = { start, drop: null, land: null, flips: 0, spins: 0, wipe: null, end: null };
-  for (let i = 0; i < 3 / dt; i++) {
+  for (let i = 0; i < (lead + 3.5) / dt; i++) {
     const t = i * dt;
     S.stepSea(dt); R.stepRider(r, play(t), dt);
     out.flips = Math.max(out.flips, Math.abs(r.airFlip || 0)); out.spins = Math.max(out.spins, Math.abs(r.airSpin || 0));
     for (const e of r.events.splice(0)) {
-      if (e.type === 'drop' && !out.drop) out.drop = t;
+      if (e.type === 'drop' && out.drop == null) out.drop = t;
       if (e.type === 'dropLand' && !out.land) out.land = { t, takeoff: e.takeoff, airTime: e.airTime, phi: r.phi * 57.3 };
     }
-    if (r.mode === 'wipe') { out.wipe = `${r.wipeReason} @${t.toFixed(2)}s`; break; }
+    if (r.mode === 'wipe') { out.wipe = `${r.wipeReason} @${(t - lead).toFixed(2)}s from the break`; break; }
   }
   out.end = { mode: r.mode, xs: r.xs, speed: r.speed * 2.237, tube: !!r.tube };
   return out;
 }
-let made = 0;
+const res = {};
 for (const [name, play] of Object.entries(plays)) {
-  const o = ride(play), s = o.start;
-  if (name === 'no input') console.log(`start: ${s.xs.toFixed(2)} m ahead of the curl (stage ${s.phase.toFixed(2)}), heading ${s.phi.toFixed(0)} deg`);
-  console.log(`${name.padEnd(44)} drop ${o.drop?.toFixed(2) ?? '-'}s, land ${o.land ? `${o.land.t.toFixed(2)}s (${o.land.airTime.toFixed(2)}s falling, riding ${o.land.phi.toFixed(0)} deg)` : '-'}`
+  const o = (res[name] = ride(play)), s = o.start;
+  if (name === 'no input') console.log(`start: ${s.time.toFixed(2)} s from the break, ${s.xs.toFixed(2)} m along from the curl (stage ${s.phase.toFixed(2)}), heading ${s.phi.toFixed(0)} deg`);
+  console.log(`${name.padEnd(40)} ${o.drop != null ? `let go ${(o.drop - lead).toFixed(2)}s from the break, landed ${o.land ? `after ${o.land.airTime.toFixed(2)}s, riding ${o.land.phi.toFixed(0)} deg` : '-'}` : 'rode down the face'}`
     + ` -> ${o.wipe ? 'WIPE ' + o.wipe : `${o.end.mode}${o.end.tube ? ' (in the tube)' : ''} at ${o.end.xs.toFixed(1)} m, ${o.end.speed.toFixed(0)} mph`}`);
-  if (!o.wipe) made++;
-  if (wave === 'reef') {
-    check(o.drop != null && o.drop < 0.3, '  the water lets go straight away: a free fall');
-    check(o.land && o.land.takeoff && o.land.airTime > 0.25, '  ... landed at the bottom (the takeoff drop)');
-    check(o.flips < 0.05 && o.spins < 0.05, '  no flips or spins in the fall');
-  }
+  check(o.flips < 0.05 && o.spins < 0.05, '  no flips or spins');
 }
-check(made >= 3, `most takeoffs are makeable (${made} of ${Object.keys(plays).length})`);
+if (wave === 'reef') {
+  const s = res['no input'].start;
+  check(s.time <= -0.5, `the ride starts before the peak breaks (${s.time.toFixed(2)} s)`);
+  check(s.phase <= -0.5, `... on a face still standing up, not about to throw (stage ${s.phase.toFixed(2)})`);
+  const made = makes.filter((n) => !res[n].wipe);
+  check(made.length >= 2, `committing to the drop makes it (${made.length} of ${makes.length})`);
+  check(makes.every((n) => res[n].drop == null || res[n].drop > lead - 0.3), '... riding down the face, no free fall early on');
+  const late = res['hang at the top until it throws (late)'];
+  check(!!late.wipe, `late: hanging at the top it takes you (${late.wipe || 'made it'})`);
+}
 // A ride from the builder carries its Takeoff (ridePayload's `takeoff`): your break takes off where you picked; without it, as before.
 {
   const { applyBuilt } = await import('../src/waves/built.js');
   const { RIDE: pipeRide } = await import('../src/waves/pipe-ride.js');
-  const startOf = (takeoff) => { applyBuilt({ ...pipeRide, scale: 1, ...(takeoff ? { takeoff } : {}) }); R.useWave('built'); S.seedSea(3); S.nextWave(); const r = R.createRider(); R.resetRider(r); return { t: R.TUNE.takeoff, phase: W.phaseAt(r.xs), h: r.height ?? 0 }; };
+  const startOf = (takeoff) => { applyBuilt({ ...pipeRide, scale: 1, ...(takeoff ? { takeoff } : {}) }); R.useWave('built'); S.seedSea(3); S.nextWave(); const r = R.createRider(); R.resetRider(r); return { t: R.TUNE.takeoff, phase: W.phaseAt(r.xs), time: W.RIDE.time }; };
   const sh = startOf(null), pk = startOf('peak'), dp = startOf('deep');
-  console.log(`your break: shoulder stage ${sh.phase.toFixed(2)} height ${sh.h.toFixed(2)}, peak ${pk.phase.toFixed(2)} / ${pk.h.toFixed(2)}, deep ${dp.phase.toFixed(2)} / ${dp.h.toFixed(2)}`);
+  console.log(`your break: shoulder stage ${sh.phase.toFixed(2)} at ${sh.time} s, peak ${pk.phase.toFixed(2)} at ${pk.time} s, deep ${dp.phase.toFixed(2)} at ${dp.time} s`);
   check(sh.t === 'shoulder' && pk.t === 'peak' && dp.t === 'deep', 'your break takes off as the builder says (shoulder without it)');
-  check(sh.phase < pk.phase && pk.phase < dp.phase && dp.phase < 0, '... deep closest to the curl, then the peak, then the shoulder');
+  check(sh.time === 0 && pk.time === 0 && dp.time === -lead && pk.phase < 0 && pk.phase > sh.phase, '... deep before the peak breaks, peak at its top as it throws, the shoulder further along');
 }
 for (const w of ['point', 'queens', 'haleiwa']) { R.useWave(w); check((R.TUNE.takeoff || 'shoulder') === 'shoulder', `${w}: takes off on the shoulder as before`); }
 console.log(fails ? `\n${fails} failed` : '\nall ok');

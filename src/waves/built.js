@@ -128,7 +128,19 @@ function applyBuilt(data) {
   // ~12% here). From the reef's own breaker height, at the swell the builder ran (scale 1))
   if (data.profile[0]?.a0 != null) { const un = data.scaleApplied || 1; data = { ...data, profile: data.profile.map((q) => ({ ...q, bk: breakerK(q.xi, q.H / un, data.swell) })) }; }
   // Fun (the surfable-waves plan, src/builder/fun.js): the wave's extremes tamed, its character kept; Real as the reef makes it
+  const raw = data.profile; // (the reef's breakers, before Fun: hk below)
   data = funPayload(data);
+  // (hk: the incoming wave is a share of the reef's own breaker there, but Fun evens the breakers out (Pipe's inside raised from 68%
+  // to 76% of its peak's), and the wall ahead drawn on Fun's sizes stood that much taller far down the line (the user, 2026-12-07:
+  // the shoulder "drops and then gets bigger"). hk = the raw breaker over Fun's, against the ride's middle one: the wave you ride
+  // is Fun's size; the wall ahead keeps the reef's proportions. Past the reef's last point, the last point's (Fun tapers its run-on
+  // past there while the raw stays: their ratio grew 3x and the wall stood back up to the cap 120 m down the line))
+  if (data.profile[0]?.a0 != null && raw.every((q) => q.H > 0)) {
+    const rawAt = (s) => { let r = raw[0]; for (const q of raw) if (q.s <= s + 1e-6) r = q; return r.H; };
+    const sEnd = raw[raw.length - 1].s, kAt = (q) => (q.H > 0 ? rawAt(q.s) / q.H : NaN), last = data.profile.filter((q) => q.s <= sEnd + 1e-6).pop();
+    const k = data.profile.map((q) => (q.s > sEnd + 1e-6 && last ? kAt(last) : kAt(q))), m = k.filter(isFinite).sort((a, b) => a - b)[Math.floor(k.filter(isFinite).length / 2)];
+    data = { ...data, profile: data.profile.map((q, i) => ({ ...q, hk: isFinite(k[i]) && m > 0 ? k[i] / m : 1 })) };
+  }
   // Size, with no cap (the user, 2026-11-22): k = the breakers' height against Raglan's (its ~3.5 m face at scale 1.25 is a
   // ~3.5 m breaker). The cross-section scales by k and so does everything measured along the wave or across the pocket, as
   // Pipe's ?size does (reef.js sized): how fast the shape changes along the wave (phase), the pocket's reach, the foam drawn

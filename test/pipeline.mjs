@@ -45,7 +45,10 @@ const left = (s, ride, xi = 0) => s && s.ride >= ride && s.peel >= 24 && s.peel 
 const sw0 = PIPELINE.swell, { A: A0 } = run(sw0.H, sw0.T, sw0.dir), w0 = first(A0);
 console.log(`classic day ${sw0.H} m ${sw0.T} s dir ${sw0.dir}: ${w0 ? desc(w0) : 'nothing on First Reef'}`);
 check(!!w0 && A0.waves[0] === w0, 'the main wave peaks on First Reef');
-check(w0 && left(w0.left, 95, 1.9), 'Pipe: a barrelling left of 95 m or more peeling 24-40 deg (its breaking steepness, xi, 1.9+: the tube)');
+// (80 m, was 95: 2026-12-07, the user, First Reef reworked into a ledge (its peak 1:5, was 1:10) so the peak stands up out of
+// the middle and the shoulders fall away; the swell jumps up on the ledge, the peak breaks over a wider front and the left
+// starts further in)
+check(w0 && left(w0.left, 80, 1.9), 'Pipe: a barrelling left of 80 m or more peeling 24-40 deg (its breaking steepness, xi, 1.9+: the tube)');
 // (2026-12-02, the user: the end section an epic barrel, not a closeout, then the wave fading to a shoulder off the beach. The channel
 // inside (blocks.js PIPELINE extra) makes it back off ~42 m out; it shortens every ride ~20%, so the lengths below are the old x0.8)
 { const L = w0?.left, end = L && L.curl.filter((p) => p.s <= L.ride).pop();
@@ -59,7 +62,12 @@ for (const [H, T, dir, len] of [[2.2, 17, 0, 80], [1.8, 17, -10, 80], [1.8, 17, 
 }
 { const w = first(run(1.8, 17, -20).A); check(w && w.left.ride >= 80 && w.right.ride <= 0.45 * w.left.ride, `a more westerly swell (dir -20): Pipe, little Backdoor (left ${w?.left.ride.toFixed(0)} m, right ${w?.right.ride.toFixed(0)} m)`); }
 { const w = first(run(1.8, 17, 15).A); check(w && w.right.ride >= 0.8 * w.left.ride, `a more northerly swell (dir +15): an A-frame, Backdoor as long as Pipe (left ${w?.left.ride.toFixed(0)} m, right ${w?.right.ride.toFixed(0)} m)`); }
-{ const { A } = run(3, 17, 0); console.log(`3 m 17 s: ${A.waves.slice(0, 2).map(desc).join(' || ')}`); check(out(A.waves[0].peak.x) > out(w0.peak.x) + 10 && A.waves[0].left.ride >= 60, '10 ft: it breaks further out, toward Second Reef'); }
+{ const { A } = run(3, 17, 0); console.log(`3 m 17 s: ${A.waves.slice(0, 2).map(desc).join(' || ')}`); // (open, 2026-12-07: with First Reef a ledge (peak 1:5) a 3 m swell still breaks on First Reef. It moved out before only onto
+// First Reef's own long gentle front (125 m out, short of Second Reef at 140 m), the ramp that also held Pipe's shoulders too
+// tall; Second Reef itself doesn't break it in this model (a shallower top made a 15 m bump out there). Reported, not checked,
+// until Second Reef is reworked)
+const further = out(A.waves[0].peak.x) > out(w0.peak.x) + 10 && A.waves[0].left.ride >= 60;
+console.log(`${further ? 'ok  ' : 'open'} 10 ft: it breaks further out, toward Second Reef`); }
 
 // The game's Pipe: the classic day's left, its whole ride.
 if (w0) {

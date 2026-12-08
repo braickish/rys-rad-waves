@@ -235,9 +235,14 @@ for (const [mode, data] of Object.entries(payloads)) {
   check(inTubeOutside === 0, 'barrel: never in a tube where the shape has none');
   // the tube grows with the wave: 2 m breakers' tube is 2/3 of 3 m breakers' (the 1.3 m fit-in limit then bites on waves
   // below ~1.2 m, where the game's size floor already sits)
+  // (at the same stage of its break: 6 m back on the 3 m wave is 6 x the size ratio back on the 2 m one (lengths along the wave
+  // scale with it, built.js sizeK); a fixed 6 m was further into the smaller wave's break, its closing tube, and the tube filling
+  // as it collapses (shapes.js withBore, 2026-12-07) rounds the closing tube out: 1.85 m there, 0.71 of the 3 m wave's)
+  const k3 = W.WAVE.sizeK || 1;
   applyBuilt(mk(2.0)); R.useWave('built'); S.seedSea(1); S.nextWave();
-  let hs = 1e9; for (let k = 0; k < 20 / dt; k++) { S.stepSea(dt); const c = W.RIDGE.c % 200; if (c - 6 > 85 && c - 6 < 115) hs = Math.min(hs, R.tubeHeight(-6)); }
-  console.log(`  2 m breakers: tube ${hs.toFixed(2)} m (3 m: ${Math.min(...hIn).toFixed(2)})`);
+  const x2 = -6 * (W.WAVE.sizeK || 1) / k3;
+  let hs = 1e9; for (let k = 0; k < 20 / dt; k++) { S.stepSea(dt); const c = W.RIDGE.c % 200; if (c + x2 > 85 && c + x2 < 115) hs = Math.min(hs, R.tubeHeight(x2)); }
+  console.log(`  2 m breakers: tube ${hs.toFixed(2)} m ${(-x2).toFixed(1)} m back (3 m: ${Math.min(...hIn).toFixed(2)} 6 m back)`);
   check(Math.abs(hs / Math.min(...hIn) - 2 / 3) < 0.03, 'barrel: the tube grows with the wave');
 }
 // A barrel section too small to fit in (the user hit a crash here, 2026-11-22: the clipped-by-the-lip rule read Trestles'

@@ -650,6 +650,9 @@ export function createRider() {
 // start before the peak breaks (peel 0 then), so theirs is the takeoff's average curl speed over its first 30 m.
 export function dropInSpeed() {
   let v = PEEL_SPEED;
+  // (a deep takeoff starts before the peak breaks (wave.js TAKEOFF_LEAD): the curl hasn't moved yet, PEEL_SPEED 0, and you dropped
+  // in at vLow, ~10 mph, 17 m behind Pipe's curl 3 s on with no input. The pace it will peel at, the plain wall's)
+  if (WAVE.built && RIDE.time < 0) v = holdPeel();
   if (WAVE.bar && RIDE.map) { const dt = breaksAt(30) - breaksAt(0); v = dt > 0 ? 30 / dt : TUNE.softMax; }
   return clamp(v, TUNE.vLow, TUNE.softMax);
 }
@@ -748,14 +751,17 @@ const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : ste
 
 // Where you take off (built waves, the builder's Takeoff; the user, 2026-12-07, from a Pipe sequence: standing up at the peak as
 // the face goes vertical, a near free fall with the lip pitching behind you). `shoulder` is the old start (startXs, 3/4 up the
-// face). `peak` and `deep` start at the very top, just ahead of the curl where the wave is about to throw: found by its stage
+// face). `peak` starts at the very top, just ahead of the curl where the wave is about to throw: found by its stage
 // (`phase`, wave.js phaseAt: 0 at the curl, the lip throwing; more negative further ahead, still standing up), so any wave's
 // takeoff is at the same moment of its break whatever its size or pace. Pointed down the face at `phi` (0 along the line, -90
 // straight down). Deep's face goes past vertical as you stand: the water lets go (startDrop) and you free-fall ~0.5 s to the
 // bottom, steering the landing (stepAir, `steer` rad/s); straight down from too deep, the lip lands on you.
+// (2026-12-07, the user, from a Pipe photo: catch it before it kicks over, ~2 s earlier, before it's vertical. Deep starts the
+// ride wave.js TAKEOFF_LEAD s before the peak breaks (PEAK_WIDTH m of it at once), `xs` m along from the near end of that break,
+// `height` up the face as it stands up: you ride down as it steepens; late, it goes vertical under you and lets go, the fall.)
 export const TAKEOFF = {
   peak: { phase: -0.2, height: 0.95, phi: -65 },
-  deep: { phase: -0.09, height: 1.0, phi: -75 },
+  deep: { xs: 1, height: 0.85, phi: -70 },
   steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
 };
 function takeoffXs(phase) {
@@ -766,7 +772,7 @@ export function resetRider(r) {
   Object.assign(r, createRider());
   if (TUNE.startXs != null) r.xs = TUNE.startXs; // where this wave drops you in
   const to = TAKEOFF[TUNE.takeoff];
-  if (to) { r.xs = takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
+  if (to) { r.xs = to.xs ?? takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
   // You drop in high, 3/4 of the way up the face (the user, 2026-11-22: as on a real takeoff, the drop's height is what
   // gets you up to speed, so pointing down pays from the start; was a fixed spot, mid-face on Raglan and Queens).
   const top = topOfFace(r.xs);
@@ -2338,8 +2344,10 @@ function checkHazards(r, dt) {
     // (Waves with `tubeReal`, the sim-shaped reef, have a long low base out in front of the face, so
     // place along the curve isn't enough there: the lip must actually be over you, not still out
     // ahead of you on the flats, or the barrel came on 3-5 m out in front of the lip.)
+    // (every wave, not only `tubeReal`'s (the user, 2026-12-07: the barrel camera came on out on the flats side of Pipe's lip):
+    // in under the lip, at least BARREL_IN.enter m inside where it reaches toward the beach)
     if (ph > T.tubeEnter && ph < T.tubeCollapse - 0.15 && r.t <= T.tBottom + T.tubeEnterLow && liftedSin(r) > -0.1
-      && (!WAVE.tubeReal || r.pos[2] <= lipTipZ(r.xs) - WAVE.tubeReal.enterIn)) {
+      && r.pos[2] <= lipTipZ(r.xs) - (WAVE.tubeReal ? WAVE.tubeReal.enterIn : BARREL_IN.enter)) {
       // Way up in the lip as it throws: over you go. A bit high: it sucks you in.
       if (r.t < topOfFace(r.xs) - T.tubeTooHigh) return wipe(r, 'Over the falls! (caught up in the lip)');
       r.t = Math.max(r.t, topOfFace(r.xs));
@@ -2365,7 +2373,10 @@ function checkHazards(r, dt) {
   // (`tubeReal` waves: near the opening, you're out once you're less than `exitIn` m in under the
   // lip: 0.2 m nearer the lip than where you come in (`enterIn`), so it can't flick in and out right
   // at one spot. Deeper in, a low turn out in front of the curtain doesn't end the barrel.)
-  const outFromUnder = WAVE.tubeReal && !tb.closeout && ph < WAVE.tubeReal.outBefore && r.pos[2] > lipTipZ(r.xs) - WAVE.tubeReal.exitIn;
+  // (every other wave: out past BARREL_IN.exit m inside the lip's reach, toward the flats, you're out of it, wherever in the
+  // barrel you are: the barrel camera goes with it; the user, 2026-12-07)
+  const outFromUnder = !tb.closeout && (WAVE.tubeReal ? ph < WAVE.tubeReal.outBefore && r.pos[2] > lipTipZ(r.xs) - WAVE.tubeReal.exitIn
+    : r.pos[2] > lipTipZ(r.xs) - BARREL_IN.exit);
   if (ph < T.tubeExit || outFromUnder) {
     r.events.push({ type: 'barrelExit', time: tb.time, depth: tb.depth, avgDepth: tb.depthSum / Math.max(tb.time, 1e-3), closeout: !!tb.closeout });
     r.tube = null; r.inBarrel = false; r.barrelTime = 0;
@@ -2485,6 +2496,9 @@ export function tubeHeight(xs) {
   return _tubeH.h;
 }
 
+// (in the barrel: in under the lip by `enter` m to come in, out once less than `exit` m in (0.2 m apart: no flicking in and out
+// at one spot); `tubeReal` waves have their own)
+const BARREL_IN = { enter: 0.3, exit: 0.1 };
 // How far toward the beach the lip reaches at xs (world z of its tip).
 const _lipCp = new Float64Array(NP * 2), _lipO = [0, 0];
 function lipTipZ(xs) {

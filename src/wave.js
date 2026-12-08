@@ -141,6 +141,10 @@ export function sectionGrace(xs) {
 export function startRide(n) {
   layRidges(); // (a wave with ridges lays out this wave's sections)
   RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null; RIDE.seq = (RIDE.seq || 0) + 1; // (each ride's own: caches keyed on its clock, wwLift)
+  // (a ride from the peak (peakBoth): the curl starts at the near end of the peak's first break, PEAK_WIDTH; a deep takeoff
+  // (TAKEOFF_LEAD) starts that long before it breaks, the peak still standing up: you catch it before it goes vertical
+  // and throws (the user, 2026-12-07: "catches the wave before it starts kicking over (maybe 2 seconds earlier?)"))
+  if (WAVE.built && peakBoth()) { RIDGE.c = PEAK_WIDTH / 2; RIDE.front = PEAK_WIDTH / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0); }
   SHAPE.ver++; // (and a new shape: caches keyed on SHAPE.ver (rider.js waveC, waterFlowK, tubeHeight) were kept from the last ride's final step if nothing
   // had stepped the shape since, a different wave; test/determinism.mjs caught it once the flats' pull read the wave's speed out there, 2026-12-05)
   if (!WAVE.bar) return;
@@ -347,7 +351,14 @@ function wwLift(xs, s) {
         raw[i] = m - cp[I.TROUGH * 2 + 1];
       }
     } finally { _wwRaw = false; }
-    env[n - 1] = raw[n - 1]; for (let i = n - 2; i >= 0; i--) env[i] = Math.max(raw[i], env[i + 1]);
+    // (a ride from the peak (peakBoth): behind the curl is the broken middle, then the other side's curl and lip, as tall as this
+    // one's, then its unbroken wall. A running max from the far end lifted the broken middle up to them, the landed lip standing
+    // back up to the crest (the user, 2026-12-07: "the lip in an already broken section needs to stay down"). Each side's
+    // whitewater by its own curl: from this curl back to half way to the other one, then from there out to the other curl going
+    // the other way; past it, unbroken water: not lifted)
+    const D = peakBoth() ? RIDGE.c - otherCurl() : Infinity, m = Math.min(n - 1, Math.round(D / 2 / dx)), e = Math.min(n - 1, Math.floor(D / dx));
+    env[m] = raw[m]; for (let i = m - 1; i >= 0; i--) env[i] = Math.max(raw[i], env[i + 1]);
+    for (let i = m + 1; i < n; i++) env[i] = i <= e ? Math.max(raw[i], env[i - 1]) : raw[i];
     // (blended from the last reading to this one over the interval: stepping straight to each new one jumped the water up to
     // 0.1 m in a frame, test/built-end.mjs; and each reading moves at most `rate` from the last: eased in)
     const prev = _ww && _ww.seq === RIDE.seq && _ww.w === WAVE.built && _ww.t === tq - 1 ? _ww.lift : null;
@@ -382,9 +393,17 @@ function barrelBall(xs, s) {
 // Fun up to ~8% (snapping the shape to its kind lost the difference: the 100-200 m wall drawn as the steep section, its reef
 // a little softer than that). Not on a barrel (its tube has to fit you: faded out over shape 2.3-2.8, as tubeAt), and eased
 // to 1 behind the curl as the whitewater ages, as sizeFor. v1 payloads (no xi): 1.
+export const LEAN_REACH = 10; // (leanAt's reach about the crest, shape units: the wave itself, not the flats; shaders.js has it too)
+// (the lean's share at u = z / reach: all of it within the reach, then back to none over the next 1.5 reaches; never so fast the
+// surface folds (slope -1/1.5 against a lean of at most ~1.6))
+export const leanReach = (u) => { const a = Math.abs(u); return Math.sign(u) * (a <= 1 ? a : Math.max(0, 1 - (a - 1) / 1.5)); };
 export const LEAN = { k: 0.35, max: 0.4 }; // (an object: tests and the console can turn it off, LEAN.k = 0)
 const xiOfU = (u) => (u <= 0 ? 0.4 : u <= 1 ? 0.4 + 0.4 * u : u <= 2 ? 0.8 + 0.5 * (u - 1) : 1.3 + 0.4 * (u - 2)); // (loop.js shapeIndex, inverted)
 export function leanAt(xs, s) {
+  const wide = WAVE.built && s < 0 ? aheadWiden(xs) : 1; // (the far shoulder, wider: wallAheadPhase)
+  return wide === 1 ? leanOnly(xs, s) : leanOnly(xs, s) * wide;
+}
+function leanOnly(xs, s) {
   const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null) return 1;
   if (!LEAN.k) return 1;
   const xi = profileAt('xi', RIDGE.c + xs); if (!(xi > 0)) return 1;
@@ -677,10 +696,20 @@ function schedTo(u) {
 // if the wave had been peeling toward it all along.
 const peakBoth = () => !!(WAVE.built && (WAVE.built.takeoff === 'deep' || WAVE.built.takeoff === 'peak') && !WAVE.ridges?.loop);
 // (where the other side's curl is now, in X (<= 0); and how far a spot at X is ahead of it, as xs is of the ride's curl)
-const otherCurl = () => -Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE));
+// (the peak's first break: PEAK_WIDTH m of lip throws at once, the curls running each way from its ends (the user, 2026-12-07: "a
+// wider part of the lip break at once instead of a pointy tip (2-3m wide)", from a Pipe photo); the ride's curl starts at its
+// near end, PEAK_WIDTH / 2 along: startRide)
+export const PEAK_WIDTH = 3;
+export const TAKEOFF_LEAD = { deep: 0.8 }; // (s before the peak breaks that a takeoff starts: startRide)
+const otherCurl = () => -(PEAK_WIDTH / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
 function curlTime(X) {
+  if (!peakBoth()) return curlTimeRaw(X);
+  const hw = PEAK_WIDTH / 2;
+  return X <= hw ? Math.max(0, -X - hw) / Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)) : curlTimeRaw(X) - curlTimeRaw(hw);
+}
+function curlTimeRaw(X) {
   const h = SCHED_STEP;
-  if (X <= 0) return (peakBoth() ? -X : X) / Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE));
+  if (X <= 0) return X / Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE));
   const u = X / h; schedTo(u); const T = SCHED.tc;
   const i = Math.min(Math.floor(u), T.length - 2), f = u - i;
   return T[i] + (T[i + 1] - T[i]) * f;
@@ -1000,7 +1029,10 @@ const smooth = (f) => f * f * (3 - 2 * f);
 const AHEAD_SOFT = 0.5;
 function aheadFloor(xs, s, den) {
   if (!(xs > 0) || !WAVE.ridges?.profile) return s;
-  const W2 = AHEAD_SOFT / den, f = -xs / den, g = s - f; // (g < 0: the stage falls away faster than at the wave's pace here)
+  // (from the curl's own stage: 0 once it breaks; before (a deep takeoff's lead, TAKEOFF_LEAD) it's still standing up, that long
+  // before it breaks, and measured from 0 the floor stood the water a metre ahead of it at stage -0.1, a face about to throw)
+  const s0 = RIDE.time < 0 ? RIDE.time * WAVE.peelSpeed * Math.sqrt(SIZE) / den : 0;
+  const W2 = AHEAD_SOFT / den, f = s0 - xs / den, g = s - f; // (g < 0: the stage falls away faster than at the wave's pace here)
   return g >= 0 ? s : g <= -2 * W2 ? f - W2 : s + g * g / (4 * W2);
 }
 
@@ -1224,24 +1256,33 @@ function holdStage(KFa, KFb, w, ratio) {
 // APPROACH_MAX of it (on Haleiwa's inside the incoming wave stands up to 1.2x the breakers it makes there, which shrink as the
 // wave wraps into the reef; drawn taller than its own breaker it would show as the breaking stage: the size along the wave,
 // sizeAt, still follows the breakers). Replaces the made-up taper (SHOULDER_*), kept for v1 payloads.
-export const APPROACH_D = [0, 10, 20, 40, 80, 160], APPROACH_MAX = 0.92;
+export const APPROACH_D = [0, 10, 20, 40, 80, 160], APPROACH_MAX = 0.92, END_FADE = 60;
+let _apD = 0; // (the last approachRatio's distance out to sea, m: wallAheadPhase's rounding)
 const A_KEYS = ['a0', 'a1', 'a2', 'a3', 'a4']; // (made once: building them per call was a string per lookup)
 export function approachRatio(xs) {
   const X = RIDGE.c + xs, tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
   const d = tau * Math.max(0.5, profileAt('c', X)) * Math.sqrt(SIZE);
   const bk = WAVE.ridges.profile[0].bk != null ? profileAt('bk', X) : 1; // (the incoming wave as a share of the breaker before its steep bottom stood it up: built.js bk)
-  const v = (k) => (k === 0 ? 1 : profileAt(A_KEYS[k - 1], X) / bk);
+  const hk = WAVE.ridges.profile[0].hk != null ? profileAt('hk', X) : 1; // (the reef's own breaker against Fun's: built.js hk)
+  _apD = d;
+  const v = (k) => (k === 0 ? 1 : profileAt(A_KEYS[k - 1], X) / bk * hk);
   let r;
   if (d >= APPROACH_D[APPROACH_D.length - 1]) r = v(APPROACH_D.length - 1);
   else { let k = 1; while (APPROACH_D[k] < d) k++; const f = (d - APPROACH_D[k - 1]) / (APPROACH_D[k] - APPROACH_D[k - 1]); r = v(k - 1) + (v(k) - v(k - 1)) * smooth(f); }
   // (past the end of a full ride's stretch nothing is known of the reef: the wave backs off there, as into a channel, easing down
-  // to a third of the height over the 40-200 m past it, rather than running on at full height to the horizon)
-  const R = WAVE.ridges; if (!R.loop && X > R.length) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - R.length - 40) / 160)));
+  // to a third of the height over the 40-200 m past it, rather than running on at full height to the horizon. A ride that ends
+  // (Fun's rideEnd: Pipe backing off into its channel) from where it ends, over END_FADE m: Fun runs the wave on ~90 m past it
+  // at the inside's height, and the wall there stood as tall as the inside's breakers; the user, 2026-12-07: "drops and then gets
+  // bigger", a rounded unbroken swell in the channel)
+  const R = WAVE.ridges, E = WAVE.built.rideEnd;
+  if (!R.loop && E != null) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - E) / END_FADE)));
+  else if (!R.loop && X > R.length) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - R.length - 40) / 160)));
   return Math.min(APPROACH_MAX, r);
 }
 function wallAheadPhase(xs, s, ahead = xs) { // (ahead: how far ahead of its curl the spot is: the other side of a peak's, phaseRaw)
   const B = WAVE.built, sw = B?.swell?.H;
-  if (!(ahead > 0) || !(s < 0) || !(B.H > 0) || !WAVE.shapes) return s;
+  // (before the peak breaks (RIDE.time < 0) all of it is the wave coming in, the stretch between the curls too)
+  if (!(ahead > 0 || RIDE.time < 0) || !(s < 0) || !(B.H > 0) || !WAVE.shapes) return s;
   let ratio;
   const P = WAVE.ridges?.profile;
   if (P && P[0].a0 != null) ratio = approachRatio(xs); // (v2: the wave on its way in, from the builder's height model: below)
@@ -1250,9 +1291,32 @@ function wallAheadPhase(xs, s, ahead = xs) { // (ahead: how far ahead of its cur
     ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, ahead / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (ahead - SHOULDER_FROM) / SHOULDER_LEN))));
   }
   const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
-  const sh = w > 1e-4 ? holdStage(SHAPES[i], SHAPES[i + 1], w, ratio) : holdStage(SHAPES[i], SHAPES[i], 0, ratio);
+  const KFa = SHAPES[i], KFb = w > 1e-4 ? SHAPES[i + 1] : SHAPES[i], wb = w > 1e-4 ? w : 0;
+  const sh = holdStage(KFa, KFb, wb, ratio);
   const soft = 0.15, g = sh - s;
+  // (far out (the wave still ROUND.from-ROUND.to m out to sea: approachRatio's distance; v1, the distance along) the held stage
+  // drawn wider across, up to 1 + ROUND.widen x as wide (aheadWiden, in leanAt): the same height, a gentler face. Held at the stage
+  // that stood that tall, the shoulder was the wave a moment before it breaks, steep, 100 m down the line (the user, 2026-12-07:
+  // "holding too much steep for way too far versus more rounded unbroken swell in channel"). Not an earlier stage lifted back up:
+  // far out the held stage itself runs back through stages ~3 phases in a few metres (their heights barely differ), and lifted,
+  // their different widths showed as a crease down the face. Not scaled up both ways: a gentle swell blew up tall (2026-11-26))
+  const dOut = P && P[0].a0 != null ? _apD : ahead;
+  const gr = smooth(Math.min(1, Math.max(0, (dOut - ROUND.from) / (ROUND.to - ROUND.from))));
+  // (by the distance alone, whichever stage is drawn: weighted by how much the held stage was, it went 1.6 -> 1 within a slice where
+  // the stage drawn jumps back to the wave's own far out, and the mesh between the two slices showed as a sliver in the sky)
+  if (gr > 0) _lift.set(xs, 1 + ROUND.widen * gr);
   return g <= -soft ? s : g >= soft ? sh : s + (g + soft) * (g + soft) / (4 * soft);
+}
+// (the far shoulder: from ROUND.from to ROUND.to m out to sea, drawn up to 1 + ROUND.widen x as wide)
+export const ROUND = { from: 20, to: 90, widen: 0.6 };
+// The far shoulder's widening (wallAheadPhase): per spot this moment, set as its phase is worked out; across the wave, about the
+// crest (leanAt), drawn and ridden alike. 1 where it isn't widened.
+const _lift = new Map(); let _liftKey = '';
+function aheadWiden(xs) {
+  const key = `${RIDE.seq}|${RIDE.time}|${RIDGE.c}|${SIZE}|${SHAPE.ver}`;
+  if (key !== _liftKey) { _lift.clear(); _liftKey = key; }
+  if (!_lift.has(xs)) { _lift.set(xs, 1); phaseRaw(xs); } // (worked out with its phase: 1 unless that set it)
+  return _lift.get(xs);
 }
 // Control points for a phase, as a Float64Array [z0, y0, z1, y1, ...], scaled.
 const _cpB = new Float64Array(NP * 2), _cpS = new Float64Array(NP * 2);
@@ -1279,8 +1343,13 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
     // heights only, ballFor)
     if (f !== 1 || fb !== 1) { const ty = out[I.TROUGH * 2 + 1]; for (let i = 0; i < NP * 2; i++) out[i] *= i & 1 ? f * fb : f; out[I.TROUGH * 2 + 1] = ty; }
     // (how steep the face stands within its shape: narrower across the wave about the crest (z 0), leanAt above)
-    const kz = leanAt(xs, s);
-    if (kz !== 1) for (let i = 0; i < NP * 2; i += 2) out[i] *= kz;
+    // (about the crest, within LEAN_REACH of it (the shape's units, x scale and size): beyond, the flats just move with the edge of
+    // that. Scaled all the way out, the far shoulder's widening (aheadWiden, 1.6x) took the flats behind the wave 24 units further
+    // back, past a camera out in front, and they streaked across the sky; the shader does the same, shaders.js)
+    // (and back to nothing across the next 1.5 x LEAN_REACH: moved by a constant there, the flats behind the wave, always folded
+    // against the mesh's unscaled edge column, opened into a strip along the horizon)
+    const kz = leanAt(xs, s), Lr = LEAN_REACH * scale * f;
+    if (kz !== 1) for (let i = 0; i < NP * 2; i += 2) out[i] += (kz - 1) * Lr * leanReach(out[i] / Lr);
     return out;
   }
   if (SHAPES.length === 1) return kfPoints(KF, s, out, scale);
