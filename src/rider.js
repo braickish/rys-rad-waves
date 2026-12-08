@@ -120,6 +120,10 @@ const RIDER_TUNE = {
   airMinRise: 1.0, airMoveGap: 0.5,
   noseAhead: 0.9, // (the nose is about this far ahead of the board's middle, m: an air launches once it's over the lip)
   airPop: 5.0, // upward speed off the lip for an air (m/s)
+  // How high an air can go, m above the lip (the user, 2026-12-07: airs going unrealistically high; up to ~3.5 m above
+  // ~2.4 m waves). Heights up to `airCapKnee` are as they were; above it they ease into `airCapHeight` (airCapped). Every
+  // air: a pop off the lip, the old fixed pops and the water letting go of a steep face.
+  airCapKnee: 1.4, airCapHeight: 2.2,
   airDrift: -1.5, // in the air the wave carries you along: you never drift back faster than this (m/s)
   softMax: 14.5, // above this (~32 mph) extra speed bleeds off quickly ...
   overBleed: 1.6, // ... at this rate (1/s)
@@ -1100,6 +1104,7 @@ function startDrop(r, f) {
   syncPose(r, f);
   if (r.moveVel) r.vel = r.moveVel.slice(); // (as you were really moving: stepRider)
   { const into = v3.dot(r.vel, f.n); if (into < 0) r.vel = v3.sub(r.vel, v3.mul(f.n, into)); } // (none of it into the water: you leave along it or away)
+  r.vel[1] = airCapped(r.vel[1]);
   r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
   r.airAxis = [0, 1, 0]; r.airAlong = Math.cos(r.phi) >= 0 ? 1 : -1;
   r.pos = v3.add(f.P, v3.mul(f.n, 0.02)); // (just off the water, so the first step doesn't meet it again)
@@ -2043,9 +2048,10 @@ function stepSurf(r, input, dt) {
       const nearWhitewater = r.xs - T.airBoostZone < T.curlZone[0] || foamAt(r.xs - T.airBoostZone, r.t + 0.6) > 0.3;
       r.launchSpeed = r.speed;
       if (air) {
-        const up = scaled ? airPopFor(r.xs, r.speed)
+        let up = scaled ? airPopFor(r.xs, r.speed)
           : T.airPop + Math.max(0, r.speed - T.airSpeed) * 0.3 + (nearWhitewater ? T.airBoostUp : 0);
         const big = scaled ? up >= T.bigAirPop : nearWhitewater;
+        up = airCapped(up); // (BIG AIR still by the pop you earned, above: only the height is capped)
         // (out from the face at 1.2 m/s, in proportion to the wave below Raglan's size (a built wave's sizeK): on Haleiwa's 2.5 m
         // face the same drift carried airs to its foot, out on the flats; the user, 2026-11-30)
         r.vel = [r.speed * cosp - PEEL_SPEED, up, 1.2 * Math.min(1, WAVE.sizeK || 1)];
@@ -2132,11 +2138,11 @@ function stepAir(r, input, dt) {
   // Flip end over end with a fresh Up/Down press (the user, 2026-11-30: a backflip off the lip): Down the nose comes up and over
   // backwards (a backflip, + here), Up it goes down and over (a front flip). Up/Down used to spin you like Left/Right. As the
   // keys are on the screen, whichever way the wave breaks (main.js hands tilt over turned by the wave's direction: undone here).
-  // Turning over eases in and out (`airFlipRate` rad/s at full press, ~1.25 s a whole flip): drawn rotated (surfer.js), landed
+  // Turning over eases in and out (`airFlipRate` rad/s at full press, ~1.1 s a whole flip: 5 -> 5.75 with the air height cap, 2026-12-07, to fit the lower airs): drawn rotated (surfer.js), landed
   // only within `airLandFlip` of whole flips.
   const pitch = clamp(-(input.tilt || 0) * waveDir(), -1, 1); // (Down a backflip, Up a front flip: the user, 2026-11-30)
   if (!pitch) r.flipArmed = true;
-  const wantRate = r.flipArmed ? pitch * (TUNE.airFlipRate ?? 5) : 0;
+  const wantRate = r.flipArmed ? pitch * (TUNE.airFlipRate ?? 5.75) : 0;
   r.flipRate += (wantRate - r.flipRate) * (1 - Math.exp(-dt * 10));
   r.airFlip += r.flipRate * dt;
   // Same direction as the turn on the face (Left/Up = to the surfer's left).
@@ -2474,6 +2480,15 @@ export function airSpeedAt(xs) {
 // With `airPopTopSpeed` the pop eases out from `airPopBase` at the threshold to `airPopMax` at that speed (the same
 // top speed wherever you are), `airPopEase` setting how fast it rises early on: it keeps building all the way up
 // instead of capping early (the user, 2026-11-18: the max should come at ~30 mph). Otherwise it's linear (capped).
+// An air's upward speed held to the height cap: the height it would reach (v^2/2g) up to `airCapKnee` unchanged, above it
+// easing into `airCapHeight` (a soft ceiling, so faster airs still go a little higher).
+export function airCapped(up) {
+  const T = TUNE, k = T.airCapKnee, cap = T.airCapHeight;
+  if (!(cap > 0) || up <= 0) return up;
+  const h = up * up / (2 * G);
+  if (h <= k) return up;
+  return Math.sqrt(2 * G * (k + (cap - k) * Math.tanh((h - k) / (cap - k))));
+}
 const popU = (xs, speed) => clamp((speed - airSpeedAt(xs)) / (TUNE.airPopTopSpeed - airSpeedAt(xs)), 0, 1);
 export function airPopFor(xs, speed) {
   const T = TUNE;
