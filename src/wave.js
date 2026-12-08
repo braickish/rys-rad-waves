@@ -670,9 +670,17 @@ function schedTo(u) {
     T.push(T[i] + h / Math.max(0.05, p * k)); B.push(B[i] + h / Math.max(0.05, Math.hypot(p, c)));
   }
 }
+// A ride from the peak (the builder's Takeoff deep or peak; the user, 2026-12-07: "if we are dropping in deep it likely means the
+// entire wave hasn't broken ... an unbroken wave that pitched and has both a left and a right run but we ride the left"): the ride
+// starts where the wave first breaks, so behind it, the other side of the peak, hasn't broken either: it peels away the other way
+// from the start (Pipe's Backdoor right), at the peak's pace. Otherwise, as before, the water behind the start broke earlier, as
+// if the wave had been peeling toward it all along.
+const peakBoth = () => !!(WAVE.built && (WAVE.built.takeoff === 'deep' || WAVE.built.takeoff === 'peak') && !WAVE.ridges?.loop);
+// (where the other side's curl is now, in X (<= 0); and how far a spot at X is ahead of it, as xs is of the ride's curl)
+const otherCurl = () => -Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE));
 function curlTime(X) {
   const h = SCHED_STEP;
-  if (X <= 0) return X / Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE));
+  if (X <= 0) return (peakBoth() ? -X : X) / Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE));
   const u = X / h; schedTo(u); const T = SCHED.tc;
   const i = Math.min(Math.floor(u), T.length - 2), f = u - i;
   return T[i] + (T[i + 1] - T[i]) * f;
@@ -949,7 +957,9 @@ function endTaperU(xs, u) {
 function phaseRaw(xs) {
   // (the rate changes smoothly through the curl: a sharp change there shows
   // as a crease in the wave)
-  const k = smooth(Math.min(1, Math.max(0, (xs + 4) / 8)));
+  // (the other side of the peak (peakBoth): by its own curl, ahead of it as ahead of the ride's)
+  const other = WAVE.built && RIDGE.c + xs < 0 && peakBoth(), xa = other ? otherCurl() - (RIDGE.c + xs) : xs;
+  const k = smooth(Math.min(1, Math.max(0, (xa + 4) / 8)));
   let s;
   if (WAVE.bar) {
     s = barPhase(xs); // (a wave with a bar: the time since it broke there, from the simulation's break map)
@@ -975,7 +985,7 @@ function phaseRaw(xs) {
     const k = profile * ramp;
     if (k > 1e-3 && sec.target > s) s += (sec.target - s) * k;
   }
-  return WAVE.built ? wallAheadPhase(xs, s) : s; // (a built break's wall ahead holds the swell's stage: below)
+  return WAVE.built ? wallAheadPhase(xs, s, xa) : s; // (a built break's wall ahead holds the swell's stage: below)
 }
 
 const smooth = (f) => f * f * (3 - 2 * f);
@@ -1229,15 +1239,15 @@ export function approachRatio(xs) {
   const R = WAVE.ridges; if (!R.loop && X > R.length) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - R.length - 40) / 160)));
   return Math.min(APPROACH_MAX, r);
 }
-function wallAheadPhase(xs, s) {
+function wallAheadPhase(xs, s, ahead = xs) { // (ahead: how far ahead of its curl the spot is: the other side of a peak's, phaseRaw)
   const B = WAVE.built, sw = B?.swell?.H;
-  if (!(xs > 0) || !(s < 0) || !(B.H > 0) || !WAVE.shapes) return s;
+  if (!(ahead > 0) || !(s < 0) || !(B.H > 0) || !WAVE.shapes) return s;
   let ratio;
   const P = WAVE.ridges?.profile;
   if (P && P[0].a0 != null) ratio = approachRatio(xs); // (v2: the wave on its way in, from the builder's height model: below)
   else {
     const r0 = sw > 0 ? Math.min(0.95, sw / (B.H / (B.scaleApplied || 1))) : SHOULDER_NO_SWELL;
-    ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, xs / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (xs - SHOULDER_FROM) / SHOULDER_LEN))));
+    ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, ahead / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (ahead - SHOULDER_FROM) / SHOULDER_LEN))));
   }
   const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
   const sh = w > 1e-4 ? holdStage(SHAPES[i], SHAPES[i + 1], w, ratio) : holdStage(SHAPES[i], SHAPES[i], 0, ratio);
