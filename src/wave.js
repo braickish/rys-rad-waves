@@ -296,6 +296,18 @@ export function sizeAt(xs) {
 // curl ages (phase 1.3 -> 3; controlPoints). The GPU's water gets this too (mesh.js slicePhases), so what you see matches.
 export function sizeFor(xs, s) { return sizeWide(xs, s) * ballFor(xs, s); } // (how tall: the size and a barrel end's ball)
 // (the size alone, across the wave as well as up)
+// The end of a Fun shoulder ride backing off (the user, 2026-12-08: Pipe's backed-off shoulder stood as a rounded hump beside the
+// collapsed end; an ending may break from the wave model): once the end has collapsed (RIDE.endBall), the unbroken wave ahead of
+// it settles into the channel, lower and so gentler (height only, as a barrel end's ball: scaled across too, the face's lean about
+// the crest stood a thin sheet up above the shoulder), to END_BACKOFF.share of itself over END_BACKOFF.time s, after END_TAPER.delay; full from END_BACKOFF.in m past the mouth (x the wave's size), eased in
+// from the mouth so the collapsed whitewater meets it without a step. Drawn and ridden alike (in ballFor: the GPU's slices take it).
+export const END_BACKOFF = { share: 0.45, time: 2.5, in: 12 };
+function endBackoff(xs) {
+  const EB = RIDE.endBall; if (!EB || !WAVE.built || WAVE.built.rideEnd == null || WAVE.ridges?.loop) return 1;
+  const d = RIDGE.c + xs - EB.x; if (!(d > 0)) return 1;
+  const g = smooth(Math.min(1, Math.max(0, (RIDE.time - EB.time - END_TAPER.delay) / END_BACKOFF.time))); if (!(g > 0)) return 1;
+  return 1 - (1 - END_BACKOFF.share) * g * smooth(Math.min(1, d / (END_BACKOFF.in * (WAVE.sizeK || 1))));
+}
 export function sizeWide(xs, s) {
   if (WAVE.built?.rideEnd != null && RIDGE.c + xs > WAVE.built.rideEnd - FUN_END_BALL * (WAVE.sizeK || 1)) return sizeAt(xs); // (the end of a Fun shoulder ride: its whitewater keeps the wave's own, shrinking size there, so it doesn't stand back up to the ride's size, a cliff against the backed-off shoulder)
   const sm = Math.min(1, Math.max(0, (s - 1.3) / 1.7));
@@ -323,7 +335,8 @@ const ballOnly = (xs, s) => {
 // (the end of a shoulder ride takes the lift off gradually across its span, END_WW_EASE of it: cut off where the span starts, the
 // whitewater's top stepped up toward the end, "this line should be more gradual", the user, 2026-12-02)
 const END_WW_EASE = 0.7;
-export const ballFor = (xs, s) => {
+export const ballFor = (xs, s) => endBackoff(xs) * ballFor0(xs, s);
+const ballFor0 = (xs, s) => {
   const lift = wwLift(xs, s); if (lift === 1) return ballOnly(xs, s);
   const EB = endBallSpan(RIDGE.c + xs); if (!EB) return ballOnly(xs, s) * lift;
   const w = smooth(Math.min(1, (RIDGE.c + xs - EB.x0) / (END_WW_EASE * FUN_END_BALL * EB.k)));
@@ -401,7 +414,9 @@ export const LEAN = { k: 0.35, max: 0.4 }; // (an object: tests and the console 
 const xiOfU = (u) => (u <= 0 ? 0.4 : u <= 1 ? 0.4 + 0.4 * u : u <= 2 ? 0.8 + 0.5 * (u - 1) : 1.3 + 0.4 * (u - 2)); // (loop.js shapeIndex, inverted)
 export function leanAt(xs, s) {
   const wide = WAVE.built && s < 0 ? aheadWiden(xs) : 1; // (the far shoulder, wider: wallAheadPhase)
-  return wide === 1 ? leanOnly(xs, s) : leanOnly(xs, s) * wide;
+  const k = wide === 1 ? leanOnly(xs, s) : leanOnly(xs, s) * wide;
+  // (a backed-off end, endBackoff: the lean eased off with the height, or the lowered shoulder's top stood as a thin sheet above it)
+  const bo = endBackoff(xs); return bo === 1 ? k : 1 + (k - 1) * (bo - END_BACKOFF.share) / (1 - END_BACKOFF.share);
 }
 function leanOnly(xs, s) {
   const P = WAVE.built && WAVE.ridges?.profile; if (!P || P[0].xi == null) return 1;
@@ -867,7 +882,7 @@ export function waveEnd() {
   if (WAVE.ridges?.profile && !WAVE.ridges.loop) {
     // (how the builder's wave ends, payload `end`; Fun's clean ending matches it, fun.js step 10: a shoulder backs off from the end
     // of the stretch (`rideEnd`), and the ride waits for the barrel behind to collapse, BARREL_END.delay)
-    const B = WAVE.built, shoulder = B?.end !== 'closeout', endX = B?.rideEnd ?? WAVE.ridges.length;
+    const B = WAVE.built, shoulder = B?.end !== 'closeout', endX = B?.rideEnd ?? B?.closeAt ?? WAVE.ridges.length; // (closeAt: Fun's closeout, all of it breaking as the curl gets there, fun.js)
     return { kind: shoulder ? 'shoulder' : 'closeout', at: (RIDE.done ? RIDE.done.time : curlTime(endX)) + BUILT_END_AFTER + (shoulder && B?.rideEnd != null ? BARREL_END.delay : 0) };
   }
   return null;

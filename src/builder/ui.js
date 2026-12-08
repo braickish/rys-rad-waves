@@ -27,7 +27,7 @@ const COL = { yellow: [255, 212, 38], pink: [255, 61, 139], red: '#ff4b4b' };
 // ones; on the research site's shallow shelf a big swell closed out across the bay. The beach break keeps the gentle shelf.)
 const reefCoast = () => Object.assign(defaultCoast(), { deep: true });
 const state = { blocks: dynamicPreset(), coast: reefCoast(), sel: null, swell: { H: 1.6, T: 15, dir: 0 }, grid: null, rays: null, wave: null, dirty: true, ms: 0,
-  loop: { on: false, side: 'right', a: null, b: null, info: null }, hover: null, board: 'shortboard', takeoff: 'shoulder', pick: 0, water: 66, fun: true, scale: 1, edges: 'sharp' }; // (edges: the reef pieces' edges, sharp or soft, the user, 2026-11-24: a global setting, sharp by default; kept across presets) // (fun / scale: the surfable-waves plan step 1, 2026-11-24: Fun or Real, and a size override on the wave the swell makes) // (water: its temperature, °F: what the surfer wears, looks only) // (pick: which wave, when the design makes more than one (plan step 8))
+  loop: { on: false, side: 'right', a: null, b: null, info: null }, hover: null, board: 'shortboard', takeoff: 'shoulder', ending: null, pick: 0, water: 66, fun: true, scale: 1, edges: 'sharp' }; // (edges: the reef pieces' edges, sharp or soft, the user, 2026-11-24: a global setting, sharp by default; kept across presets) // (fun / scale: the surfable-waves plan step 1, 2026-11-24: Fun or Real, and a size override on the wave the swell makes) // (water: its temperature, °F: what the surfer wears, looks only) // (pick: which wave, when the design makes more than one (plan step 8))
 // The wave you're looking at and would ride: one of the design's waves (rays.js analyse: A the main one, then other peaks and
 // waves that reform inside).
 const cur = () => (state.wave ? state.wave.waves[state.pick] || state.wave.waves[0] : null);
@@ -71,7 +71,7 @@ function recompute() {
 // Keep the loop on the ride as the wave changes (a new stretch if it has none, or it no longer fits).
 // The design is remembered (in this browser) so coming back from riding it finds it as you left it.
 const SAVE_KEY = 'rys-rad-waves-builder';
-const designOf = () => ({ blocks: state.blocks, coast: state.coast, swell: state.swell, board: state.board, takeoff: state.takeoff, water: state.water, fun: state.fun, scale: state.scale, edges: state.edges, pick: state.pick, pickKey: state.pickKey, loop: { on: state.loop.on, side: state.loop.side, a: state.loop.a, b: state.loop.b }});
+const designOf = () => ({ blocks: state.blocks, coast: state.coast, swell: state.swell, board: state.board, takeoff: state.takeoff, ending: state.ending, water: state.water, fun: state.fun, scale: state.scale, edges: state.edges, pick: state.pick, pickKey: state.pickKey, loop: { on: state.loop.on, side: state.loop.side, a: state.loop.a, b: state.loop.b }});
 function save() {
   if (state.view) return; // (viewing a listed wave's reef: your own design in this browser stays as it was)
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(designOf())); } catch {}
@@ -80,7 +80,7 @@ function save() {
 // (a design as save() keeps it, from this browser or a cloud break: accounts plan task 7)
 function applyDesign(j) {
   if (!j || !Array.isArray(j.blocks)) return false;
-  state.blocks = j.blocks; if (j.coast && Array.isArray(j.coast.pts)) state.coast = extendCoast(j.coast); if (j.board) state.board = j.board; if (['shoulder', 'peak', 'deep'].includes(j.takeoff)) state.takeoff = j.takeoff; if (Number.isFinite(j.water)) state.water = j.water; if (typeof j.fun === 'boolean') state.fun = j.fun; if (Number.isFinite(j.scale)) state.scale = j.scale; if (j.edges === 'soft' || j.edges === 'sharp') state.edges = j.edges; if (j.pick) state.pick = j.pick; if (j.pickKey) state.pickKey = j.pickKey; Object.assign(state.swell, j.swell || {}); Object.assign(state.loop, j.loop || {});
+  state.blocks = j.blocks; if (j.coast && Array.isArray(j.coast.pts)) state.coast = extendCoast(j.coast); if (j.board) state.board = j.board; if (['shoulder', 'peak', 'deep'].includes(j.takeoff)) state.takeoff = j.takeoff; state.ending = ['shoulder', 'closeout'].includes(j.ending) ? j.ending : null; if (Number.isFinite(j.water)) state.water = j.water; if (typeof j.fun === 'boolean') state.fun = j.fun; if (Number.isFinite(j.scale)) state.scale = j.scale; if (j.edges === 'soft' || j.edges === 'sharp') state.edges = j.edges; if (j.pick) state.pick = j.pick; if (j.pickKey) state.pickKey = j.pickKey; Object.assign(state.swell, j.swell || {}); Object.assign(state.loop, j.loop || {});
   return true;
 }
 function restore() {
@@ -616,11 +616,15 @@ function rideStretch() { // (what DROP IN rides: the loop, or the whole ride fro
   if (L.on) return L.info ? { a: L.a, b: L.b } : null;
   return takeoffStart(side, { whole: state.fun }); // (from where the curl can be followed: past an at-once peak, loop.js; Fun: on past a too-fast closeout)
 }
+// How the ride ends (the user, 2026-12-08: "an ending to the wave that breaks from the wave model ... two options: closeout or
+// shoulder"): the one picked, else the reef's own (loop.js wavePayload `end`). Fun makes it (fun.js step 10).
+const endingOf = (reef) => state.ending ?? reef;
 function ridePayload() { // (what DROP IN hands the game, or null: also saved with a cloud break, for index.html?break=)
   if (state.dirty) recompute();
   clearTimeout(refineTimer); refine(); // (the wave you ride is always the refined one)
   const L = state.loop, st = rideStretch(); if (!st) return null;
-  return { ...wavePayload(cur()[L.side], L.side, L.on ? 'loop' : 'full', st.a, st.b, state.swell, state.board), takeoff: state.takeoff, water: state.water, fun: state.fun, scale: state.scale }; // (takeoff: where you take off, rider.js TAKEOFF) (the water's temperature: the outfit; Fun / Real and the size override: the surfable-waves plan)
+  const P = wavePayload(cur()[L.side], L.side, L.on ? 'loop' : 'full', st.a, st.b, state.swell, state.board);
+  return { ...P, end: endingOf(P.end), takeoff: state.takeoff, water: state.water, fun: state.fun, scale: state.scale }; // (takeoff: where you take off, rider.js TAKEOFF) (the water's temperature: the outfit; Fun / Real and the size override: the surfable-waves plan)
 }
 async function dropIn() {
   const data = ridePayload(); if (!data) return;
@@ -679,6 +683,16 @@ function showRide() {
   { const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px';
     n.textContent = { shoulder: 'Drop in on the open face, a little ahead of the curl.', peak: 'Stand up at the peak as it goes steep, right ahead of the curl.', deep: 'Stand up under the lip as it pitches: a free fall to the bottom. Steer the fall to make it.' }[state.takeoff];
     el.appendChild(n); }
+  // how it ends (a full Fun ride: a loop never ends, and Real ends as the reef does): the shoulder backing off into the channel or
+  // the inside closing out; the reef's own until one is picked
+  if (state.fun && !state.loop.on && side) {
+    const reef = side.end === 'closes out' ? 'closeout' : 'shoulder', en = endingOf(reef);
+    const er = row([['shoulder', 'Shoulder'], ['closeout', 'Closeout']].map(([v, label]) => btn(label + (v === reef ? ' (reef)' : ''), en === v, () => { state.ending = v === reef ? null : v; save(); showRide(); })));
+    er.insertBefore(Object.assign(document.createElement('span'), { textContent: 'Ending', style: 'font-size:13px;color:var(--dim);width:70px;align-self:center' }), er.firstChild);
+    const n = document.createElement('div'); n.className = 'note'; n.style.marginTop = '4px';
+    n.textContent = en === 'closeout' ? 'The inside closes out: a stretch past the end throws all at once. Dive under it or jump off.' : 'The shoulder backs off into the channel, getting smaller. Kick out over the top.';
+    el.appendChild(n);
+  }
   const go = btn(state.wave && state.wave.waves.length > 1 && cur() ? `DROP IN · ${cur().name}` : 'DROP IN', false, dropIn, 'go'); // (which wave, when there's more than one) go.disabled = !rideStretch();
   const r = row([go]); r.style.marginTop = '12px';
 }

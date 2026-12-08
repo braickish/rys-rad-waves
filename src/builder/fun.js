@@ -28,17 +28,17 @@ export const FUN = {
   // stretch the wave held its last reading, a full barrel frozen with the curl stopped, its lip collapsing jagged). A shoulder
   // (it backs off, runs off the reef, or meets water breaking the other way) backs off as a wave running into a channel does: its
   // shape runs on as it was to the end of the stretch (a barrel stays clean to its end: an ending that crumbled first left the
-  // shoulder white before the barrel had collapsed, the user), then over `ending` s of curl at the wave's pace added on it softens
-  // to `endU` while the curl stops (within `endStop` s of curl), so the shoulder ahead stays unbroken and the lip at the mouth
+  // shoulder white before the barrel had collapsed, the user), then over `ending` s of curl at the wave's pace added on it
+  // (shape held) while the curl stops (within `endStop` s of curl), so the shoulder ahead stays unbroken and the lip at the mouth
   // lands, a vertical curtain; the last `endBall` m of the barrel (x the wave's size, wave.js barrelEndAt) then collapse as the
   // barrel's end does, a ball of whitewater inside it, from the inside out to the mouth, each spot BARREL_END.delay s after the
   // curl passed it; and the breakers shrink, to endH[0] of themselves by the end of the stretch and endH[1] where it backs off (the user:
   // "getting smaller and backing off because of moving into the channel"; the builder has them grow toward the inside). The
-  // barrel behind collapses BARREL_END.delay s after the curl (wave.js), spitting if it's heavy. A closeout already ends in a
-  // closing section (step 7: pull in or float over), so nothing is added (a second one past the end lurched the curl at
-  // Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
+  // barrel behind collapses BARREL_END.delay s after the curl (wave.js), spitting if it's heavy. A closeout ends past the stretch
+  // with `closeEnd` s of wave breaking all at once as the curl gets there (below: leads only, the curl's own pace untouched; a closing
+  // section's lead with the curl slowed for it lurched the curl at Haleiwa's end, test/built-end.mjs). wave.js waveEnd says which, and for a shoulder waits for the collapse. Only a payload
   // that says how it ends (`end`, the builder's DROP IN since 2026-12-02; older links and saved breaks end as they did).
-  ending: 2.5, endFade: 3, endU: 0, endH: 0.3, endClose: 3, endSlow: 0.8, endEase: 1.5, endStop: 0.5, endBall: 25,
+  ending: 2.5, endFade: 3, endH: 0.3, closeEnd: 3, closeKeep: 0.4, endClose: 3, endSlow: 0.8, endEase: 1.5, endStop: 0.5, endBall: 25,
   sharp: { rate: 8 / MPH, uRate: 1.5 }, // (a reef with sharp edges (the payload's `sharp`; the user, 2026-11-24): the wave may change faster,
   // so a ledge still jacks up quickly (~0.7 s from barrel to ledge) and a sudden section still feels sudden; speed still makeable)
 };
@@ -190,10 +190,31 @@ export function funPayload(data) {
         const into = sm(Math.min(1, (p.s - end0) / FUN.endEase)), stop = sm(Math.min(1, Math.max(0, (p.s - closeTo) / (FUN.endStop * slow))));
         p.peel = (peelEnd + (slow - peelEnd) * into) * (1 - stop); p.e = 0; p.k = 0;
       }
-      if (!(after > 0)) return;
-      if (p.u != null) p.u = +(p.u + (FUN.endU - p.u) * after).toFixed(3);
+      // (the shape held as it is at the stop (was eased to a spilling one, endU 0): an unbroken wave of a gentler shape stands taller
+      // at the same share of its breaker, so the wall ahead of the stopped curl dipped and then rose again where the shape changed,
+      // a rounded hump on the backed-off shoulder (the user, 2026-12-08, Pipe). It still shrinks (endH) and the share falls
+      // (wave.js approachRatio), so it keeps getting smaller)
     });
   }
+  // (a closeout, the builder's Ending or the reef's own (the user, 2026-12-08: "an ending to the wave that breaks from the wave model ...
+  // two options: closeout or shoulder"): past the end of the stretch `closeEnd` s of the wave's pace more of the wave, all of it
+  // breaking at once as the curl gets to the end: each spot's lead (`e`, the builder's clock: wave.js earlyLead) just what puts its
+  // break there. It was only the curl stopping, the wave there standing on unbroken, a countdown saying closeout)
+  let closeAt = null;
+  if (data.mode === 'full' && data.end === 'closeout') {
+    const ds = P[1].s - P[0].s, last = P[P.length - 1], end0 = len, v = Math.max(0.5, Math.hypot(last.peel, last.c || 0));
+    for (let s = last.s + ds; s <= end0 + FUN.closeEnd * band.pace + 1e-6; s += ds) P.push({ ...last, s: +s.toFixed(2), k: 0 });
+    // (its far part smaller, to endH of itself by the end: the wave past it stood on at full height, unbroken, a wall beside the
+    // closeout's whitewater)
+    const span = FUN.closeEnd * band.pace, sm = (w) => w * w * (3 - 2 * w);
+    P.forEach((p) => {
+      if (!(p.s > end0)) return;
+      p.e = +Math.max(p.e || 0, (p.s - end0) / v).toFixed(2);
+      const w = sm(Math.min(1, Math.max(0, (p.s - end0 - FUN.closeKeep * span) / ((1 - FUN.closeKeep) * span))));
+      if (p.H != null) p.H = +(p.H * (1 - (1 - FUN.endH) * w)).toFixed(2);
+    });
+    len = P[P.length - 1].s; closeAt = end0;
+  }
   P.forEach((p) => { p.peel = +p.peel.toFixed(2); });
-  return { ...data, length: len, ...(rideEnd != null ? { rideEnd, rideStop } : {}), base: +squash(data.base, band).toFixed(2), profile: P, funApplied: true };
+  return { ...data, length: len, ...(rideEnd != null ? { rideEnd, rideStop } : {}), ...(closeAt != null ? { closeAt } : {}), base: +squash(data.base, band).toFixed(2), profile: P, funApplied: true };
 }

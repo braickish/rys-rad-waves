@@ -17,6 +17,9 @@ const foamAhead = (xs, t) => {
   return 'section';
 };
 // (moments on a wave where foam stands at the top ahead of the curl: [time, xs, kind])
+// (not within 2 s of the end of the wave (wave.js waveEnd): there the ride ends, a closeout's dive under it (Fun's closing stretch
+// past the end of a built wave, fun.js) or the shoulder's kick-out, whatever the lip does)
+const nearEnd = () => { const e = W.waveEnd(); return !!e && e.at - W.RIDE.time < 2 + 1.5; };
 function moments(id, kind, want = 10) {
   const out = [];
   for (let seed = 1; seed <= 8 && out.length < want; seed++) {
@@ -25,7 +28,7 @@ function moments(id, kind, want = 10) {
     for (let i = 0; i < 45 / dt && out.length < want; i++) {
       S.stepSea(dt); if (i % 24) continue;
       for (let x = Math.ceil(cz) + 0.5; x <= cz + (kind === 'section' ? 10 : 4); x += 0.5) {
-        if (foamAhead(x, R.topOfFace(x)) === kind && !W.RIDE.closed && !W.RIDE.closing) { out.push([seed, i, x]); i += 120; break; }
+        if (foamAhead(x, R.topOfFace(x)) === kind && !W.RIDE.closed && !W.RIDE.closing && !nearEnd()) { out.push([seed, i, x]); i += 120; break; }
       }
     }
   }
