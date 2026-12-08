@@ -650,9 +650,6 @@ export function createRider() {
 // start before the peak breaks (peel 0 then), so theirs is the takeoff's average curl speed over its first 30 m.
 export function dropInSpeed() {
   let v = PEEL_SPEED;
-  // (a deep takeoff starts before the peak breaks (wave.js TAKEOFF_LEAD): the curl hasn't moved yet, PEEL_SPEED 0, and you dropped
-  // in at vLow, ~10 mph, 17 m behind Pipe's curl 3 s on with no input. The pace it will peel at, the plain wall's)
-  if (WAVE.built && RIDE.time < 0) v = holdPeel();
   if (WAVE.bar && RIDE.map) { const dt = breaksAt(30) - breaksAt(0); v = dt > 0 ? 30 / dt : TUNE.softMax; }
   return clamp(v, TUNE.vLow, TUNE.softMax);
 }
