@@ -1219,7 +1219,8 @@ const A_KEYS = ['a0', 'a1', 'a2', 'a3', 'a4']; // (made once: building them per 
 export function approachRatio(xs) {
   const X = RIDGE.c + xs, tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
   const d = tau * Math.max(0.5, profileAt('c', X)) * Math.sqrt(SIZE);
-  const v = (k) => (k === 0 ? 1 : profileAt(A_KEYS[k - 1], X));
+  const bk = WAVE.ridges.profile[0].bk != null ? profileAt('bk', X) : 1; // (the incoming wave as a share of the breaker before its steep bottom stood it up: built.js bk)
+  const v = (k) => (k === 0 ? 1 : profileAt(A_KEYS[k - 1], X) / bk);
   let r;
   if (d >= APPROACH_D[APPROACH_D.length - 1]) r = v(APPROACH_D.length - 1);
   else { let k = 1; while (APPROACH_D[k] < d) k++; const f = (d - APPROACH_D[k - 1]) / (APPROACH_D[k] - APPROACH_D[k - 1]); r = v(k - 1) + (v(k) - v(k - 1)) * smooth(f); }

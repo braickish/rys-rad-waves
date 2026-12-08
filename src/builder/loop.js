@@ -62,6 +62,10 @@ export function clampLoop(side, a, b) {
 // What the looped wave would be.
 export function loopInfo(side, a, b, step = 10) {
   const prof = [];
+  // (the last reading on the ride: past it the height is held, not drawn toward the next reading beyond the ride's end. Pipe's
+  // ends 8 m short of a point in its inside channel reading a 4.5 m wave in 4.8 m of water, not breaking, and its last metres
+  // rose to 3.7 m breakers, 1.5x the inside's: the wall ahead stood taller than the curl late in the ride; the user, 2026-12-07)
+  const lastIn = side.ride != null && b <= side.ride + 1e-6 ? side.curl.filter((q) => q.s <= side.ride + 1e-6).pop() : null; // (a stretch Fun runs on past the ride's end reads the water there: not held)
   for (let s = a; s <= b + 1e-6; s += step) {
     // (the curl's speed along the line, over 40 m: rays wobble. The window slides in at the stretch's ends rather than
     // shrinking: through a section the curl's time stands still, and over a few metres it came out at hundreds of m/s)
@@ -75,7 +79,8 @@ export function loopInfo(side, a, b, step = 10) {
     const xw = side.sharp ? 10 : 20;
     let xs = 0, xn = 0, ss = 0, sn = 0; for (let d = -xw; d <= xw; d += 5) { const q2 = curlAt(side.curl, Math.min(b, Math.max(a, s + d))); if (q2 && isFinite(q2.xi)) { xs += q2.xi; xn++; } if (q2 && isFinite(q2.step)) { ss += q2.step; sn++; } }
     // (early: how long before the curl gets here this spot breaks on its own: a section breaking ahead; 0 almost everywhere)
-    prof.push({ s: s - a, v, peel, c: p.c, H: p.H, xi: xn ? xs / xn : NaN, step: sn ? ss / sn : 0, xiAt: p.xi, stepAt: p.step ?? 0, app: p.app, th: p.th, crest: p.crest, kind: p.kind, early: isFinite(p.tb) ? Math.max(0, p.t - p.tb) : 0 }); // (xi: how it breaks, averaged over +-20 m; xiAt / stepAt: at the spot itself)
+    const held = lastIn && s > lastIn.s ? lastIn : p; // (past the last reading on the ride: its height and approach held)
+    prof.push({ s: s - a, v, peel, c: p.c, H: held.H, xi: xn ? xs / xn : NaN, step: sn ? ss / sn : 0, xiAt: p.xi, stepAt: p.step ?? 0, app: held.app, th: p.th, crest: p.crest, kind: p.kind, early: isFinite(p.tb) ? Math.max(0, p.t - p.tb) : 0 }); // (xi: how it breaks, averaged over +-20 m; xiAt / stepAt: at the spot itself)
   }
   const vs = prof.map((p) => p.v), mean = vs.reduce((x, y) => x + y, 0) / vs.length;
   let sections = 0, inSec = false;
@@ -156,19 +161,9 @@ export const ledgeK = (step) => { const g = Math.min(1, Math.max(0, ((step || 0)
 // 10 m and ride as they did. (plans/2026-11-30-builder-wave-detail.md step 1)
 export const PAYLOAD_DS = 4;
 export const CREST_NONE = -999; // (a crest reading the rays couldn't give: the game leaves it out, wave.js updateBend)
-// How much taller a wave stands before it breaks on a steep bottom (plan step 1b; the user, 2026-11-30: the height a little up
-// or down, as in reality). Both of the builder's models break a wave at a fixed height for the depth (rays.js gamma 0.78, the
-// height model's Hs / h 0.47), a flat beach's; on a steeper bottom it shoals further before it goes: Weggel's (1972) breaker
-// index, gamma = b(m) - a(m) Hb / (g T^2) on slope m (from xi: m = xi sqrt(H0 / L0)). Breaking in shallower water, the wave has
-// shoaled more: with H ~ h^-1/4 (Green's law) and Hb = gamma h, Hb goes as gamma^(1/5). Never lower than the model's (gamma
-// at least 0.78), at most BREAKER_MAX. Haleiwa: x1.13 at its hollow takeoff, x1.10 along the wall, x1.06 on the crumbly inside.
-export const BREAKER_MAX = 1.15;
-export function breakerK(xi, H, swell) {
-  if (!(xi > 0) || !(H > 0) || !(swell?.H > 0) || !(swell?.T > 0)) return 1;
-  const g = 9.81, L0 = g * swell.T ** 2 / (2 * Math.PI), m = xi * Math.sqrt(swell.H / L0);
-  const A = 43.8 * (1 - Math.exp(-19 * m)), B = 1.56 / (1 + Math.exp(-19.5 * m)), gamma = Math.max(0.78, B - A * H / (g * swell.T ** 2));
-  return Math.min(BREAKER_MAX, (gamma / 0.78) ** 0.2);
-}
+// (breakerK, BREAKER_MAX: in breaker.js, which the game reads too (built.js: the incoming wave hasn't had it))
+export { BREAKER_MAX, breakerK } from './breaker.js';
+import { breakerK } from './breaker.js';
 export function wavePayload(side, which, mode, a, b, swell, board = 'shortboard') {
   const I = loopInfo(side, a, b, PAYLOAD_DS);
   for (const p of I.profile) p.H *= breakerK(p.xiAt, p.H, swell); // (the breaker's height on its own slope: breakerK)

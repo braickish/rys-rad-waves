@@ -11,6 +11,7 @@ import reef from './reef.js';
 import { KF_PIPE_HEAD, KF_ALMOND_HEAD, sstep, withBore, matchTs } from './shapes.js';
 import { funPayload } from '../builder/fun.js';
 import { unpackBuilt } from './built-link.js';
+import { breakerK } from '../builder/breaker.js';
 // (the wave model's shape state and tubeAt, handed over by wave.js once it has them: importing wave.js here would loop,
 // since it loads the wave list, which loads this)
 export const env = { SHAPE: { a: 0 }, tubeAt: () => 0, setTube: (a) => (a === 3 ? 1 : 0), barrelEnd: () => 0 };
@@ -121,6 +122,11 @@ function applyBuilt(data) {
   // and must not be scaled twice; the user, 2026-11-24: the replay showed a bigger wave than the one surfed)
   if (sc !== 1) data = { ...data, H: data.H * sc, base: data.base * sq, c: data.c != null ? data.c * sq : data.c, scale: 1, scaleApplied: (data.scaleApplied || 1) * sc,
     profile: data.profile.map((q) => ({ ...q, peel: q.peel * sq, H: q.H != null ? q.H * sc : q.H, c: q.c != null ? q.c * sq : q.c, ...(q.e ? { e: q.e * sq } : {}) })) };
+  // (bk: how much the breaker here was stood up on its steep bottom (the builder's breakerK, loop.js wavePayload). The wave on its
+  // way in (a0-a4) is a share of the breaker before that: the extra shoaling is in the last metres where it breaks, so the wall
+  // ahead of the curl is drawn that much smaller (wave.js approachRatio; the user, 2026-12-07: Pipe's shoulder stood too tall,
+  // ~12% here). From the reef's own breaker height, at the swell the builder ran (scale 1))
+  if (data.profile[0]?.a0 != null) { const un = data.scaleApplied || 1; data = { ...data, profile: data.profile.map((q) => ({ ...q, bk: breakerK(q.xi, q.H / un, data.swell) })) }; }
   // Fun (the surfable-waves plan, src/builder/fun.js): the wave's extremes tamed, its character kept; Real as the reef makes it
   data = funPayload(data);
   // Size, with no cap (the user, 2026-11-22): k = the breakers' height against Raglan's (its ~3.5 m face at scale 1.25 is a
