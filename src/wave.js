@@ -1260,7 +1260,16 @@ export const APPROACH_D = [0, 10, 20, 40, 80, 160], APPROACH_MAX = 0.92, END_FAD
 let _apD = 0; // (the last approachRatio's distance out to sea, m: wallAheadPhase's rounding)
 const A_KEYS = ['a0', 'a1', 'a2', 'a3', 'a4']; // (made once: building them per call was a string per lookup)
 export function approachRatio(xs) {
-  const X = RIDGE.c + xs, tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
+  const X = RIDGE.c + xs, E = WAVE.built?.rideEnd;
+  let tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
+  // (past the ride's end Fun slows the curl to a stop (a game ending, not the reef's wave arriving later): past where it stops
+  // the curl never comes and tau ran off to the schedule's end, so the wave a few metres on read as far out to sea: the wall
+  // there snapped back to steep and the far shoulder's widening came on at once, a wall standing in the barrel's mouth (the
+  // user, 2026-12-08). Past the end, as long to get there as to the end, then on at the wave's own pace)
+  if (E != null && X > E && !WAVE.ridges?.loop) {
+    const tE = Math.max(0, curlTime(E) - RIDE.time - earlyLead(E));
+    tau = Math.min(tau, tE + (X - E) / Math.max(0.5, WAVE.peelSpeed * Math.sqrt(SIZE)));
+  }
   const d = tau * Math.max(0.5, profileAt('c', X)) * Math.sqrt(SIZE);
   const bk = WAVE.ridges.profile[0].bk != null ? profileAt('bk', X) : 1; // (the incoming wave as a share of the breaker before its steep bottom stood it up: built.js bk)
   const hk = WAVE.ridges.profile[0].hk != null ? profileAt('hk', X) : 1; // (the reef's own breaker against Fun's: built.js hk)
@@ -1274,7 +1283,7 @@ export function approachRatio(xs) {
   // (Fun's rideEnd: Pipe backing off into its channel) from where it ends, over END_FADE m: Fun runs the wave on ~90 m past it
   // at the inside's height, and the wall there stood as tall as the inside's breakers; the user, 2026-12-07: "drops and then gets
   // bigger", a rounded unbroken swell in the channel)
-  const R = WAVE.ridges, E = WAVE.built.rideEnd;
+  const R = WAVE.ridges;
   if (!R.loop && E != null) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - E) / END_FADE)));
   else if (!R.loop && X > R.length) r *= 1 - 0.67 * smooth(Math.min(1, Math.max(0, (X - R.length - 40) / 160)));
   return Math.min(APPROACH_MAX, r);
