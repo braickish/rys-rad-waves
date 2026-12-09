@@ -108,7 +108,7 @@ const baseTune = wave.tune;
 // 40 mph (hard cap 39 -> 49), extra speed fades half as fast, drops slow down later.
 const GUN = {
   rTop: 2.3, rBottom: 8.2, turn: 3.6, minTurn: 1.2, hardRadius: 0.8, snapRate: 8, checkRate: 3.5,
-  softMax: 18, maxSpeed: 22, overBleed: 1.0, bleed: 0.4, maxAccelFast: 0.45, accelTaper: [9, 18],
+  softMax: 18, maxSpeed: 22, overBleed: 1.0, bleed: 0.4, maxAccelFast: 0.45, accelTaper: [9, 18], dropTerminal: 22,
   airs: false,
 };
 function applyBuilt(data) {

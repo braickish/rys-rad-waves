@@ -31,11 +31,6 @@ export const G = 9.8;
 // merged in by useWave().
 const RIDER_TUNE = {
   feed: 2.0, // how fast the pocket brings you up to speed (1/s)
-  // The board's drag on a drop, every wave and board (the user, 2026-12-08: too much speed off the drop, and no per-wave settings):
-  // gravity's pull down the face less the water's drag growing with the square of your speed, so a drop adds less the faster you
-  // go and nothing at `dropTerminal` (m/s, ~27 mph). It was per wave: Raglan's and the built waves' 17, the gun's 22, none on
-  // the hand-built Pipe. Pipe's drop now tops out ~26 mph (was ~29), Haleiwa ~21 (23); the pocket still carries you down the line.
-  dropTerminal: 12,
   heightSpeed: [0.45, 0.75], // the pocket's cruising speed scales with height on the face: base + slope x height (0 bottom, 1 top); per wave
   shoulderReach: 0, // the pocket's speed (and the water flowing up the face) carries this much further out toward the shoulder before it fades (m); per wave
   bleed: 0.9, // how fast extra speed fades / you bog down (1/s)
@@ -1730,7 +1725,7 @@ function stepSurf(r, input, dt) {
   const highDropNow = r.postMove ? 0 : topThird * Math.max(0, -Math.sin(r.phi)); // pointing down, high in the pocket
   const dropSteep = Math.max(steep, 0.9 * topThird); // the rounded crest still counts as a steep drop
   const dropBoost = r.postMove ? 1 : 1 + (T.topDropBoost - 1) * topThird;
-  // (`dropTerminal`, the board's drag on a drop, every wave: the faster you already go, the less a drop adds, fading to nothing at that speed, like
+  // (waves with `dropTerminal` (the user, 2026-12-08: back to the per-wave drag, after a day of one board drag for every wave, 12 m/s, that left riding down the line undragged and too fast): the faster you already go, the less a drop adds, fading to nothing at that speed, like
   // drag growing with speed; and `postMoveDrop`: dropping back down off a move pays only this much)
   const dropDrag = T.dropTerminal ? Math.max(0, 1 - (r.speed / T.dropTerminal) ** 2) : 1;
   let gDv = 0; // (energy pocket: gravity's change, added after the acceleration cap: a drop isn't capped, it's g sin(face))
@@ -1752,7 +1747,7 @@ function stepSurf(r, input, dt) {
     // speed off a move until mid-face" held you on the lip after snaps and re-entries, the user, 2026-11-21)
     if (net < 0) gDv = -net * gSlope * dropDrag * dt;
     else if (!(r.floater && T.floaterSteer)) gDv = -net * gSlope * dt;
-    if (hold < 0) gDv += -hold * gLocal * (r.tube ? 1 : crestFade(r, height)) * dt; // (no drop drag: holding a line is riding down the line, not the drop, the user's 2026-12-08 dropTerminal) // (... and like the pocket's pace it fades over the top of the face: up there the wave stops working for you, crestFade)
+    if (hold < 0) gDv += -hold * gLocal * dropDrag * (r.tube ? 1 : crestFade(r, height)) * dt; // (... and like the pocket's pace it fades over the top of the face: up there the wave stops working for you, crestFade)
   } else if (T.physPocket?.gravity) {
     // (`physPocket.gravity`: real gravity on the slope under the board, both ways: g sin(face angle) x how much you point
     // down / up it, so a drop gains sqrt(2 g x height) and a climb gives it back; drag above `dropTerminal` as before;
