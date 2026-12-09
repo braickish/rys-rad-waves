@@ -122,7 +122,7 @@ const PIPE_FACE = vec3f(0.12, 0.29, 0.30);
 const PIPE_GLOW = vec3f(0.16, 0.25, 0.27);
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
-@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, faceLip], [0, 0, 0, 0] (mesh.js slicePhases)
+@group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, faceLip], [bulgeK, bulgeD, ball, curtainFoam], [taper phase, taper shape, taper blend, 0] (mesh.js slicePhases)
 
 fn tableSet(si: u32, s: f32, j: u32) -> vec4f {
   let f = clamp((s - W.sMin) / (W.sMax - W.sMin), 0.0, 1.0) * f32(W.rows - 1u);
@@ -146,27 +146,34 @@ fn tableAt(s: f32, j: u32, ridge: f32) -> vec4f {
 }
 // Surface point for slice i, column j.
 // (whitewater beside a shoulder: blended toward the shoulder's stage, phase2, by blend; wave.js shoulderBlend)
-fn sliceAt(i: u32, j: u32) -> vec4f {
-  let sl = slices[i * 3u];
+fn sliceBase(i: u32, j: u32) -> vec4f {
+  let sl = slices[i * 4u];
   let e = tableAt(sl.y, j, sl.z);
-  let sb = slices[i * 3u + 1u];
+  let sb = slices[i * 4u + 1u];
   if (sb.y <= 0.0) { return e; }
   // (the shape only: its own foam and glow stay. Blended toward an unbroken shoulder's, whitewater went see-through, its foam
   // toward none (the user, 2026-11-30: whitewater white); the physics' foam (wave.js foam) never took the blend)
   let m = mix(e, tableAt(sb.x, j, sl.z), sb.y);
   return vec4f(m.x, m.y, e.z, e.w);
 }
+// (the end of a shoulder ride's taper: blended point by point toward the crumble's stage on its own shape, foam and all; wave.js endTaperDraw)
+fn sliceAt(i: u32, j: u32) -> vec4f {
+  let e = sliceBase(i, j);
+  let tp = slices[i * 4u + 3u];
+  if (tp.z <= 0.0) { return e; }
+  return mix(e, tableAt(tp.x, j, tp.y), tp.z);
+}
 fn surfacePoint(i: u32, j: u32) -> vec3f {
-  let sl = slices[i * 3u];
+  let sl = slices[i * 4u];
   let e = sliceAt(i, j);
   if (j == 0u || j == W.cols - 1u) { return vec3f(sl.x, 0.0, e.x); }
   let sz = select(1.0, sl.w, sl.w > 0.0); // (a built wave's size along its stretch, eased behind the curl: wave.js sizeFor)
   // (the trough's depth isn't scaled: the flats in front are the fixed reference, as wave.js controlPoints keeps point 14's
   // height; eased in from the face's foot (t 13) to the trough (t 14), and the flats beyond (t 14-15) stay unscaled)
   let tc = f32(j - 1u) / f32((W.cols - 3u) / 15u);
-  let ball = select(1.0, slices[i * 3u + 2u].z, slices[i * 3u + 2u].z > 0.0); // (a barrel end's ball: taller only, wave.js ballFor)
+  let ball = select(1.0, slices[i * 4u + 2u].z, slices[i * 4u + 2u].z > 0.0); // (a barrel end's ball: taller only, wave.js ballFor)
   let szy = mix(sz * ball, 1.0, smoothstep(13.0, 14.0, tc));
-  let lz = slices[i * 3u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
+  let lz = slices[i * 4u + 1u].z; let kz = select(1.0, lz, lz > 0.0); // (how steep within its shape: narrower about the crest, wave.js leanAt)
   let z0 = e.x * W.scale * sz; // (lr: wave.js LEAN_REACH, the lean about the crest within it, the flats beyond just moved with it: widened
   // all the way out, the column next to the unscaled edge folded back over it, a sliver across the sky)
   // (then back to nothing over the next 1.5 reaches: wave.js leanReach)
@@ -190,9 +197,9 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
     let tx = surfacePoint(i1, j) - surfacePoint(i0, j);
     n = normalize(cross(tu, tx));
   }
-  let sl = slices[i * 3u];
+  let sl = slices[i * 4u];
   let e = sliceAt(i, j);
-  let foam = e.z * select(1.0, slices[i * 3u + 2u].w, slices[i * 3u + 2u].w > 0.0); // (older whitewater goes patchy in the fragment shader, by phase, instead of fading by distance) (x the curtain's: wave.js curtainFoam, held off at the end of a shoulder ride until it collapses)
+  let foam = e.z * select(1.0, slices[i * 4u + 2u].w, slices[i * 4u + 2u].w > 0.0); // (older whitewater goes patchy in the fragment shader, by phase, instead of fading by distance) (x the curtain's: wave.js curtainFoam, held off at the end of a shoulder ride until it collapses)
   // Broken whitewater is lumpy (2026-11-23): the surface bumps in and out along its normal, the lumps tumbling toward
   // the shore down the bore's front.
   // (any whitewater behind the curl, not the white ahead of it; on a barrel only once its tube has collapsed (phase 1.3):
@@ -213,7 +220,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let lq = vec2f((sl.x + F.flow.x) * 0.35, p.z * 0.45 - F.camPos.w * 0.9);
   let lump = noise(lq) + 0.5 * noise(lq * 2.3 + vec2f(3.1, 0.0)) - 0.75;
   // (a face lip, wave.js faceLipAt: how far down the face this point is, crest 0 to trough 1, and the white band's own bulge)
-  let flD = slices[i * 3u + 1u].w;
+  let flD = slices[i * 4u + 1u].w;
   let cy = surfacePoint(i, 1u + 4u * (W.cols - 3u) / 15u).y;
   let ty = surfacePoint(i, 1u + 14u * (W.cols - 3u) / 15u).y;
   let tc0 = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
@@ -225,11 +232,11 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   // white and a thicker roll at its leading edge, building as the water comes down; x the wave's size, slicePhases' bulgeK. The
   // lumps are the look only, +-25%)
   // (bD: the bulge's own depth, wave.js faceLipBulgeOf: at a patch's ends its size shrinks, not its depth)
-  let bD = slices[i * 3u + 2u].y;
+  let bD = slices[i * 4u + 2u].y;
   let flTop = smoothstep(-0.02, min(0.2, 0.5 * bD), fdown);
   let flBand = select(0.0, (1.0 - smoothstep(bD - 0.2, bD + 0.05, fdown)) * flTop, bD > 0.0 && fdown > -0.05);
   let flFront = select(0.0, smoothstep(bD - 0.32, bD - 0.1, fdown) * (1.0 - smoothstep(bD - 0.1, bD + 0.08, fdown)) * flTop, bD > 0.0 && fdown > -0.05);
-  let flBulge = (flBand * (0.03 + 0.03 * bD) + flFront * (0.05 + 0.07 * bD)) * slices[i * 3u + 2u].x;
+  let flBulge = (flBand * (0.03 + 0.03 * bD) + flFront * (0.05 + 0.07 * bD)) * slices[i * 4u + 2u].x;
   let pd = p + n * (broken * lump * 0.3 * W.scale * sz + flBulge * (1.0 + 0.35 * lump));
   let pw = dirX(bendP(pd)); // (built along the wave, bent with the shoulder's curve and placed in the world)
   o.pos = F.viewProj * vec4f(pw, 1.0);

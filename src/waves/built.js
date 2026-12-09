@@ -14,7 +14,7 @@ import { unpackBuilt } from './built-link.js';
 import { breakerK } from '../builder/breaker.js';
 // (the wave model's shape state and tubeAt, handed over by wave.js once it has them: importing wave.js here would loop,
 // since it loads the wave list, which loads this)
-export const env = { SHAPE: { a: 0 }, tubeAt: () => 0, setTube: (a) => (a === 3 ? 1 : 0), barrelEnd: () => 0 };
+export const env = { SHAPE: { a: 0 }, tubeAt: () => 0, aheadOfBreak: () => 0, setTube: (a) => (a === 3 ? 1 : 0), barrelEnd: () => 0 };
 
 // The barrel end of the scale (plan step 7): Pipe's classic hand-built barrel (KF_PIPE: the wall stands up, the lip throws
 // into a round tube), scaled to the height of Raglan+'s section shape so blending toward it changes the shape, not the size.
@@ -27,6 +27,8 @@ export const KF_TUBE = withBore(KF_ALMOND_HEAD.map(({ s, p }) => ({ s, p: p.map(
 // (the ledge shape, past the barrel, is gone (the user, 2026-11-26): the almond is the heaviest; a ledge reef's u, up to 4, stops
 // at the almond, wave.js shapeU)
 const pipeFaceTop = (s) => 5.3 + (11.9 - 5.3) * sstep(-0.3, 0.2, s); // (Pipe's classic: the rideable face tops out under the roof once the lip throws)
+// (the crest's spray reaches this far ahead of where the wave is breaking, m: full to the first, gone by the second; plume below)
+const PLUME_AHEAD = [0.7, 1.0];
 
 const FALLBACK = { v: 1, mode: 'loop', side: 'left', length: 200, base: 7.6, H: 2.1, profile: [{ s: 0, peel: 7.6, k: 0, H: 2.1 }, { s: 200, peel: 7.6, k: 0, H: 2.1 }] };
 export const BROKEN_SLOW = 2, BROKEN_FROM = 1.8;
@@ -84,7 +86,10 @@ const wave = {
   lipImpact: (s, xs) => (xs === undefined ? 0 : reef.lipImpact(s) * Math.min(1, Math.max(env.tubeAt(xs), env.barrelEnd(xs)))),
   // (the offshore plume, spray blowing back off the crest, as Pipe's where it barrels (the user's Pipe sequence, 2026-12-07: spray
   // off the whole crest). Built waves had none: Pipe lost its plume when it became a built wave, 2026-12-01)
-  plume: (s, xs) => (xs === undefined ? 0 : reef.plume(s) * Math.min(1, env.tubeAt(xs))),
+  // (only where it's breaking: the peak's first break as it throws, and up to PLUME_AHEAD m ahead of either curl; it ran from stage
+  // -1.3, the unbroken wall well ahead of the curl smoking too (the user, 2026-12-09: "tied to the portion that is breaking ... up
+  // to 1 m ahead of the curl, in either direction"). Behind, as before, until the lip has landed)
+  plume: (s, xs) => (xs === undefined ? 0 : reef.plume(s) * Math.min(1, env.tubeAt(xs)) * (1 - sstep(PLUME_AHEAD[0], PLUME_AHEAD[1], env.aheadOfBreak(xs)))),
   thin: (s, t) => { const w = env.setTube(env.SHAPE.a); return raglanPlus.thin(s, t) * (1 - w) + (w > 0 ? reef.thin(s, t) * w : 0); },
   tune: {
     ...raglanPlus.tune,

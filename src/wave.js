@@ -688,6 +688,14 @@ function earlyLead(X) {
   const e = profileAt('e', X); if (!(e > 0)) return 0;
   return curlTime(X) - curlTime(builderAt(builderTime(X) - e));
 }
+// How far a spot is from breaking (m; 0 once it's breaking or broken): the time until the curl coming to it gets there, less a
+// section's lead, at the curl's own pace there. Either curl of a peak (peakBoth, curlTime), the peak's first break before it throws
+// as far off as its lead. Past a ride's end, where the curl stops, ever further. (built.js plume: the crest's spray)
+export function aheadOfBreak(xs) {
+  if (!WAVE.built || !WAVE.ridges?.profile) return 0;
+  const X = RIDGE.c + xs, tau = curlTime(X) - RIDE.time - earlyLead(X);
+  return tau > 0 ? tau * Math.max(0.5, profileAt('peel', X) * Math.sqrt(SIZE)) : 0;
+}
 function earlyPhase(xs) {
   const L = earlyLead(RIDGE.c + xs); // (s)
   return L > 0 ? L * WAVE.peelSpeed * Math.sqrt(SIZE) / WAVE.phase.behind : 0;
@@ -1009,6 +1017,20 @@ function endTaperU(xs, u) {
   const T = endTaperAt(xs); if (!T) return u;
   const { g, L, d } = T, w = d < 0 ? smooth((d + L) / L) : d < L ? 1 : 1 - smooth((d - L) / (END_TAPER.ahead * L));
   return u + (END_TAPER.u - u) * w * g;
+}
+// (drawn, the end's taper is a blend of the shapes themselves, not a walk along the stage and shape scales: walked, the shoulder past
+// the stopped curl went from Pipe's barrel set down through the steep-section sets (their faces stand further in) and its stage
+// through the throwing ones, so the face moved in ~0.4 m and then out ~2.5 m within half a second, a wall moving in and out under a
+// surfer tracking along it (the user, 2026-12-09). Now the water there is the untapered wave's (s0 on u0) blended point by point
+// toward the crumble's (s1 on uT) by w: straight from one to the other. phaseAt and shapeU keep the tapered values for the rules
+// (the barrel, the whitewater, the wall ahead). For the spot's own stage only: an explicit stage (a tube's height, 0.8) is as asked)
+export function endTaperDraw(xs, s) {
+  const T = endTaperAt(xs); if (!T || !(T.g > 0) || s !== phaseAt(xs)) return null;
+  const { g, L, m, d } = T, C = END_TAPER.crumble, P = WAVE.ridges?.profile; if (!P || P[0].u == null) return null;
+  const wsp = d < 0 ? smooth((d + L) / L) : d < L ? 1 : 1 - smooth((d - L) / (END_TAPER.ahead * L));
+  const s1 = d < L ? C + (phaseRaw(m - L) - C) * smooth((L - d) / (2 * L)) : C;
+  const u0 = shapeSet(Math.min((WAVE.shapes || SHAPES).length - 1, Math.max(0, profileAt('u', RIDGE.c + xs))));
+  return { s0: phaseRaw(xs), u0, s1, uT: shapeSet(END_TAPER.u), w: g * wsp };
 }
 function phaseRaw(xs) {
   // (the rate changes smoothly through the curl: a sharp change there shows
@@ -1397,15 +1419,22 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
     // (the mix between neighbouring sets eased (smooth), not straight: straight, the shape's rate of change along the wave jumped
     // wherever u crossed a whole set, a crease in the water; riding low it slid the board out sideways in one step (the user,
     // 2026-12-08: "a weird flow change that can shift the board", Haleiwa ~3 m ahead of the curl). shaders.js tableAt the same)
-    const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i);
-    kfPoints(SHAPES[i], s, out, scale);
-    if (w > 1e-4) { kfPoints(SHAPES[i + 1], s, _cpB, scale); for (let q = 0; q < NP * 2; q++) out[q] += (_cpB[q] - out[q]) * w; }
+    const td = WAVE.built ? endTaperDraw(xs, s) : null, s0 = td ? td.s0 : s; // (the end's taper, drawn as a blend: endTaperDraw)
+    const u = td ? td.u0 : shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i);
+    kfPoints(SHAPES[i], s0, out, scale);
+    if (w > 1e-4) { kfPoints(SHAPES[i + 1], s0, _cpB, scale); for (let q = 0; q < NP * 2; q++) out[q] += (_cpB[q] - out[q]) * w; }
     // (whitewater beside a shoulder: blended toward the shoulder's stage, shoulderBlend above)
     const sb = WAVE.built ? shoulderBlend(xs) : null;
     if (sb) {
       kfPoints(SHAPES[i], sb.s2, _cpS, scale);
       if (w > 1e-4) { kfPoints(SHAPES[i + 1], sb.s2, _cpB, scale); for (let q = 0; q < NP * 2; q++) _cpS[q] += (_cpB[q] - _cpS[q]) * w; }
       for (let q = 0; q < NP * 2; q++) out[q] += (_cpS[q] - out[q]) * sb.w;
+    }
+    if (td && td.w > 0) {
+      const iT = Math.min(SHAPES.length - 2, Math.floor(td.uT)), wT = setMix(td.uT, iT);
+      kfPoints(SHAPES[iT], td.s1, _cpS, scale);
+      if (wT > 1e-4) { kfPoints(SHAPES[iT + 1], td.s1, _cpB, scale); for (let q = 0; q < NP * 2; q++) _cpS[q] += (_cpB[q] - _cpS[q]) * wT; }
+      for (let q = 0; q < NP * 2; q++) out[q] += (_cpS[q] - out[q]) * td.w;
     }
     // (a built wave's size along its stretch. Behind the curl, as the whitewater ages (phase 1.3 -> 3), it eases to the ride's own
     // size (1): at the curl the wave stands up at its local size, but further back the local size kept reshaping the bore's foam
@@ -1824,4 +1853,4 @@ export function segmentHit(sl, az, ay, bz, by) {
 }
 
 // (the built wave's functions need the shape state and tubeAt: handed over here, src/waves/built.js env)
-builtEnv.SHAPE = SHAPE; builtEnv.tubeAt = tubeAt; builtEnv.barrelEnd = barrelEnd; builtEnv.setTube = (a) => SET_TUBE[a] ?? 0;
+builtEnv.SHAPE = SHAPE; builtEnv.tubeAt = tubeAt; builtEnv.aheadOfBreak = aheadOfBreak; builtEnv.barrelEnd = barrelEnd; builtEnv.setTube = (a) => SET_TUBE[a] ?? 0;
