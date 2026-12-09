@@ -637,7 +637,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    standUp: false, paddle: 0, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
+    standUp: false, paddle: 0, padV: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -1078,25 +1078,37 @@ function stepFalls(r, dt) {
 // crouch in there by `tubeCrouchDamp` of what's left (the user, 2026-11-24: a bit more in the barrel, further crouched).
 export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1 - (T.tubeCrouchDamp || 0) * (r.tubeCrouchK || 0));
 // Paddling in (a deep takeoff, wave.js TAKEOFF_PADDLE; the user, 2026-12-09: "at some point as the wave comes under you it gets steep
-// enough to pop up and start riding"). Lying on the board at the bottom of the face, pointed down it at the takeoff's heading,
-// paddling toward the beach at PADDLE_SPEED. The water rushing up the face (faceFlow, falling with height by Bernoulli as liftTop's:
-// sqrt(1 - 0.88 h)) carries you up it, less your paddling; and the wave stands up under you. Once the face under you is POP_SLOPE
-// steep you pop up (r.paddle 0, drawn surfer.js) and ride from there, from still, as the takeoff did. No input while paddling.
-// (On Pipe: from the bottom 3 s before the old start, popping ~1.3 s before the peak throws, 25% up the face; it was 75%.)
-export const PADDLE_SPEED = 1.8, POP_SLOPE = 30; // (m/s, a strong paddler's sprint; deg)
+// enough to pop up and start riding"; then: catching it as the move from paddling to gravity down a moving slope, not a set angle).
+// Lying on the board at the bottom of the face, pointed down it at the takeoff's heading, paddling. Your speed down the face against
+// the wave, r.padV (- : the wave overtaking you, carrying you up it), from three things along the fall line:
+//   gravity: g sin(face angle) where you are;
+//   paddling: PADDLE_THRUST (a stroke's push per kg);
+//   the board's drag through the water: k w|w|, w your speed through the water = r.padV + the uprush (faceFlow, falling with height
+//   by Bernoulli as liftTop's: the water streams up the face against the wave, so holding your place on it is moving through it).
+// k from paddling on flat water: the drag balances the stroke at PADDLE_SPEED, k = PADDLE_THRUST / PADDLE_SPEED^2. You're caught,
+// and pop up (r.paddle 0, drawn surfer.js), once you're keeping pace with the wave (r.padV >= 0) and gravity alone would keep you
+// going without paddling (g sin >= the drag); then you ride from there at that speed. Or, if it never gets that steep, as the peak
+// throws. A wave that steepens fast (Pipe) opens that window late and short; one that rolls in gently, early and long.
+// (xs held: the takeoff heading is mostly down the face, -70 deg; the motion is taken along the fall line)
+export const PADDLE_SPEED = 1.8, PADDLE_THRUST = 0.8; // (m/s, a strong paddler's sprint on flat water; m/s^2, a stroke's push: ~65 N on ~80 kg of surfer and board, a hard sprint (measured paddling ~20-40 N); at 0.4 Pipe's pop-up came 21 deg, 0.27 s before the peak threw; at 0.8, 37 deg, the user's pick to try first, 2026-12-09)
+const PADDLE_DRAG = PADDLE_THRUST / (PADDLE_SPEED * PADDLE_SPEED); // (1/m)
 function stepPaddle(r, dt) {
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
   let yc = -Infinity; for (let t = top; t <= TUNE.tBottom; t += 0.05) yc = Math.max(yc, surface(r.xs, t)[1]);
   const h = clamp((surface(r.xs, r.t)[1] - yb) / Math.max(0.3, yc - yb), 0, 1);
-  const up = Math.max(0, faceFlow() * Math.sqrt(Math.max(0, 1 - 0.88 * h)) - PADDLE_SPEED); // (m/s up the face)
-  const P0 = surface(r.xs, r.t), P1 = surface(r.xs, r.t - 0.01), span = Math.max(1e-3, Math.hypot(P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]) / 0.01);
-  r.t = Math.max(top, r.t - up * dt / span); // (smaller t: up the face)
+  const q = faceFlow() * Math.sqrt(Math.max(0, 1 - 0.88 * h)); // (the uprush here, m/s)
+  const f0 = frameAt(r.xs, r.t), sinA = clamp(f0.e2[1], 0, 1); // (the face's slope here)
+  if (r.padV == null) r.padV = PADDLE_SPEED - q; // (paddling at your pace through the water as it comes)
+  const w = r.padV + q, drag = PADDLE_DRAG * w * Math.abs(w);
+  r.padV += (9.81 * sinA + PADDLE_THRUST - drag) * dt;
+  const P0 = surface(r.xs, r.t), P1 = surface(r.xs, r.t + 0.01), span = Math.max(1e-3, Math.hypot(P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]) / 0.01);
+  r.t = clamp(r.t + r.padV * dt / span, top, TUNE.tBottom); // (larger t: down the face)
+  if (r.t >= TUNE.tBottom && r.padV > 0) r.padV = 0; // (not ahead of the wave's foot: you paddle onto it from there)
   r.speed = 0; r.height = h;
-  const f = frameAt(r.xs, r.t);
-  syncPose(r, f);
+  syncPose(r, frameAt(r.xs, r.t));
   r.moveVel = null; r.held = null; // (popping up as from a standing start: nothing carried over)
-  // (the pop-up: the face here POP_SLOPE steep; or, if it never gets there, as the peak throws)
-  if (Math.asin(clamp(f.e2[1], -1, 1)) * 57.3 >= POP_SLOPE || RIDE.time >= 0) r.paddle = 0;
+  // (caught: keeping pace, and gravity alone holds it, no paddling)
+  if ((r.padV >= 0 && 9.81 * sinA >= drag) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); }
 }
 export function stepRider(r, input, dt) {
   r.events.length = 0;
