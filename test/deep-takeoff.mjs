@@ -55,7 +55,9 @@ if (wave === 'reef') {
   check(made.length >= 2, `committing to the drop makes it (${made.length} of ${makes.length})`);
   check(makes.every((n) => res[n].drop == null || res[n].drop > lead - 0.3), '... riding down the face, no free fall early on');
   const late = res['hang at the top until it throws (late)'];
-  check(!!late.wipe, `late: hanging at the top it takes you (${late.wipe || 'made it'})`);
+  // (from under the throwing lip, 2026-12-08: hanging at the top the face goes past vertical under you and lets go, the free fall;
+  // it was over the back from out ahead of the lip's edge)
+  check(late.drop != null && late.drop >= lead, `late: hanging at the top until it throws, the water lets go under you (${late.drop != null ? `${(late.drop - lead).toFixed(2)} s from the break` : late.wipe || 'rode down'})`);
 }
 // A ride from the builder carries its Takeoff (ridePayload's `takeoff`): your break takes off where you picked; without it, as before.
 {
