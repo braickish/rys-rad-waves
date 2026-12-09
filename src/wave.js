@@ -324,13 +324,16 @@ const END_SLUMP_IN = 0.6; // (eased in over this much of the span from its back,
 // (the end of a shoulder ride slumps only once it collapses, RIDE.endBall: from the lip coming down (phase 0.7) it squashed the still
 // throwing lip into a flat white slab for ~0.5 s before the collapse, the user's sequence, 2026-12-02, test/end-shots.mjs)
 const ballOnly = (xs, s) => {
-  const end = endBallSpan(RIDGE.c + xs);
-  if (end) { // (the end of a shoulder ride: slumped once it has collapsed, and it stays down (a mid-ride end's ball shrinks back as it ages: there it stood back up, a full-height wall against the shoulder))
-    if (!RIDE.endBall || !(s > 0.7)) return 1;
+  const b = barrelBall(xs, s), mid = b > 0 ? 1 + BARREL_END.ball * b : 1;
+  const end = endBallEdge(RIDGE.c + xs);
+  if (!end) return mid;
+  // (the end of a shoulder ride: slumped once it has collapsed, and it stays down (a mid-ride end's ball shrinks back as it ages: there it stood back up, a full-height wall against the shoulder))
+  let slump = 1;
+  if (RIDE.endBall && s > 0.7) {
     const g = barrelEndAt(RIDGE.c + xs), back = smooth(Math.min(1, (RIDGE.c + xs - end.x0) / (END_SLUMP_IN * FUN_END_BALL * end.k)));
-    return g > 0 ? 1 - END_SLUMP * back * smooth(Math.min(1, g / BARREL_END.full)) * smooth(Math.min(1, (s - 0.7) / 0.8)) : 1;
+    if (g > 0) slump = 1 - END_SLUMP * back * smooth(Math.min(1, g / BARREL_END.full)) * smooth(Math.min(1, (s - 0.7) / 0.8));
   }
-  const b = barrelBall(xs, s); return b > 0 ? 1 + BARREL_END.ball * b : 1;
+  return mid + (slump - mid) * end.e;
 };
 // (the end of a shoulder ride takes the lift off gradually across its span, END_WW_EASE of it: cut off where the span starts, the
 // whitewater's top stepped up toward the end, "this line should be more gradual", the user, 2026-12-02)
@@ -338,8 +341,8 @@ const END_WW_EASE = 0.7;
 export const ballFor = (xs, s) => endBackoff(xs) * ballFor0(xs, s);
 const ballFor0 = (xs, s) => {
   const lift = wwLift(xs, s); if (lift === 1) return ballOnly(xs, s);
-  const EB = endBallSpan(RIDGE.c + xs); if (!EB) return ballOnly(xs, s) * lift;
-  const w = smooth(Math.min(1, (RIDGE.c + xs - EB.x0) / (END_WW_EASE * FUN_END_BALL * EB.k)));
+  const EB = endBallEdge(RIDGE.c + xs); if (!EB) return ballOnly(xs, s) * lift;
+  const w = smooth(Math.min(1, (RIDGE.c + xs - EB.x0) / (END_WW_EASE * FUN_END_BALL * EB.k))) * EB.e;
   return ballOnly(xs, s) * (1 + (lift - 1) * (1 - w));
 };
 // The whitewater behind the curl only gets lower going back from it (built waves; the user, 2026-12-02: "the drop in the shoulder
@@ -1134,6 +1137,16 @@ function endBallSpan(X) {
   const RE = WAVE.built?.rideEnd; if (RE == null || WAVE.ridges?.loop) return null;
   const k = WAVE.sizeK || 1, x0 = RE - FUN_END_BALL * k;
   return X >= x0 && X <= (RIDE.endBall ? RIDE.endBall.x - 0.5 : RE + 4 * k) ? { x0, k } : null; // (behind the stopped curl only: the shoulder ahead stays unbroken)
+}
+// (the end span's look, eased out across its far end, END_EDGE m (x the wave's size) either side: e 1 inside, 0 past it. Cut off
+// there, the slumped end stood ~1.5 m below the barrel-end ball just ahead of it, a cliff in the whitewater beside the stopped curl
+// (the user, 2026-12-08, Pipe's end); endBallSpan itself, for riding through it, keeps its edge)
+const END_EDGE = 1.5;
+function endBallEdge(X) {
+  const RE = WAVE.built?.rideEnd; if (RE == null || WAVE.ridges?.loop) return null;
+  const k = WAVE.sizeK || 1, x0 = RE - FUN_END_BALL * k; if (X < x0) return null;
+  const x1 = RIDE.endBall ? RIDE.endBall.x - 0.5 : RE + 4 * k, B = END_EDGE * k, e = smooth(Math.min(1, Math.max(0, (x1 + B - X) / (2 * B))));
+  return e > 0 ? { x0, k, e } : null;
 }
 // (the end of a Fun shoulder ride, behind the curl once it has slowed into its stop: the lip there lands and stays down, the
 // whitewater you can ride through (the user, 2026-12-02: "the lip needs to stay down and just turn white and whitewater as the
