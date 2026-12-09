@@ -759,10 +759,10 @@ const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : ste
 // (2026-12-08, the user: "should drop in on the other side of the lip", then "on the other side of the edge of the lip": the
 // curl stands still until the peak breaks while you ride down at `phi`, ~3.2 m along the wave over the lead; at xs 1, then -2,
 // that carried you out ahead of the lip's edge (+4.3, +1.3 m) by the time it threw. Now -4.7: ~1.5 m behind the edge, under the
-// middle of the throwing lip, when it throws.)
+// middle of the throwing lip, when it throws. Then (the user): another 3 m, -7.7.)
 export const TAKEOFF = {
   peak: { phase: -0.2, height: 0.95, phi: -65 },
-  deep: { xs: -4.7, height: 0.85, phi: -70 },
+  deep: { xs: -7.7, height: 0.85, phi: -70 },
   steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
 };
 function takeoffXs(phase) {
