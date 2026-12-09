@@ -756,9 +756,11 @@ const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : ste
 // (2026-12-07, the user, from a Pipe photo: catch it before it kicks over, ~2 s earlier, before it's vertical. Deep starts the
 // ride wave.js TAKEOFF_LEAD s before the peak breaks (PEAK_WIDTH m of it at once), `xs` m along from the near end of that break,
 // `height` up the face as it stands up: you ride down as it steepens; late, it goes vertical under you and lets go, the fall.)
+// (2026-12-08, the user: "should drop in on the other side of the lip": 3 m deeper, xs 1 -> -2, 2 m behind the near end of
+// the peak's first break, under where the lip will throw.)
 export const TAKEOFF = {
   peak: { phase: -0.2, height: 0.95, phi: -65 },
-  deep: { xs: 1, height: 0.85, phi: -70 },
+  deep: { xs: -2, height: 0.85, phi: -70 },
   steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
 };
 function takeoffXs(phase) {
