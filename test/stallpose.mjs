@@ -3,7 +3,7 @@
 // the water. Frontside: stalling low on Pipe's steep face; backside: the same moment turned round (heading back, the wave
 // behind you).
 //   node test/stallpose.mjs
-import { createRider, resetRider, stepRider, useWave, frameAt, v3 } from '../src/rider.js';
+import { createRider, resetRider, stepRider, useWave, frameAt, v3, TUNE } from '../src/rider.js';
 import { createPose, surferObjects } from '../src/surfer.js';
 import { nextWave, stepSea, seedSea } from '../src/sea.js';
 import { writeFileSync } from 'node:fs'; import { execSync } from 'node:child_process';
@@ -12,7 +12,9 @@ let fails = 0; const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'}
 const shots = [];
 for (const [wave, line, back] of [['reef', 0.35, false], ['reef', 0.35, true]]) {
   let flipped = null;
-  useWave(wave); seedSea(1); nextWave(); const r = createRider(); resetRider(r); r.events = []; stepRider(r, {}, 0); const pose = createPose();
+  // (from the shoulder: the stall is what's tested, not Pipe's deep takeoff (2026-12-09: from twice as wide a first lip that drop
+  // threw this line off the lip before it could stall))
+  useWave(wave); TUNE.takeoff = 'shoulder'; seedSea(1); nextWave(); const r = createRider(); resetRider(r); r.events = []; stepRider(r, {}, 0); const pose = createPose();
   const DT = 1 / 120; let got = null;
   for (let i = 0; i < 4 / DT && !got; i++) {
     stepSea(DT); const inp = { aim: [1, Math.max(-0.4, Math.min(0.4, 2 * (line - r.height)))] };

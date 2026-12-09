@@ -14,10 +14,12 @@ const dt = 1 / 120;
 const realH = (xs, y) => { const tr = W.surface(xs, W.I.TROUGH)[1]; let cr = -9; for (let t = 3; t < 9; t += 0.05) cr = Math.max(cr, W.surface(xs, t)[1]); return (y - tr) / Math.max(0.3, cr - tr); };
 function survey(wave) {
   const out = { from: [], land: [], flats: 0, underLip: 0 };
-  for (const T0 of [2, 6, 10, 14, 18, 22, 26, 30]) for (const xs0 of [0.5, 1.5, 3, 5, 8]) {
+  // (at places along the reef, not times into the ride: by time, a change in the curl's pace moved every sample to another stretch of
+  // the reef (2026-12-09: Haleiwa's start no longer slowed, its airs measured 1-3% lower, Raglan's 1% higher))
+  for (const X0 of [20, 60, 100, 140, 180, 220, 260, 300]) for (const xs0 of [0.5, 1.5, 3, 5, 8]) {
     R.useWave(wave); S.seedSea(1); S.nextWave();
-    for (let t = 0; t < T0; t += 1 / 60) S.stepSea(1 / 60);
-    if (W.RIDE.done) continue;
+    for (let t = 0; t < 60 && W.RIDGE.c < X0 && !W.RIDE.done; t += 1 / 60) S.stepSea(1 / 60);
+    if (W.RIDE.done || W.RIDGE.c < X0) continue;
     const r = R.createRider(); Object.assign(r, { xs: xs0, t: 11.5, phi: 1.2, speed: 11.5 }); r.events = []; R.stepRider(r, {}, 0);
     let launched = false;
     for (let i = 0; i < 4 / dt; i++) {
