@@ -49,7 +49,7 @@ const RIDER_TUNE = {
   // (cruising x`backSpeed`). Forward: helps you accelerate (picks up speed x`fwdFeed`, acceleration cap x`fwdAccel`,
   // cruising x`fwdSpeed`) and turns more rail to rail (radius x`fwdRadius`, turn limit x`fwdTurn`).
   shuffleTime: 0.2,
-  stallTime: 0.5, stallScrub: 5, stallHold: 0.5, handSteep: 45, handHeading: [0.15, -0.55], // (sin of the board's angle up the face: ~9 deg up to ~33 deg down) // (a stall on a face at least this steep (deg), or in the tube, is a hand in the face) // (the stall: back again from all the way back; ~11 mph/s scrubbed, the pocket's pull halved)
+  stallTime: 0.5, stallScrub: 5, stallHold: 0.5, handSteep: 45, handHeading: [0.15, -0.55], handAuto: { heading: [0.15, -0.17], quiet: 0.4, scrub: 2.5, hold: 0.85 }, // (sin of the board's angle up the face: ~9 deg up to ~33 deg down) // (a stall on a face at least this steep (deg), or in the tube, is a hand in the face) // (the stall: back again from all the way back; ~11 mph/s scrubbed, the pocket's pull halved)
   backRadius: 0.9, backTurn: 1.1, backPivot: 0.05, backScrub: 0.03, backSpeed: 0.95,
   fwdFeed: 1.25, fwdAccel: 1.15, fwdSpeed: 1.04, fwdRadius: 1.15, fwdTurn: 0.9,
   hardAfter: [0.25, 0.6], // hold a turn this long (s) and you lean into it harder ...
@@ -1488,6 +1488,22 @@ function stepSurf(r, input, dt) {
     const sp = Math.sin(r.phi); // (the hand only goes in heading flat along the face or a little down (the user, 2026-11-23): climbing, or dropping steeply, it's the tail)
     if ((ang >= T.handSteep || r.tube) && sp <= T.handHeading[0] && sp >= T.handHeading[1]) { drag = 1; r.wallPt = surface(r.xs - 0.5 * r.rideDir, Math.max(0, r.t - 0.12)); } // (just behind the board, barely up the face from it: shin height beside you)
   }
+  // The hand in the face under the lip, on its own (the user, 2026-12-08: "if the wave is pitching over you and you are close to
+  // face ... a hand in the water to drag and slow down a bit", not while you're driving): the lip pitching over you (low under
+  // a barrelling section, wave.js tubeAt; not in the barrel itself, where you keep your pace to make it out), the face beside you steep (`handSteep`), and you holding a line, not
+  // driving: heading along the face within `handAuto.heading` (sin: ~10 deg down to ~9 deg up), no turn asked for in the last
+  // `handAuto.quiet` s. It scrubs `handAuto.scrub` m/s^2 at full drag and the pocket tops you up to `handAuto.hold` of its pace
+  // (a little slower, not a stall: on Pipe ~0.4 mph off a ride's average, ~2 m less gained on the curl over 8 s).
+  r.handAuto = false;
+  if (!drag && r.mode === 'surf' && !r.stepOff && T.handAuto) {
+    const A = T.handAuto, sp = Math.sin(r.phi);
+    const lipOver = !r.tube && tubeAt(r.xs) > 0.5 && (r.height ?? 1) < 0.7; // (not in the barrel: there you keep your pace to make it out, the user, 2026-11-24)
+    const holding = sp <= A.heading[0] && sp >= A.heading[1] && r.time - (r.lastTurnInput ?? -9) > A.quiet;
+    if (lipOver && holding) {
+      const fr = frameAt(r.xs, r.t), ang = Math.acos(Math.min(1, Math.abs(fr.n[1]))) * 180 / Math.PI;
+      if (ang >= T.handSteep) { drag = 1; r.handAuto = true; r.wallPt = surface(r.xs - 0.5 * r.rideDir, Math.max(0, r.t - 0.12)); }
+    }
+  }
   r.handDrag = (r.handDrag || 0) + (drag - (r.handDrag || 0)) * (1 - Math.exp(-dt * 12));
   if (WAVE.shuffle && !WAVE.noseride) {
     // shortboard: shuffle the feet back / middle / forward (see `shuffleTime` in RIDER_TUNE)
@@ -1669,6 +1685,7 @@ function stepSurf(r, input, dt) {
   else if (T.physPocket) target = physCruise(T.physPocket, height, pkT, stT);
   r.cruise = target; // (the wave's cruising speed for you here, before feet and foam: tests)
   if (r.stallK > 0.01) target *= 1 - (1 - T.stallHold) * r.stallK; // (stalling: the pocket barely tops you up)
+  else if (r.handAuto && T.handAuto) target *= 1 - (1 - T.handAuto.hold) * (r.handDrag || 0); // (the hand in the face under the lip: the pocket tops you up less, as a stall's)
   if (r.foot < 0) target *= 1 - (1 - (T.tailSpeed ?? 1)) * -r.foot; // (standing on the tail the board drags: slower than from the middle)
   if (r.foot > 0 && T.noseSpeed) target *= 1 - (1 - T.noseSpeed) * r.foot; // (energy pocket, longboard: on the nose a touch under the middle)
   target *= 1 + ((r.tube && T.tubeBackSpeed ? T.tubeBackSpeed : T.backSpeed) - 1) * sBack + (T.fwdSpeed - 1) * sFwd; // (shortboard feet: back a little slower, forward a little faster; energy pocket: in the tube the back foot is the stall, `tubeBackSpeed`)
@@ -1784,6 +1801,7 @@ function stepSurf(r, input, dt) {
   else if (r.slide > 0) r.speed = Math.min(r.speed, speedAtStart) * (1 - (r.tube ? T.slashTube.slashDrag : r.laybackT != null ? T.slashDrag * T.layback.slashDrag : T.slashDrag) * Math.sin(Math.min(r.slide, Math.PI / 2)) * dt);
   if (sBack > 0) r.speed *= 1 - T.backScrub * sBack * r.turnRate * dt; // (back foot: turning scrubs a little speed)
   if (r.stallK > 0.01) r.speed -= T.stallScrub * r.stallK * dt; // (the stall: pushing hard on the tail)
+  else if (r.handAuto && T.handAuto) r.speed -= T.handAuto.scrub * (r.handDrag || 0) * dt; // (the hand in the face under the lip, on its own)
   if (idleNow) r.speed -= Math.min(T.idleDecayMax ?? Infinity, T.idleDecay + (T.idleRamp || 0) * (r.idle - T.idleDelay)) * dt; // (idle decay, above: grows by `idleRamp` each idle second, up to `idleDecayMax`)
   if (r.standUp && r.speed >= T.minSpeed) r.standUp = false; // (standing up from still: no floor until you first reach it, dropInSpeed)
   r.speed = clamp(r.speed, r.standUp ? 0 : T.minSpeed, Math.max(T.maxSpeed * railK(), r.carry || 0));
