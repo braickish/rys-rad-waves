@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { peakWidth, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -642,7 +642,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    standUp: false, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -650,11 +650,13 @@ export function createRider() {
   };
 }
 
-// The drop-in speed with the energy pocket: paddling speed, every wave (the user, 2026-12-08: too much speed off the drop; was
-// 1.0x the peel, so you stood up already keeping pace with the curl and the drop added its height on top: Pipe ~20 mph at the
-// top, ~30 at the bottom). A surfer stands up at about the pace they paddled in; the drop's own height (gravity) makes the rest.
-export const PADDLE_SPEED = 2.5; // (m/s, ~5.6 mph: a strong paddle onto a wave)
-export function dropInSpeed() { return PADDLE_SPEED; }
+// The drop-in speed with the energy pocket: still, against the wave, every wave (the user, 2026-12-08: too much speed off the drop;
+// was 1.0x the peel, so you stood up already keeping pace with the curl and the drop added its height on top: Pipe ~20 mph at the
+// top, ~30 at the bottom; then 2.5 m/s, paddling speed). Speed here is against the wave, not the water: as you're caught the wave
+// is overtaking you, so you stand up all but still on its face (the water rushing up it lifting you), and the drop's height
+// (gravity) makes your speed. Below the usual floor (minSpeed) until you first reach it (r.standUp).
+export const STANDUP_SPEED = 0;
+export function dropInSpeed() { return STANDUP_SPEED; }
 // The water rushing up the face slows as it climbs (the user, 2026-11-21: Raglan's takeoff felt flat once its flow rose to
 // 0.46 c; fade it toward the top, as physics says). Riding with the wave, the surface is a streamline: by Bernoulli the
 // water's speed up the face at height eta is q = sqrt(c^2 - 2 g eta), and with c^2 = g (depth + H), depth ~ H / 0.78,
@@ -756,15 +758,17 @@ const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : ste
 // straight down). Deep's face goes past vertical as you stand: the water lets go (startDrop) and you free-fall ~0.5 s to the
 // bottom, steering the landing (stepAir, `steer` rad/s); straight down from too deep, the lip lands on you.
 // (2026-12-07, the user, from a Pipe photo: catch it before it kicks over, ~2 s earlier, before it's vertical. Deep starts the
-// ride wave.js TAKEOFF_LEAD s before the peak breaks (PEAK_WIDTH m of it at once), `xs` m along from the near end of that break,
+// ride wave.js TAKEOFF_LEAD s before the peak breaks (wave.js peakWidth() m of it at once), `xs` m along from the near end of that break,
 // `height` up the face as it stands up: you ride down as it steepens; late, it goes vertical under you and lets go, the fall.)
 // (2026-12-08, the user: "should drop in on the other side of the lip", then "on the other side of the edge of the lip": the
 // curl stands still until the peak breaks while you ride down at `phi`, ~3.2 m along the wave over the lead; at xs 1, then -2,
 // that carried you out ahead of the lip's edge (+4.3, +1.3 m) by the time it threw. Now -4.7: ~1.5 m behind the edge, under the
-// middle of the throwing lip, when it throws. Then (the user): another 3 m, -7.7.)
+// middle of the throwing lip, when it throws. Then (the user): another 3 m, -7.7. Then (the user, 2026-12-08, a 1x Pipe ended in
+// the whitewater: "exactly the far end of the width of the lip"): `lipEnd`, at the far end of the peak's first break,
+// wave.js peakWidth(), which goes with the wave's size; standing up from still, you drift ~1-2 m in from there before it throws.)
 export const TAKEOFF = {
   peak: { phase: -0.2, height: 0.95, phi: -65 },
-  deep: { xs: -7.7, height: 0.85, phi: -70 },
+  deep: { lipEnd: true, height: 0.85, phi: -70 },
   steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
 };
 function takeoffXs(phase) {
@@ -775,12 +779,12 @@ export function resetRider(r) {
   Object.assign(r, createRider());
   if (TUNE.startXs != null) r.xs = TUNE.startXs; // where this wave drops you in
   const to = TAKEOFF[TUNE.takeoff];
-  if (to) { r.xs = to.xs ?? takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
+  if (to) { r.xs = to.lipEnd ? -peakWidth() : to.xs ?? takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
   // You drop in high, 3/4 of the way up the face (the user, 2026-11-22: as on a real takeoff, the drop's height is what
   // gets you up to speed, so pointing down pays from the start; was a fixed spot, mid-face on Raglan and Queens).
   const top = topOfFace(r.xs);
   r.t = TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
-  if (TUNE.energy) r.speed = dropInSpeed(); // (energy pocket: you drop in keeping pace with the curl; the drop adds the rest)
+  if (TUNE.energy) { r.speed = dropInSpeed(); r.standUp = true; } // (energy pocket: you drop in keeping pace with the curl; the drop adds the rest)
   syncPose(r, frameAt(r.xs, r.t));
 }
 
@@ -1758,7 +1762,8 @@ function stepSurf(r, input, dt) {
   if (sBack > 0) r.speed *= 1 - T.backScrub * sBack * r.turnRate * dt; // (back foot: turning scrubs a little speed)
   if (r.stallK > 0.01) r.speed -= T.stallScrub * r.stallK * dt; // (the stall: pushing hard on the tail)
   if (idleNow) r.speed -= Math.min(T.idleDecayMax ?? Infinity, T.idleDecay + (T.idleRamp || 0) * (r.idle - T.idleDelay)) * dt; // (idle decay, above: grows by `idleRamp` each idle second, up to `idleDecayMax`)
-  r.speed = clamp(r.speed, T.minSpeed, Math.max(T.maxSpeed * railK(), r.carry || 0));
+  if (r.standUp && r.speed >= T.minSpeed) r.standUp = false; // (standing up from still: no floor until you first reach it, dropInSpeed)
+  r.speed = clamp(r.speed, r.standUp ? 0 : T.minSpeed, Math.max(T.maxSpeed * railK(), r.carry || 0));
   // The barrel carries you (built waves, `tubeCarry`; the user, 2026-11-23: a barrel that speeds up into a section left you
   // behind, the curl racing to 41 mph while you topped out ~28): deep in the tube, heading down the line, you're carried at
   // the tube's own hold (`tubeHold` x the curl's speed, x `tubeCarry`; the back foot's stall and the front-foot lean as in

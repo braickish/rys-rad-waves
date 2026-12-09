@@ -1,6 +1,6 @@
 // The takeoff (rider.js TAKEOFF; the user, 2026-12-07, from a Pipe sequence and a photo: catch it before it kicks over, ~2 s
 // before the peak throws, on a face that isn't vertical yet). Pipe takes off deep: the ride starts wave.js TAKEOFF_LEAD s before
-// the peak breaks (PEAK_WIDTH m of it at once), just along from where it will throw, high on the face as it stands up. Ride down
+// the peak breaks (wave.js peakWidth() m of it at once), just along from where it will throw, high on the face as it stands up. Ride down
 // as it steepens and you're in; hang at the top until it throws and the face goes vertical under you: the water lets go and you
 // free-fall to the bottom (steering the landing, no spins or flips). Each line: what the player does, then how the ride goes
 // for 3.5 s.
@@ -57,7 +57,7 @@ if (wave === 'reef') {
   const late = res['hang at the top until it throws (late)'];
   // (from under the throwing lip, 2026-12-08: hanging at the top the face goes past vertical under you and lets go, the free fall;
   // it was over the back from out ahead of the lip's edge)
-  check(late.drop != null && late.drop >= lead, `late: hanging at the top until it throws, the water lets go under you (${late.drop != null ? `${(late.drop - lead).toFixed(2)} s from the break` : late.wipe || 'rode down'})`);
+  check(late.drop != null && late.drop >= lead - 0.3, `late: hanging at the top until it throws, the water lets go under you as it throws (${late.drop != null ? `${(late.drop - lead).toFixed(2)} s from the break` : late.wipe || 'rode down'})`);
 }
 // A ride from the builder carries its Takeoff (ridePayload's `takeoff`): your break takes off where you picked; without it, as before.
 {

@@ -141,10 +141,10 @@ export function sectionGrace(xs) {
 export function startRide(n) {
   layRidges(); // (a wave with ridges lays out this wave's sections)
   RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null; RIDE.seq = (RIDE.seq || 0) + 1; // (each ride's own: caches keyed on its clock, wwLift)
-  // (a ride from the peak (peakBoth): the curl starts at the near end of the peak's first break, PEAK_WIDTH; a deep takeoff
+  // (a ride from the peak (peakBoth): the curl starts at the near end of the peak's first break, peakWidth(); a deep takeoff
   // (TAKEOFF_LEAD) starts that long before it breaks, the peak still standing up: you catch it before it goes vertical
   // and throws (the user, 2026-12-07: "catches the wave before it starts kicking over (maybe 2 seconds earlier?)"))
-  if (WAVE.built && peakBoth()) { RIDGE.c = PEAK_WIDTH / 2; RIDE.front = PEAK_WIDTH / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0); }
+  if (WAVE.built && peakBoth()) { RIDGE.c = peakWidth() / 2; RIDE.front = peakWidth() / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0); }
   SHAPE.ver++; // (and a new shape: caches keyed on SHAPE.ver (rider.js waveC, waterFlowK, tubeHeight) were kept from the last ride's final step if nothing
   // had stepped the shape since, a different wave; test/determinism.mjs caught it once the flats' pull read the wave's speed out there, 2026-12-05)
   if (!WAVE.bar) return;
@@ -711,15 +711,18 @@ function schedTo(u) {
 // if the wave had been peeling toward it all along.
 const peakBoth = () => !!(WAVE.built && (WAVE.built.takeoff === 'deep' || WAVE.built.takeoff === 'peak') && !WAVE.ridges?.loop);
 // (where the other side's curl is now, in X (<= 0); and how far a spot at X is ahead of it, as xs is of the ride's curl)
-// (the peak's first break: PEAK_WIDTH m of lip throws at once, the curls running each way from its ends (the user, 2026-12-07: "a
+// (the peak's first break: peakWidth() m of lip throws at once, the curls running each way from its ends (the user, 2026-12-07: "a
 // wider part of the lip break at once instead of a pointy tip (2-3m wide)", from a Pipe photo); the ride's curl starts at its
-// near end, PEAK_WIDTH / 2 along: startRide)
-export const PEAK_WIDTH = 3;
+// near end, half of it along: startRide)
+// (its width by the wave's size, WAVE.sizeK (the user, 2026-12-08: on a 1x Pipe the deep takeoff was in the whitewater): 3 m on the
+// game's Pipe, sizeK 1.61; ~1.25 m at 1x)
+export const PEAK_WIDTH = 1.86; // (m x sizeK)
+export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
 export const TAKEOFF_LEAD = { deep: 0.8 }; // (s before the peak breaks that a takeoff starts: startRide)
-const otherCurl = () => -(PEAK_WIDTH / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
+const otherCurl = () => -(peakWidth() / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
 function curlTime(X) {
   if (!peakBoth()) return curlTimeRaw(X);
-  const hw = PEAK_WIDTH / 2;
+  const hw = peakWidth() / 2;
   return X <= hw ? Math.max(0, -X - hw) / Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)) : curlTimeRaw(X) - curlTimeRaw(hw);
 }
 function curlTimeRaw(X) {
