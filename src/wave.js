@@ -732,7 +732,7 @@ export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
 // (and before that, paddling in (the user, 2026-12-09: "have the surfer paddle and pop up if deep is set as takeoff"): from the bottom
 // of the face TAKEOFF_PADDLE s earlier, lying on the board paddling as the wave comes under you; you pop up once it's steep enough
 // under you, rider.js stepPaddle)
-export const TAKEOFF_PADDLE = { deep: 7.0 };
+export const TAKEOFF_PADDLE = { deep: 6.0 };
 export const TAKEOFF_LEAD = { deep: 1.3 }; // (0.8 -> 1.8: the user, 2026-12-08, a second more before it starts breaking; then 1.3, half a second later)
 // (s before the peak breaks that a takeoff starts: startRide)
 const otherCurl = () => -(peakWidth() / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
