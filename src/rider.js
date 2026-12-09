@@ -768,7 +768,7 @@ const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : ste
 // wave.js peakWidth(), which goes with the wave's size, when it throws: you start back by your drift over the lead, leadDrift.)
 export const TAKEOFF = {
   peak: { phase: -0.2, height: 0.95, phi: -65 },
-  deep: { lipEnd: true, height: 0.85, phi: -70 },
+  deep: { lipEnd: true, height: 0.75, phi: -70 }, // (height 0.85 -> 0.75: the user, 2026-12-08, a bit lower on the wave)
   steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
 };
 // (how far along the wave you drift before the peak throws, standing up still and riding down at the takeoff's heading with no
