@@ -14,7 +14,7 @@ for (const w of waves) {
   console.log(`-- ${w}: peel ${mph(PEEL_SPEED)} mph, drop-in ${mph(r0.speed)} mph at height ${(r0.height ?? 0).toFixed(2)}, phi ${(r0.phi * 57.3).toFixed(0)} deg, flow ${faceFlow().toFixed(1)} m/s`);
   for (const deg of [0, -20, -40, -60, -80]) {
     seedSea(1); nextWave();
-    const r = createRider(); resetRider(r); r.events = []; stepRider(r, {}, 0);
+    const r = createRider(); resetRider(r); r.events = []; while (r.paddle > 0) { stepSea(dt); stepRider(r, {}, dt); } stepRider(r, {}, 0); // (from the pop-up: a deep takeoff paddles in first)
     const a = deg / 57.3, marks = [0.5, 1, 1.5, 2, 3]; const out = [];
     let vmax = 0, tmax = 0;
     for (let i = 1; i <= 3 / dt; i++) {

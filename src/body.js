@@ -96,7 +96,9 @@ export function createBody(model) {
       // foot flat on the deck, toes toward the toe side (front foot angled a little toward the nose)
       // (hang ten: both feet turn to point at the nose, toes over it)
       const toe = norm(rej(lerp(add(J.T, mul(J.f, 0.35 * sgn)), mul(J.f, 1.4), J.ten || 0), J.ub));
-      put('foot_' + side, mulRT(bodyFrame(J.ub, toe), REST), s.end);
+      // (lying on the board, paddling in, surfer.js J.prone: the toes pointed back to the tail, the tops of the feet down)
+      if (J.prone > 0.5) put('foot_' + side, mulRT(bodyFrame(mul(J.ub, -1), mul(J.f, -1)), REST), s.end);
+      else put('foot_' + side, mulRT(bodyFrame(J.ub, toe), REST), s.end);
       S['ball_' + side] = S['foot_' + side];
     }
     // arms: shoulders ride with the chest, IK to our hands, elbows toward our elbows

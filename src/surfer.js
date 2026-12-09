@@ -33,6 +33,7 @@ export const currentStanceOf = () => stanceWhich || WAVE.stance || 'goofy';
 // The surfer's body is the skinned one (body.js), posed from the joints worked out here (pose.J); this file
 // draws only the board. (The parts surfer, made of spheres and cylinders, was dropped 2026-11-18, the user's call.)
 const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
+const PADDLE_STROKE = 1.0, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
@@ -324,7 +325,14 @@ export function surferObjects(pose, rider, info, dt) {
   pose.tip = (pose.tip || 0) + (tipT - (pose.tip || 0)) * (1 - Math.exp(-dt * 10));
   const tip = pose.tip;
   if (tip > 0) { bf = v3.norm(rotateAbout(bf, Lb, -tip)); ub = v3.norm(rotateAbout(ub, Lb, -tip)); }
-  const tipUp = v3.mul(u, 0.75 * boardShape().half * Math.sin(tip));
+  // (paddling in, lying on it: the board floats more level than the face, the tail sunk in the water and the nose up, about
+  // the chest, LEVEL_PIVOT ahead of its middle; it was lying flat on the face; the user, 2026-12-09)
+  if (rider.mode === 'surf' && rider.paddle > 0) { pose.popAge = 0; pose.padT = (pose.padT || 0) + dt; }
+  else pose.popAge = (pose.popAge ?? 9) + dt;
+  const prone = rider.mode === 'surf' ? 1 - sstepS(POP[0], POP[1], pose.popAge) : 0;
+  const lv = prone > 0.001 ? PADDLE_LEVEL * Math.asin(clamp(-bf[1], 0, 1)) * prone : 0;
+  if (lv > 0) { bf = v3.norm(rotateAbout(bf, Lb, -lv)); ub = v3.norm(rotateAbout(ub, Lb, -lv)); }
+  const tipUp = add(v3.mul(u, 0.75 * boardShape().half * Math.sin(tip)), v3.mul(u, -LEVEL_PIVOT * Math.sin(lv)));
 
   // --- pose drivers ---
   const speed = v3.len(rider.vel);
@@ -764,6 +772,51 @@ export function surferObjects(pose, rider, info, dt) {
     pelvisChest, legF: { root: hipFront, ...legF }, legB: { root: hipBack, ...legB }, frontFoot, backFoot,
     armF, armB, shFront, shBack: shBackArm, poleF: elbowOut(1), poleB: elbowOut(-1), dt, tumble: null,
     lookDown: WAVE.noseride && rider.mode === 'surf' ? 0.55 : 0 }; // (the longboarder watches her feet and the nose: the references)
+
+  // Paddling in and the pop-up (a deep takeoff, rider.js stepPaddle; the user, 2026-12-09). Lying on the board: the hips just behind
+  // its middle, the legs straight back to the tail, the chest lifted and the head up looking ahead; the arms stroking in turn, each
+  // pulling back through the water beside the rail and swinging forward over it, PADDLE_STROKE s a stroke. The pop-up: the hands
+  // to the deck beside the chest pushing it up (POP[0] s), then the feet come through under you to the stance (to POP[1] s),
+  // eased from the lying joints to the standing ones. Drawing only.
+  if (prone > 0.001) {
+    const push = sstepS(0, POP[0], pose.popAge); // (0 paddling, 1 pushed up)
+    const at = (x, h, side) => add(B, v3.mul(bf, x), v3.mul(ub, h), v3.mul(Lb, side));
+    const pHip = at(-0.2, 0.12 + 0.06 * push, 0);
+    const pTorso = v3.norm(add(v3.mul(bf, 1), v3.mul(ub, 0.32 + 0.55 * push))); // (chest up off the deck; arms straight under it, pushed up)
+    const pNeck = add(pHip, v3.mul(pTorso, 0.58));
+    const pChest = v3.norm(v3.rej(v3.mul(ub, -1), pTorso)); // (facing the deck)
+    const pHead = v3.norm(add(v3.mul(bf, 0.45), v3.mul(ub, 1)));
+    // (each side's hand: + the body's left, Lb (body.js: the front arm is the right one goofy, ss > 0))
+    const sideF = ss > 0 ? -1 : 1;
+    const stroke = (ph) => { // (0 -> PULL: in the water, reaching forward to back by the hips; then out and forward over it)
+      const PULL = 0.55;
+      if (ph < PULL) { const k = ph / PULL; return [0.75 - 0.95 * k, -0.16 - 0.06 * Math.sin(Math.PI * k), 0.34]; }
+      const k = (ph - PULL) / (1 - PULL); return [-0.2 + 0.95 * k, 0.05 + 0.3 * Math.sin(Math.PI * k), 0.4];
+    };
+    const handAt = (side, ph) => {
+      const sp = stroke(ph - Math.floor(ph)), pushAt = [0.22, 0.02, 0.24];
+      const c = sp.map((v, i) => v + (pushAt[i] - v) * push);
+      return at(c[0], c[1], side * c[2]);
+    };
+    const ph = (pose.padT || 0) / PADDLE_STROKE;
+    const pHandF = handAt(sideF, ph), pHandB = handAt(-sideF, ph + 0.5);
+    const pShF = add(pNeck, v3.mul(Lb, 0.19 * sideF)), pShB = add(pNeck, v3.mul(Lb, -0.19 * sideF));
+    const elbowUp = v3.norm(add(v3.mul(ub, 1), v3.mul(bf, -0.3)));
+    const pArmF = ik(pShF, pHandF, UPPER, FORE, add(elbowUp, v3.mul(Lb, 0.5 * sideF))), pArmB = ik(pShB, pHandB, UPPER, FORE, add(elbowUp, v3.mul(Lb, -0.5 * sideF)));
+    const foot = (side) => at(-1.08, 0.05, 0.1 * side);
+    const pFootF = foot(sideF), pFootB = foot(-sideF);
+    const leg = (root, ft) => ({ root, end: ft, joint: add(lerp3(root, ft, 0.5), v3.mul(ub, -0.06)) }); // (knees down to the deck)
+    const pLegF = leg(add(pHip, v3.mul(Lb, 0.1 * sideF)), pFootF), pLegB = leg(add(pHip, v3.mul(Lb, -0.1 * sideF)), pFootB);
+    const J = pose.J, w = prone, m3 = (a, b) => lerp3(a, b, w), d3 = (a, b) => v3.norm(lerp3(a, b, w));
+    const armM = (a, b) => ({ joint: m3(a.joint, b.joint), end: m3(a.end, b.end) });
+    const legM = (a, b) => ({ root: m3(a.root, b.root), joint: m3(a.joint, b.joint), end: m3(a.end, b.end) });
+    // (the body's up: along the board, head toward the nose; the chest down to the deck)
+    Object.assign(J, { bodyUp: d3(J.bodyUp, pTorso), torsoDir: d3(J.torsoDir, pTorso), chest: d3(J.chest, pChest), pelvisChest: J.pelvisChest && d3(J.pelvisChest, pChest),
+      hip: m3(J.hip, pHip), headDir: d3(J.headDir, pHead), hChest: d3(J.hChest, bf),
+      legF: legM(J.legF, pLegF), legB: legM(J.legB, pLegB), frontFoot: m3(J.frontFoot, pFootF), backFoot: m3(J.backFoot, pFootB),
+      armF: armM(J.armF, pArmF), armB: armM(J.armB, pArmB), shFront: m3(J.shFront, pShF), shBack: m3(J.shBack, pShB),
+      poleF: d3(J.poleF, add(elbowUp, v3.mul(Lb, sideF))), poleB: d3(J.poleB, add(elbowUp, v3.mul(Lb, -sideF))), prone: w });
+  }
 
   // --- meshes ---
   const objs = [];

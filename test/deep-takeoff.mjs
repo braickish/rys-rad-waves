@@ -24,6 +24,7 @@ const makes = ['no input', 'straight down, bottom turn', 'angled a little, then 
 function ride(play) {
   R.useWave(wave); S.seedSea(3); S.nextWave();
   const r = R.createRider(); R.resetRider(r); r.events = [];
+  while (r.paddle > 0) { S.stepSea(dt); R.stepRider(r, {}, dt); } // (from the pop-up: paddling in first, rider.js stepPaddle)
   const start = { xs: r.xs, phase: W.phaseAt(r.xs), time: W.RIDE.time, phi: r.phi * 57.3 };
   const out = { start, drop: null, land: null, flips: 0, spins: 0, wipe: null, end: null };
   for (let i = 0; i < (lead + 3.5) / dt; i++) {
@@ -63,11 +64,11 @@ if (wave === 'reef') {
 {
   const { applyBuilt } = await import('../src/waves/built.js');
   const { RIDE: pipeRide } = await import('../src/waves/pipe-ride.js');
-  const startOf = (takeoff) => { applyBuilt({ ...pipeRide, scale: 1, ...(takeoff ? { takeoff } : {}) }); R.useWave('built'); S.seedSea(3); S.nextWave(); const r = R.createRider(); R.resetRider(r); return { t: R.TUNE.takeoff, phase: W.phaseAt(r.xs), time: W.RIDE.time }; };
+  const startOf = (takeoff) => { applyBuilt({ ...pipeRide, scale: 1, ...(takeoff ? { takeoff } : {}) }); R.useWave('built'); S.seedSea(3); S.nextWave(); const r = R.createRider(); R.resetRider(r); r.events = []; while (r.paddle > 0) { S.stepSea(1 / 120); R.stepRider(r, {}, 1 / 120); } return { t: R.TUNE.takeoff, phase: W.phaseAt(r.xs), time: W.RIDE.time }; };
   const sh = startOf(null), pk = startOf('peak'), dp = startOf('deep');
   console.log(`your break: shoulder stage ${sh.phase.toFixed(2)} at ${sh.time} s, peak ${pk.phase.toFixed(2)} at ${pk.time} s, deep ${dp.phase.toFixed(2)} at ${dp.time} s`);
   check(sh.t === 'shoulder' && pk.t === 'peak' && dp.t === 'deep', 'your break takes off as the builder says (shoulder without it)');
-  check(sh.time === 0 && pk.time === 0 && dp.time === -lead && pk.phase < 0 && pk.phase > sh.phase, '... deep before the peak breaks, peak at its top as it throws, the shoulder further along');
+  check(sh.time === 0 && pk.time === 0 && dp.time < 0 && pk.phase < 0 && pk.phase > sh.phase, '... deep before the peak breaks, peak at its top as it throws, the shoulder further along');
 }
 for (const w of ['point', 'queens', 'haleiwa']) { R.useWave(w); check((R.TUNE.takeoff || 'shoulder') === 'shoulder', `${w}: takes off on the shoulder as before`); }
 console.log(fails ? `\n${fails} failed` : '\nall ok');

@@ -144,7 +144,7 @@ export function startRide(n) {
   // (a ride from the peak (peakBoth): the curl starts at the near end of the peak's first break, peakWidth(); a deep takeoff
   // (TAKEOFF_LEAD) starts that long before it breaks, the peak still standing up: you catch it before it goes vertical
   // and throws (the user, 2026-12-07: "catches the wave before it starts kicking over (maybe 2 seconds earlier?)"))
-  if (WAVE.built && peakBoth()) { RIDGE.c = peakWidth() / 2; RIDE.front = peakWidth() / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0); if (RIDE.time < 0) PEEL_SPEED = 0; } // (the curl stands still until the peak breaks: from the start, not after the first step (the camera eased in a stale peel, the user, 2026-12-08: "goes backwards and then forwards"))
+  if (WAVE.built && peakBoth()) { RIDGE.c = peakWidth() / 2; RIDE.front = peakWidth() / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0) - (TAKEOFF_PADDLE[WAVE.built.takeoff] || 0); if (RIDE.time < 0) PEEL_SPEED = 0; } // (the curl stands still until the peak breaks: from the start, not after the first step (the camera eased in a stale peel, the user, 2026-12-08: "goes backwards and then forwards"))
   SHAPE.ver++; // (and a new shape: caches keyed on SHAPE.ver (rider.js waveC, waterFlowK, tubeHeight) were kept from the last ride's final step if nothing
   // had stepped the shape since, a different wave; test/determinism.mjs caught it once the flats' pull read the wave's speed out there, 2026-12-05)
   if (!WAVE.bar) return;
@@ -729,6 +729,10 @@ const peakBoth = () => !!(WAVE.built && (WAVE.built.takeoff === 'deep' || WAVE.b
 // game's Pipe, sizeK 1.61; ~1.25 m at 1x)
 export const PEAK_WIDTH = 3.72; // (m x sizeK; 2026-12-09, the user: doubled, was 1.86: ~4 m on the game's Pipe at x1.5)
 export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
+// (and before that, paddling in (the user, 2026-12-09: "have the surfer paddle and pop up if deep is set as takeoff"): from the bottom
+// of the face TAKEOFF_PADDLE s earlier, lying on the board paddling as the wave comes under you; you pop up once it's steep enough
+// under you, rider.js stepPaddle)
+export const TAKEOFF_PADDLE = { deep: 3.0 };
 export const TAKEOFF_LEAD = { deep: 1.3 }; // (0.8 -> 1.8: the user, 2026-12-08, a second more before it starts breaking; then 1.3, half a second later)
 // (s before the peak breaks that a takeoff starts: startRide)
 const otherCurl = () => -(peakWidth() / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
