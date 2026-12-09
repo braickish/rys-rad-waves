@@ -718,7 +718,8 @@ const peakBoth = () => !!(WAVE.built && (WAVE.built.takeoff === 'deep' || WAVE.b
 // game's Pipe, sizeK 1.61; ~1.25 m at 1x)
 export const PEAK_WIDTH = 1.86; // (m x sizeK)
 export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
-export const TAKEOFF_LEAD = { deep: 0.8 }; // (s before the peak breaks that a takeoff starts: startRide)
+export const TAKEOFF_LEAD = { deep: 1.8 }; // (0.8 -> 1.8: the user, 2026-12-08, a second more before it starts breaking)
+// (s before the peak breaks that a takeoff starts: startRide)
 const otherCurl = () => -(peakWidth() / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
 function curlTime(X) {
   if (!peakBoth()) return curlTimeRaw(X);

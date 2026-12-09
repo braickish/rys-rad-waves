@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { peakWidth, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { peakWidth, stepRide, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -765,12 +765,25 @@ const liftSteep = (steep) => (WAVE.built ? steep + (1 - steep) * FLOW_BASE : ste
 // that carried you out ahead of the lip's edge (+4.3, +1.3 m) by the time it threw. Now -4.7: ~1.5 m behind the edge, under the
 // middle of the throwing lip, when it throws. Then (the user): another 3 m, -7.7. Then (the user, 2026-12-08, a 1x Pipe ended in
 // the whitewater: "exactly the far end of the width of the lip"): `lipEnd`, at the far end of the peak's first break,
-// wave.js peakWidth(), which goes with the wave's size; standing up from still, you drift ~1-2 m in from there before it throws.)
+// wave.js peakWidth(), which goes with the wave's size, when it throws: you start back by your drift over the lead, leadDrift.)
 export const TAKEOFF = {
   peak: { phase: -0.2, height: 0.95, phi: -65 },
   deep: { lipEnd: true, height: 0.85, phi: -70 },
   steer: 2.5, // (rad/s: Left/Right angle the board in the free fall, as turning on the face; no spins or flips)
 };
+// (how far along the wave you drift before the peak throws, standing up still and riding down at the takeoff's heading with no
+// input over the lead, TAKEOFF_LEAD: measured, a ghost rider on this wave at its size from the lip's far end, then the wave's clock
+// and curl put back; you start that far back, so you're at the lip's far end when it throws (the user, 2026-12-08: the lead 1.8 s,
+// a second more, and still under the lip))
+function leadDrift(to) {
+  if (!(RIDE.time < 0) || !TUNE.energy) return 0;
+  const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
+  g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(); g.standUp = true; g.events = [];
+  g.t = TUNE.tBottom - to.height * (TUNE.tBottom - topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
+  const x0 = g.xs;
+  try { while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, {}, dt); } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
+  return Math.max(0, g.xs - x0);
+}
 function takeoffXs(phase) {
   for (let xs = 0; xs < 40; xs += 0.05) if (phaseAt(xs) <= phase) return xs;
   return TUNE.startXs ?? 4;
@@ -779,7 +792,7 @@ export function resetRider(r) {
   Object.assign(r, createRider());
   if (TUNE.startXs != null) r.xs = TUNE.startXs; // where this wave drops you in
   const to = TAKEOFF[TUNE.takeoff];
-  if (to) { r.xs = to.lipEnd ? -peakWidth() : to.xs ?? takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
+  if (to) { r.xs = to.lipEnd ? -peakWidth() - leadDrift(to) : to.xs ?? takeoffXs(to.phase); r.phi = to.phi / 57.3; r.takeoff = true; }
   // You drop in high, 3/4 of the way up the face (the user, 2026-11-22: as on a real takeoff, the drop's height is what
   // gets you up to speed, so pointing down pays from the start; was a fixed spot, mid-face on Raglan and Queens).
   const top = topOfFace(r.xs);
