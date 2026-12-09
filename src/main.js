@@ -610,7 +610,7 @@ function startReplay(rec) {
   setBoards(want.board ? { [rec.wave]: want.board } : {}); // (the board it was ridden on, if not the wave's own)
   useWave(rec.wave); renderer.rebuildWave();
   seedSea(rec.seed); goToWave(rec.n);
-  resetRider(rider); clearSpray();
+  resetRider(rider); clearSpray(); barrelStart = startsInBarrelView() ? BARREL_START_S : 0;
   if (want.ridet && WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   player = createPlayer(rec); recording = null;
   score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
@@ -970,6 +970,7 @@ function startOrRestart() {
  
   nextWave(); // the next wave of the set (its own size)
   resetRider(rider); clearSpray(); // (none of the demo's spray carried into your ride)
+  barrelStart = startsInBarrelView() ? BARREL_START_S : 0;
   if (params.has('xs')) { rider.xs = Number(params.get('xs')); rider.t = 13.0; rider.pos = frameAt(rider.xs, rider.t).P; }
   // (testing airs: ?air=<xs> starts heading straight up into the lip that far from the curl, fast enough for an air)
   if (params.has('air')) { rider.xs = Number(params.get('air')) || 0.5; rider.t = 7.5; rider.phi = 1.35; rider.speed = 13; rider.pos = frameAt(rider.xs, rider.t).P; }
@@ -1167,9 +1168,19 @@ const TUBE_CAM_BACK = 5.5, TUBE_CAM_UP = 1.5; // barrel view: this far behind an
 let camSnaps = 0; // (tests: how often the barrel view's last check had to move it, __dbg.cs)
 const TUBE_EASE = 5; // (/s: the barrel view's spot around you)
 let tubeView = false, tubeBlend = 0, camBack = TUBE_CAM_BACK, camBackWant = TUBE_CAM_BACK, lastTubeSpot = null;
+// Starting in the barrel view (the user, 2026-12-09: try Pipe from the drop-in in the barrel view): from DROP IN the view stays the
+// barrel view until you're first in the barrel (then the usual rules: out once you've been out of it VIEW_OUT), or BARREL_START_S
+// goes by without one. Pipe's by default; ?startview=barrel on any wave with a barrel, ?startview=surf to start in the usual view.
+const BARREL_START_S = 6;
+let barrelStart = 0; // (s left of the start in the barrel view; 0: off)
+const startsInBarrelView = () => { const v = params.get('startview'); return v ? v === 'barrel' : WAVE.id === 'reef'; };
 function insideWaterAt(q) { return verticalHits(slice(q[0], 6), q[2]).filter((hit) => hit.y > q[1]).length % 2 === 1; }
 function updateTubeView(dt) {
   if (!WAVE.tube || rider.mode !== 'surf' || state === 'title') { tubeView = false; tubeBlend = 0; viewHold = 0; viewDwell = 0; return; }
+  if (barrelStart > 0) {
+    barrelStart = rider.tube ? 0 : Math.max(0, barrelStart - dt);
+    if (barrelStart > 0 || rider.tube) { tubeView = true; viewDwell = 0; }
+  }
   viewHold = Math.max(0, viewHold - dt);
   viewDwell = !!rider.tube !== tubeView ? viewDwell + dt : 0; // (how long the barrel has disagreed with the view)
   if (viewHold === 0 && viewDwell >= (tubeView ? VIEW_OUT : VIEW_IN)) { tubeView = !tubeView; viewHold = VIEW_HOLD; viewDwell = 0; }
