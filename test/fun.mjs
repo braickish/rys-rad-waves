@@ -57,8 +57,8 @@ const left = (fun) => ({ v: 1, mode: 'full', side: 'left', length: 250, base: 11
   const halfway = right(2.2, Array.from({ length: 25 }, (_, i) => 2.675 + 0.075 * Math.sin(i / 3)));
   console.log(`between kinds: the 2.6-2.75 right ${(limbo(halfway.profile) * 100).toFixed(0)}% of the ride (was 100%), u ${Math.min(...halfway.profile.map((p) => p.u)).toFixed(2)}-${Math.max(...halfway.profile.map((p) => p.u)).toFixed(2)}`);
   check(limbo(halfway.profile) < 0.1, 'step 5: a wave between two kinds the whole way becomes one kind');
-  const short = right(2.2, [1, 1, 1, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 1]); // (a barrel ~20 m long at 8 m/s: ~2.5 s)
-  check(Math.max(...short.profile.map((p) => p.u)) <= 2.01, 'step 5: a barrel shorter than 3 s of curl becomes the steep section');
+  const short = right(2.2, [1, 1, 1, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 1]); // (a barrel ~20 m long at 8 m/s: under 2.5 s once its ends are eased)
+  check(Math.max(...short.profile.map((p) => p.u)) <= 2.01, `step 5: a barrel shorter than ${FUN.barrelMin} s of curl becomes the steep section`);
   const tiny = right(1.2, [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1]); // (1.2 m breakers: a ~1.07 m tube, too small to fit in)
   check(Math.max(...tiny.profile.map((p) => p.u)) <= 2.01, 'step 5: a barrel too small to fit in becomes the steep section');
   const long = right(2.5, [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1]);
@@ -87,7 +87,7 @@ const left = (fun) => ({ v: 1, mode: 'full', side: 'left', length: 250, base: 11
   check(ratio <= 1.5, 'step 6: the size along the ride within +-20% (largest / smallest at most 1.5)');
   check(rate / mid <= 0.13, 'step 6: the size changes at most ~12% of its middle a second of curl');
 }
-// step 7: sections ahead makeable, a closeout a closing section; step 8: a clean takeoff
+// step 7: sections ahead makeable, a closeout a closing section
 {
   const { bandOf } = await import('../src/builder/fun.js');
   const mk = (mode, leads) => funPayload({ v: 1, mode, side: 'left', length: 200, base: 8, H: 3, c: 6, fun: true, profile: Array.from({ length: 21 }, (_, i) => ({ s: i * 10, peel: i < 3 ? 3 : 8, k: 0, H: 3, c: 6, u: 2, ...(leads[i] ? { e: leads[i] } : {}) })) });
@@ -101,7 +101,8 @@ const left = (fun) => ({ v: 1, mode: 'full', side: 'left', length: 250, base: 11
     && c.profile.filter((p) => p.s - 80 >= span).every((p) => !(p.e > FUN.lead)), 'step 7: a long closeout breaks closeGrace s ahead for closeGrace s of curl, then as any section');
   check(b.length === 200 && lead(b.profile, 140) > FUN.closeLead && lead(b.profile, 140) <= FUN.closeGrace, 'step 7: on a loop the same');
   const pace = bandOf(3).pace;
-  check(a.profile.filter((p) => p.s <= 25).every((p) => Math.abs(p.peel - pace) < 0.3), `step 8: the takeoff runs at the comfortable pace (${(pace * MPH).toFixed(0)} mph; the builder had 7)`);
+  // (step 8, the takeoff held at the comfortable pace, was removed (2026-12-09): the takeoff keeps the wave's own slower pace, in the band)
+  check(a.profile[0].peel < pace - 0.3 && a.profile[0].peel >= bandOf(3).lo - 0.05, `no slow-start rule: the takeoff keeps the wave's own pace, held in the band (${(a.profile[0].peel * MPH).toFixed(0)} mph; the comfortable pace ${(pace * MPH).toFixed(0)}; the builder had 7)`);
 }
 // the game applies it: a Fun link rides the Fun profile, a Real one (or an older link, no `fun`) the builder's
 {

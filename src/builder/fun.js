@@ -10,13 +10,12 @@ export const FUN = {
   // spreads the real changes out without cutting)
   rate: 6 / MPH, // (m/s of curl speed per s of curl, at 3.5 m breakers: x sqrt(size))
   uRate: 0.6, // (of the shape scale per s of curl: a change of kind blends over ~1.5 s; step 3 had 0.25)
-  barrelMin: 3, // (step 5: a barrel lasts at least this many s of curl ...)
+  barrelMin: 2.5, // (step 5: a barrel lasts at least this many s of curl ...; 2026-12-09, the user: was 3, Haleiwa's takeoff barrel, ~2.9 s at its own pace once the slow start went)
   lead: 0.8, closeLead: 1.5, closeGrace: 3, // (step 7: a section's lead capped at 0.8 s (a tube lasts ~1.45 s: an open-ended barrel you
   // can thread); a stretch breaking over 1.5 s ahead is a closeout, and Fun makes it a closing section you get through (the
   // user, 2026-11-29: pull into it or float over it, rider.js stepCloseout): it breaks up to closeGrace s ahead, the time the
   // game gives you to get through one (built.js section.sectionGrace), over the first closeGrace s of curl at the wave's pace,
   // and from there on as any section, `lead`)
-  takeoff: [25, 50], // (step 8: the first 25 m at the comfortable pace, easing into the wave's own by 50 m)
   size: 1.2, sizeRate: 0.12, // (step 6: the size along the ride within +-20% of its middle (a smooth squash), changing at most 12% of it a s of curl)
   tubeMin: 1.3, tubeK: 0.89, // (... and its tube is at least this tall, m: else the steep section; rider.js tubeMinHeight. tubeK: a built tube
   // is ~0.89x the breakers, the almond barrel: test/built.mjs, 2.66 m on 3 m)
@@ -122,12 +121,10 @@ export function funPayload(data) {
   P.forEach((p) => { if (p.e > FUN.lead && p.e <= FUN.closeLead) p.e = FUN.lead; });
   // step 4: the curl's speed (and the pace trimming holds) into the band
   P.forEach((p) => { p.peel = squash(p.peel, band); });
-  // step 8: a clean takeoff: the first 25 m at the comfortable pace, easing into the wave's own by 50 m
-  // (full rides only: a loop has no takeoff, it runs on lap after lap, and easing its start would slow every lap at the seam)
-  // (not on a deep takeoff (rider.js TAKEOFF.deep): the curl already waits at the peak until it breaks, you set up behind it, and
-  // then the wave runs at its own pace from the start; eased, Pipe's curl ran 16 mph for 3.5 s and climbed to 21 by the middle
-  // (the user, 2026-12-09: "keep quicker peel from the start"))
-  if (data.mode === 'full' && data.takeoff !== 'deep') P.forEach((p) => { const w = Math.min(1, Math.max(0, (p.s - FUN.takeoff[0]) / (FUN.takeoff[1] - FUN.takeoff[0]))); const k = w * w * (3 - 2 * w); p.peel = band.pace + (p.peel - band.pace) * k; });
+  // (step 8, a clean takeoff, removed 2026-12-09 (the user): it held the first 25 m at the comfortable pace, easing into the
+  // wave's own by 50 m, so every wave started flat and surged into its middle (Raglan 13 -> 17 mph, Haleiwa 14 -> 20) or, slow
+  // ones, was sped up (Queens 9.6 -> 12.7 mph). A racing takeoff is still held makeable by the band (step 4) and the rate limit
+  // (below), and you take off at the curl's own pace (rider.js dropInSpeed))
   // step 3: light smoothing, then no jumps in the curl's speed or its shape
   const T0 = stepTimes(P);
   const peel = smoothAlong(P, 'peel', T0), u = P[0].u != null ? smoothAlong(P, 'u', T0) : null;
