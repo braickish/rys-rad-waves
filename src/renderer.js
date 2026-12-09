@@ -105,6 +105,9 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
   const pInit = new Float32Array(PARTICLES * 12);
   for (let i = 0; i < PARTICLES; i++) { pInit[i * 12 + 1] = -10; pInit[i * 12 + 3] = Math.random() * 2.5; } // staggered first spawns
   const partBuf = upload(pInit, GPUBufferUsage.STORAGE);
+  // (a new ride starts them over: the demo wave's spray, its mist and the plume, simulated on, stayed in the frame after DROP IN, by
+  // where the demo's curl had been; the user, 2026-12-09)
+  const resetParticles = () => device.queue.writeBuffer(partBuf, 0, pInit);
 
   const ms = { count: SAMPLES };
   const depth = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' };
@@ -464,5 +467,5 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
     waterBG = makeWaterBG();
   }
 
-  return { render, device, rebuildWave, setBody, gpuTimes };
+  return { render, device, rebuildWave, setBody, gpuTimes, resetParticles };
 }

@@ -575,6 +575,9 @@ const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 4.5, SEC_PAN_PORTRAIT = 1.5, SEC_SWI
 function notice(text, sub = '') { $('notice').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); noticeTimer = NOTICE_S; } // (burstAmt: how big the splash is, 1 = a wipeout's)
 let prevHeading = rider.heading.slice();
 let turnSigned = 0, snapSpray = 0, vSnapSpray = 0, lastMove = '', lastMoveTime = -9;
+// (a new ride starts the spray over: the particles, and the demo's spit, wipeout burst and snap spray still fading out; they stayed
+// in the frame after DROP IN, where the demo's curl and surfer had been; the user, 2026-12-09)
+function clearSpray() { renderer.resetParticles?.(); spitLevel = 0; burst = 0; snapSpray = 0; vSnapSpray = 0; }
 const pose = createPose();
 let lastInput = {};
 // Replays (src/replay.js; accounts plan task 2): every ride is recorded (its wave's address, the inputs each step,
@@ -607,7 +610,7 @@ function startReplay(rec) {
   setBoards(want.board ? { [rec.wave]: want.board } : {}); // (the board it was ridden on, if not the wave's own)
   useWave(rec.wave); renderer.rebuildWave();
   seedSea(rec.seed); goToWave(rec.n);
-  resetRider(rider);
+  resetRider(rider); clearSpray();
   if (want.ridet && WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   player = createPlayer(rec); recording = null;
   score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
@@ -966,7 +969,7 @@ function startOrRestart() {
   state = 'play';
  
   nextWave(); // the next wave of the set (its own size)
-  resetRider(rider);
+  resetRider(rider); clearSpray(); // (none of the demo's spray carried into your ride)
   if (params.has('xs')) { rider.xs = Number(params.get('xs')); rider.t = 13.0; rider.pos = frameAt(rider.xs, rider.t).P; }
   // (testing airs: ?air=<xs> starts heading straight up into the lip that far from the curl, fast enough for an air)
   if (params.has('air')) { rider.xs = Number(params.get('air')) || 0.5; rider.t = 7.5; rider.phi = 1.35; rider.speed = 13; rider.pos = frameAt(rider.xs, rider.t).P; }
@@ -1435,7 +1438,7 @@ async function main() {
     useWave(id);
     nextWave();
     renderer.rebuildWave();
-    resetRider(rider);
+    resetRider(rider); clearSpray();
     try { localStorage.setItem('rys-rad-waves-wave', id); } catch {}
     const u = new URL(location.href); u.searchParams.set('wave', id); if (id !== 'built') u.searchParams.delete('break'); history.replaceState(null, '', u);
     syncBoardParam();
