@@ -495,7 +495,7 @@ function waveRules(r, dt) {
     r.steepS = faceSteepness(r.xs); r.steepAge = 0;
   }
   const rad = Math.PI / 180;
-  r.driveCap = T.driveAccel * clamp(Math.sqrt(r.curlS / T.curlRef), ...T.driveCurlK) * clamp(Math.sqrt(Math.sin(r.steepS * rad) / Math.sin(T.steepRef * rad)), ...T.driveSteepK);
+  r.driveCap = T.driveAccel * clamp(Math.sqrt(r.curlS / T.curlRef), ...T.driveCurlK) * clamp(Math.sqrt(Math.max(0, Math.sin(r.steepS * rad)) / Math.sin(T.steepRef * rad)), ...T.driveSteepK); // (max 0: far behind the curl the face can read a hair below level, and the root went NaN)
 }
 
 // The flats in front of the wave (the user, 2026-12-05: "you can get too far out into the flats", on every wave). How far out you
