@@ -719,7 +719,7 @@ const peakBoth = () => !!(WAVE.built && (WAVE.built.takeoff === 'deep' || WAVE.b
 // near end, half of it along: startRide)
 // (its width by the wave's size, WAVE.sizeK (the user, 2026-12-08: on a 1x Pipe the deep takeoff was in the whitewater): 3 m on the
 // game's Pipe, sizeK 1.61; ~1.25 m at 1x)
-export const PEAK_WIDTH = 1.86; // (m x sizeK)
+export const PEAK_WIDTH = 3.72; // (m x sizeK; 2026-12-09, the user: doubled, was 1.86: ~4 m on the game's Pipe at x1.5)
 export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
 export const TAKEOFF_LEAD = { deep: 1.3 }; // (0.8 -> 1.8: the user, 2026-12-08, a second more before it starts breaking; then 1.3, half a second later)
 // (s before the peak breaks that a takeoff starts: startRide)
