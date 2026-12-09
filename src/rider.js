@@ -721,7 +721,7 @@ export function waterFlow() {
 }
 // (?rail, in the barrel: without drive the pocket eases you to RAIL_PACE x the curl, a touch slower, so you fall back deeper;
 // your speed above that is the drive you make: holding your line down through the uprush, dropping, pumping)
-const RAIL_PACE = 0.9;
+const RAIL_PACE = 0.8; // (was 0.9; the user, 2026-12-09: staying in the barrel too easy)
 // How fast the drawn water streams, x its speed in m/s (main.js flow / flowIn): the same time to cross the face, per face height,
 // as on Raglan (face 2.16 m, wave 5.34 m/s; the user, 2026-12-01: "Raglan feels perfect", Pipe should flow faster). On a taller
 // wave the camera sits further back and the same m/s looks slower: the ratio (H / c) / (Raglan's H / c), eased by a power of 0.58
