@@ -669,7 +669,9 @@ fn respawn(id: u32) -> P {
   let S = F.fx.x;
   let xs = select(mix(-10.5, -7.5, rnd()) * k, F.fx.z + rs() * 2.0 * k, S > 0.02); // (spitting: from the mouth, wave.js spitNow)
   let L = lipAt(xs);
-  if (L[0].x > 2.5 * k * (1.0 + S) || rnd() > 0.15 + 0.85 * S) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
+  // (and only once it has thrown there, its phase past 0: a deep takeoff's swell, still small and unbroken, has its crest that
+  // low too, and puffed spit out of a barrel it didn't have yet, 2026-12-09)
+  if (L[0].x > 2.5 * k * (1.0 + S) || L[1].z < 0.0 || rnd() > 0.15 + 0.85 * S) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
   let c = vec3f(xs, L[1].x, L[1].y);
   p.pos = vec4f(c + vec3f(rs() * 0.4, rs() * 0.6, rs() * 0.6) * k * (1.0 + S), 0.45 + rnd() * 0.45 + S * (0.4 + rnd() * 0.6));
   p.vel = vec4f((12.0 + rnd() * 9.0) * sqrt(k) * (1.0 + 0.15 * S), /* (x1.15 at full spit, was x2.3: thrown half as far, the user, 2026-12-02) */ rs() * 0.8 * (1.0 + 2.0 * S), (rs() * 0.8 + 0.4) * (1.0 + 2.0 * S), 3.0);
