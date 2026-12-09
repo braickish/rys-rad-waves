@@ -637,7 +637,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    standUp: false, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, floater: null,
+    standUp: false, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -1274,6 +1274,11 @@ function stepSurf(r, input, dt) {
   const wantsTurn = !!(input.turn || input.tilt || (input.aim && (input.aim[0] || input.aim[1])));
   if (!wantsTurn || Math.sin(r.phi) > 0.5) r.bottomCarve = false;
   else if (r.turnHeld === 0 && !r.turnDir && Math.sin(r.phi) < -0.3 && height < 0.6) r.bottomCarve = true;
+  // (the committed bottom turn's arc held for as long as you hold that turn: it ended with the bottom turn as the nose came up past
+  // ~30 deg, still at the bottom, the arc 1.15x -> 0.7x in one step (5.5 -> 3.4 m), a held bottom turn tightening sharply toward
+  // its end (the user, 2026-12-09). From there only climbing tightens it (rTop .. rBottom by height); let go or turn the other
+  // way and it's an ordinary turn again)
+  r.carveArc = r.bottomCarve || (!!r.carveArc && wantsTurn && r.turnHeld > 0 && (r.inDir === 2 || r.inDir === r.turnDir));
   const hard = r.bottomCarve ? 1 : r.hard;
   // (shortboard feet: back = sharper, forward = more rail to rail)
   const sBack = Math.max(0, -r.shuf), sFwd = Math.max(0, r.shuf);
@@ -1281,7 +1286,7 @@ function stepSurf(r, input, dt) {
   // (`steepTurn`, the longboard, boards.js: its arc a little wider on a gentler face, tighter on a steeper one, by the same
   // sqrt(sin face / sin steepRef) the turn's drive uses, within 0.85-1.25 of its radius)
   const steepR = T.steepTurn && r.steepS ? clamp(Math.sqrt(Math.sin(T.steepRef * Math.PI / 180) / Math.max(0.05, Math.sin(r.steepS * Math.PI / 180))), 0.85, 1.25) : 1;
-  const radius = (T.rTop + (T.rBottom - T.rTop) * low) * (r.bottomCarve ? T.bottomCarveRadius : 1 - (1 - T.hardRadius) * hard) * shufR * steepR;
+  const radius = (T.rTop + (T.rBottom - T.rTop) * low) * (r.carveArc ? T.bottomCarveRadius : 1 - (1 - T.hardRadius) * hard) * shufR * steepR;
   const rateCap = T.turn * (1 + (T.hardRate - 1) * hard) * shufT;
   let rate = tubeTurnK(r, T) * (1 - (T.noseTurnDamp || 0) * r.nose) * clamp(r.speed / radius, T.minTurn, rateCap); // (damped in the barrel: subtler turns the deeper you are)
   if (sBack > 0) rate += (rateCap * tubeTurnK(r, T) - rate) * T.backPivot * sBack; // (back foot: a little more pivot, less tied to speed)
