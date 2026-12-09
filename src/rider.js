@@ -751,6 +751,7 @@ export function setRail(on) { RAIL = !!on; }
 // every wave alike): the soft cap (softMax, past which speed bleeds off) and the hard cap (maxSpeed), x0.9: Pipe ~36 -> 32 mph soft,
 // 43 -> 39 hard; Haleiwa and Raglan 32 -> 29, 39 -> 35; Queens' longboard 22 -> 20, 27 -> 24; the gun 40 -> 36, 49 -> 44.
 export const SPEED_CAP_K = 0.9;
+export const ACCEL_MAX = 9.8; // (m/s^2: the most speed ever builds in a second, everything together; stepSurf)
 const railK = () => (RAIL && WAVE.built ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1); // (built waves only: Trestles kept its cap)
 let FLOW_BASE = 0;
 export function setFlowBase(v) { FLOW_BASE = v > 0 ? Math.min(1, v) : 0; }
@@ -1836,6 +1837,10 @@ function stepSurf(r, input, dt) {
     if (r.speed < carry) r.speed = Math.min(carry, r.speed + carryAccel * dt);
     r.carry = Math.max(r.carry, carry);
   }
+  // One ceiling on how fast speed ever builds, everything together (the user, 2026-12-08): the drop's gravity (added after the
+  // capped part above, so a big drop with the pocket and a turn's drive reached ~19 m/s^2, 40+ mph a second), the pocket, turn
+  // drive, pumps and the barrel's carry: at most ACCEL_MAX, 1 g (~22 mph a second), on every wave and board.
+  r.speed = Math.min(r.speed, speedAtStart + ACCEL_MAX * dt);
 
   // --- move ---
   const cosp = Math.cos(r.phi);
