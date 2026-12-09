@@ -747,6 +747,10 @@ function railLift(r, pkReach, steep) {
 }
 let RAIL = true; // (the default since 2026-12-01, the user: it fixed the board's direction in the barrel; ?rail=0 for the old)
 export function setRail(on) { RAIL = !!on; }
+// Every wave's and board's speed caps a little lower (the user, 2026-12-08: too fast on Haleiwa and Pipe; scale them down slightly,
+// every wave alike): the soft cap (softMax, past which speed bleeds off) and the hard cap (maxSpeed), x0.9: Pipe ~36 -> 32 mph soft,
+// 43 -> 39 hard; Haleiwa and Raglan 32 -> 29, 39 -> 35; Queens' longboard 22 -> 20, 27 -> 24; the gun 40 -> 36, 49 -> 44.
+export const SPEED_CAP_K = 0.9;
 const railK = () => (RAIL && WAVE.built ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1); // (built waves only: Trestles kept its cap)
 let FLOW_BASE = 0;
 export function setFlowBase(v) { FLOW_BASE = v > 0 ? Math.min(1, v) : 0; }
@@ -1779,7 +1783,7 @@ function stepSurf(r, input, dt) {
   // the face can still take you past it).
   if (r.tube && !T.energy && sinp > -0.2 && r.speed > trimCap) r.speed -= (r.speed - trimCap) * 3 * dt;
   // Stacked moves can't run away with your speed: above softMax it bleeds off.
-  const softMax = Math.max((T.softMax + T.highDropSoftMax * highDropNow) * railK(), r.carry || 0); // a drop from high up can run a bit faster (and the barrel's carry, below, isn't bled off)
+  const softMax = Math.max((T.softMax + T.highDropSoftMax * highDropNow) * railK() * SPEED_CAP_K, r.carry || 0); // a drop from high up can run a bit faster (and the barrel's carry, below, isn't bled off)
   if (r.speed > softMax) r.speed -= (r.speed - softMax) * T.overBleed * dt;
   // However many things are feeding you speed at once (drop, pocket, turn
   // drive, pump), it never surges: speed builds at most maxAccel.
@@ -1810,7 +1814,7 @@ function stepSurf(r, input, dt) {
   else if (r.handAuto && T.handAuto) r.speed -= T.handAuto.scrub * (r.handDrag || 0) * dt; // (the hand in the face under the lip, on its own)
   if (idleNow) r.speed -= Math.min(T.idleDecayMax ?? Infinity, T.idleDecay + (T.idleRamp || 0) * (r.idle - T.idleDelay)) * dt; // (idle decay, above: grows by `idleRamp` each idle second, up to `idleDecayMax`)
   if (r.standUp && r.speed >= T.minSpeed) r.standUp = false; // (standing up from still: no floor until you first reach it, dropInSpeed)
-  r.speed = clamp(r.speed, r.standUp ? 0 : T.minSpeed, Math.max(T.maxSpeed * railK(), r.carry || 0));
+  r.speed = clamp(r.speed, r.standUp ? 0 : T.minSpeed, Math.max(T.maxSpeed * railK() * SPEED_CAP_K, r.carry || 0));
   // The barrel carries you (built waves, `tubeCarry`; the user, 2026-11-23: a barrel that speeds up into a section left you
   // behind, the curl racing to 41 mph while you topped out ~28): deep in the tube, heading down the line, you're carried at
   // the tube's own hold (`tubeHold` x the curl's speed, x `tubeCarry`; the back foot's stall and the front-foot lean as in
@@ -1827,7 +1831,7 @@ function stepSurf(r, input, dt) {
   const coCarry = !!r.closeout && r.xs < T.curlZone[0];
   if ((r.tube && T.tubeCarry && !(RAIL && WAVE.built) || coCarry) && Math.cos(r.phi) > 0.3 && r.mode === 'surf') { // (?rail: no carry in the barrel, the drive is yours)
     let carry = (T.tubeCarry ?? 1) * tubeHoldAt(r.tube ? tdep : 0) * PEEL_SPEED * (1 + ((T.tubeBackSpeed ?? 1) - 1) * sBack) * (1 + ((T.tubeLeanSpeed ?? 1) - 1) * r.frontLean) * (1 - (1 - T.stallHold) * (r.stallK || 0));
-    if (coCarry) carry = Math.min(carry, T.maxSpeed);
+    if (coCarry) carry = Math.min(carry, T.maxSpeed * SPEED_CAP_K);
     const carryAccel = RAIL && WAVE.built && r.tube ? T.feed * PEEL_SPEED * 0.2 * (1 - climbing) : (T.tubeCarryAccel ?? 8); // (?rail: the pocket's pace, ~2.4 m/s^2 on Pipe, and nothing while you climb)
     if (r.speed < carry) r.speed = Math.min(carry, r.speed + carryAccel * dt);
     r.carry = Math.max(r.carry, carry);
@@ -2288,7 +2292,7 @@ function airTouch(r, prev, input, dt) {
     // Backwards = the nose points back along the line, against your travel.
     const noseAlong = v3.dot(r.heading, fl.e1), travelAlong = Math.cos(r.phi);
     r.fakie = !(r.takeoff && r.drop) && !downOK && noseAlong * travelAlong < 0 && Math.abs(noseAlong) > 0.2 ? { time: 0, spin: 0 } : null;
-    r.speed = clamp((r.launchSpeed || r.speed) * 0.92, TUNE.minSpeed, TUNE.maxSpeed); // keep most of your takeoff speed
+    r.speed = clamp((r.launchSpeed || r.speed) * 0.92, TUNE.minSpeed, TUNE.maxSpeed * SPEED_CAP_K); // keep most of your takeoff speed
     // Landing in the whitewater (a big air off the curl drifts back ~2-3 m into it): the foam can't slow you or catch
     // you for `airLandFoamGrace` s while you ride out of it (gone once you're clear). (2026-11-18, the user: loosen up
     // landing in the whitewater; at ~20 mph those landings were caught by the foam 1.0 s after touching down.)
