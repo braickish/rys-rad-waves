@@ -108,8 +108,7 @@ for (const [mode, data] of Object.entries(payloads)) {
   const r = R.createRider(); R.resetRider(r);
   const want = d.profile[0].peel * Math.sqrt(W.SIZE);
   console.log(`-- takeoff: curl at the stretch's start ${mph(want)} mph, drop-in ${mph(r.speed)} mph; wave speed ${W.WAVE_SPEED.toFixed(2)} m/s (builder c ${d.c.toFixed(2)} x sqrt(size ${W.SIZE}))`);
-  // (still against the wave, every wave, the drop's height making the rest: the user, 2026-12-08; was the curl's speed at the stretch's start)
-  check(Math.abs(r.speed - R.STANDUP_SPEED) < 0.05, 'takeoff: you stand up still against the wave');
+  check(Math.abs(r.speed - Math.max(R.TUNE.vLow, Math.min(R.TUNE.softMax, want))) < 0.05, 'takeoff: you drop in at the curl\'s speed where the builder\'s stretch starts'); // (a shoulder takeoff; only deep stands up still, the user, 2026-12-08)
   check(Math.abs(W.WAVE_SPEED - d.c * Math.sqrt(W.SIZE)) < 0.01, 'takeoff: the wave moves toward the shore at the builder\'s speed');
 }
 {

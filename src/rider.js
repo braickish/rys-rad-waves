@@ -650,8 +650,15 @@ export function createRider() {
 // top, ~30 at the bottom; then 2.5 m/s, paddling speed). Speed here is against the wave, not the water: as you're caught the wave
 // is overtaking you, so you stand up all but still on its face (the water rushing up it lifting you), and the drop's height
 // (gravity) makes your speed. Below the usual floor (minSpeed) until you first reach it (r.standUp).
+// (the user, 2026-12-08 again: the deep takeoff only; every other takeoff back to keeping pace with the curl, as before:
+// 1.0x the peel, bar waves (Trestles, the Peak) the takeoff's average curl speed over its first 30 m)
 export const STANDUP_SPEED = 0;
-export function dropInSpeed() { return STANDUP_SPEED; }
+export function dropInSpeed(deep) {
+  if (deep) return STANDUP_SPEED;
+  let v = PEEL_SPEED;
+  if (WAVE.bar && RIDE.map) { const dt = breaksAt(30) - breaksAt(0); v = dt > 0 ? 30 / dt : TUNE.softMax; }
+  return clamp(v, TUNE.vLow, TUNE.softMax);
+}
 // The water rushing up the face slows as it climbs (the user, 2026-11-21: Raglan's takeoff felt flat once its flow rose to
 // 0.46 c; fade it toward the top, as physics says). Riding with the wave, the surface is a streamline: by Bernoulli the
 // water's speed up the face at height eta is q = sqrt(c^2 - 2 g eta), and with c^2 = g (depth + H), depth ~ H / 0.78,
@@ -773,7 +780,7 @@ export const TAKEOFF = {
 function leadDrift(to) {
   if (!(RIDE.time < 0) || !TUNE.energy) return 0;
   const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
-  g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(); g.standUp = true; g.events = [];
+  g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(true); g.standUp = true; g.events = [];
   g.t = tAtHeight(g.xs, to.height, topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
   const x0 = g.xs;
   try { while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, {}, dt); } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
@@ -801,8 +808,9 @@ export function resetRider(r) {
   // You drop in high, 3/4 of the way up the face (the user, 2026-11-22: as on a real takeoff, the drop's height is what
   // gets you up to speed, so pointing down pays from the start; was a fixed spot, mid-face on Raglan and Queens).
   const top = topOfFace(r.xs);
-  r.t = to ? tAtHeight(r.xs, to.height, top) : TUNE.tBottom - (TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
-  if (TUNE.energy) { r.speed = dropInSpeed(); r.standUp = true; } // (energy pocket: you drop in keeping pace with the curl; the drop adds the rest)
+  // (real height up the face on the deep takeoff only; the others along the face's curve, as before: the user, 2026-12-08)
+  r.t = to?.lipEnd ? tAtHeight(r.xs, to.height, top) : TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
+  if (TUNE.energy) { const deep = !!to?.lipEnd; r.speed = dropInSpeed(deep); r.standUp = deep; } // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
   syncPose(r, frameAt(r.xs, r.t));
 }
 
