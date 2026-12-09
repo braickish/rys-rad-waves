@@ -1304,7 +1304,23 @@ function holdStage(KFa, KFb, w, ratio) {
 export const APPROACH_D = [0, 10, 20, 40, 80, 160], APPROACH_MAX = 0.92, END_FADE = 60;
 let _apD = 0; // (the last approachRatio's distance out to sea, m: wallAheadPhase's rounding)
 const A_KEYS = ['a0', 'a1', 'a2', 'a3', 'a4']; // (made once: building them per call was a string per lookup)
+// The wall ahead stands back up only gently going away from the curl: its top rises at most 1 in AHEAD_RISE along the wave
+// (of the breaker's height). The incoming wave's share can dip just ahead of the curl and climb again further down the line
+// (Pipe: 0.57 at 15 m ahead, 0.86 by 50 m, as its inside's breakers are a bigger share of the swell): taller and steeper, a
+// second lip in view from the barrel (the user, 2026-12-08). Still rising, slowly: a section further down the line still
+// shows. A running envelope out from the curl, per moment, on a 1 m grid; lower values are kept as they are.
+export const AHEAD_RISE = 60;
+const _aheadEnv = []; let _aheadKey = '', _aheadK = 0;
 export function approachRatio(xs) {
+  if (!(xs > 0) || !(WAVE.built?.H > 0)) return approachRaw(xs);
+  const key = `${RIDE.seq}|${RIDE.time}|${RIDGE.c}|${SIZE}|${SHAPE.ver}`;
+  if (key !== _aheadKey) { _aheadEnv.length = 0; _aheadKey = key; _aheadK = 1 / (AHEAD_RISE * WAVE.built.H * SIZE); }
+  const j = Math.floor(xs);
+  if (_aheadEnv.length === 0) _aheadEnv.push(approachRaw(0));
+  while (_aheadEnv.length <= j) { const n = _aheadEnv.length; _aheadEnv.push(Math.min(approachRaw(n), _aheadEnv[n - 1] + _aheadK)); }
+  return Math.min(approachRaw(xs), _aheadEnv[j] + _aheadK * (xs - j)); // (last: approachRaw leaves _apD at this spot's distance)
+}
+function approachRaw(xs) {
   const X = RIDGE.c + xs, E = WAVE.built?.rideEnd;
   let tau = Math.max(0, curlTime(X) - RIDE.time - earlyLead(X));
   // (past the ride's end Fun slows the curl to a stop (a game ending, not the reef's wave arriving later): past where it stops
