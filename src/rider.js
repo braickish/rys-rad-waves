@@ -1089,7 +1089,7 @@ export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1
 // k, PADDLE_DRAG, is the board's and the surfer's own (lying on it in the water), not the paddler's: on its own, so a weaker stroke
 // is a slower paddler (flat-water top speed sqrt(PADDLE_THRUST / k)) on the same board, and a later catch (it was worked out from
 // the stroke and a top speed, so a weaker stroke made the board slipperier and the catch easier; the user, 2026-12-09). You're caught,
-// and pop up (r.paddle 0, drawn surfer.js), once gravity (and your paddling, if you are) could keep you going at the wave's pace
+// and pop up (r.paddle 0, drawn surfer.js), once you're keeping pace with the wave and gravity (and your paddling, if you are) keeps you going at it
 // (g sin (+ PADDLE_THRUST) >= k q^2, q the uprush here); then you ride from there, from your speed against the wave. Or, if it never gets that steep, as the peak
 // throws. A wave that steepens fast (Pipe) opens that window late and short; one that rolls in gently, early and long.
 // (xs held: the takeoff heading is mostly down the face, -70 deg; the motion is taken along the fall line)
@@ -1119,7 +1119,9 @@ function stepPaddle(r, dt, paddling) {
   // not waiting until you've stopped climbing: climbing on into steeper water made the catch late and steep (Pipe 38 deg, 0.13 s before
   // the throw), the user, 2026-12-09)
   // (paddling, your stroke helps: you catch it earlier, on a gentler face; lying still it takes gravity alone)
-  if (9.81 * sinA + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * q * q || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); }
+  // (and only once you've caught it, keeping pace with the wave (r.padV >= 0): popping up while it still passed under you, losing 3 m/s
+  // to it, the ride started at its pace, ~3 m/s for nothing; the user, 2026-12-09)
+  if ((r.padV >= 0 && 9.81 * sinA + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * q * q) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); }
 }
 export function stepRider(r, input, dt) {
   r.events.length = 0;
