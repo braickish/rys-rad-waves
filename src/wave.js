@@ -884,7 +884,11 @@ export function waveEnd() {
     // (how the builder's wave ends, payload `end`; Fun's clean ending matches it, fun.js step 10: a shoulder backs off from the end
     // of the stretch (`rideEnd`), and the ride waits for the barrel behind to collapse, BARREL_END.delay)
     const B = WAVE.built, shoulder = B?.end !== 'closeout', endX = B?.rideEnd ?? B?.closeAt ?? WAVE.ridges.length; // (closeAt: Fun's closeout, all of it breaking as the curl gets there, fun.js)
-    return { kind: shoulder ? 'shoulder' : 'closeout', at: (RIDE.done ? RIDE.done.time : curlTime(endX)) + BUILT_END_AFTER + (shoulder && B?.rideEnd != null ? BARREL_END.delay : 0) };
+    // (`from`: when the countdown shows, if not its last 3.5 s: a backed-off shoulder's from the barrel's end spitting, RIDE.endBall,
+    // never before (the user, 2026-12-08: "needs to start sooner (but not before barrel spit)"; it came ~1.4 s after on Pipe))
+    const backed = shoulder && B?.rideEnd != null;
+    return { kind: shoulder ? 'shoulder' : 'closeout', at: (RIDE.done ? RIDE.done.time : curlTime(endX)) + BUILT_END_AFTER + (backed ? BARREL_END.delay : 0),
+      ...(backed ? { from: RIDE.endBall ? RIDE.endBall.time : Infinity } : {}) };
   }
   return null;
 }

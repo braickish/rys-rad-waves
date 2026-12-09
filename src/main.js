@@ -1699,7 +1699,9 @@ async function main() {
     // The end of the wave coming (the user, 2026-11-28): a countdown over its last 3 s, saying whether it's a closeout or a
     // weak shoulder and how to get out of it (rider.js endChoice / backingOff).
     const end = state === 'play' && rider.mode !== 'wipe' ? waveEnd() : null, left = end ? end.at - RIDE.time : 0;
-    const endText = end && left > 0 && left <= 3.5 ? `${end.kind === 'closeout' ? 'CLOSEOUT' : 'SHOULDER BACKING OFF'} ${Math.min(3, Math.ceil(left))}<small>${end.kind === 'closeout'
+    // (a backed-off shoulder's shows from the barrel's spit, wave.js waveEnd `from`, counting down from there)
+    const showEnd = end && left > 0 && (end.from != null ? RIDE.time >= end.from : left <= 3.5);
+    const endText = showEnd ? `${end.kind === 'closeout' ? 'CLOSEOUT' : 'SHOULDER BACKING OFF'} ${end.from != null ? Math.ceil(left) : Math.min(3, Math.ceil(left))}<small>${end.kind === 'closeout'
       ? 'turn toward the wave to dive under · away to jump off' : 'go up and over the top to kick out'}</small>` : '';
     if (endText !== lastEndText) { $('ending').innerHTML = endText; $('ending').classList.toggle('on', !!endText); lastEndText = endText; }
     $('hint').hidden = state !== 'play' || !!player; // (not during a replay)
