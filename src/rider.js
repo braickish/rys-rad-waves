@@ -637,7 +637,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    standUp: false, paddle: 0, padV: null, paddling: false, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
+    standUp: false, paddle: 0, padV: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -1098,6 +1098,7 @@ export const PADDLE_DRAG = 0.4 / (1.8 * 1.8);
 // (a stroke's push per kg: ~30 N on ~80 kg, as measured (20-40 N): a 1.8 m/s top speed on flat water; was 0.8, the user, 2026-12-09:
 // weaker)
 export const PADDLE_THRUST = 0.4;
+const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the pocket's feed comes in over it, stepSurf)
 function stepPaddle(r, dt, paddling) {
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
   let yc = -Infinity; for (let t = top; t <= TUNE.tBottom; t += 0.05) yc = Math.max(yc, surface(r.xs, t)[1]);
@@ -1121,11 +1122,12 @@ function stepPaddle(r, dt, paddling) {
   // (paddling, your stroke helps: you catch it earlier, on a gentler face; lying still it takes gravity alone)
   // (and only once you've caught it, keeping pace with the wave (r.padV >= 0): popping up while it still passed under you, losing 3 m/s
   // to it, the ride started at its pace, ~3 m/s for nothing; the user, 2026-12-09)
-  if ((r.padV >= 0 && 9.81 * sinA + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * q * q) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); }
+  if ((r.padV >= 0 && 9.81 * sinA + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * q * q) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); r.planeAge = 0; }
 }
 export function stepRider(r, input, dt) {
   r.events.length = 0;
   if (r.paddle > 0 && r.mode === 'surf') { stepPaddle(r, dt, !!input.paddle); return; }
+  if (r.planeAge != null) r.planeAge = r.planeAge + dt >= PLANE_IN ? null : r.planeAge + dt;
   r.time += dt;
   r.crouch = !!input.crouch || !!r.tube;
   // (holding crouch in the barrel damps turning further, `tubeCrouchDamp` (the user, 2026-11-24): r.crouch is always on in the
@@ -1784,7 +1786,11 @@ function stepSurf(r, input, dt) {
   // and you slow down for real.
   const climbing = sstep(0.15, 0.6, Math.sin(r.phi));
   const foamFeed = 1 + ((T.foamPushFeed || 1) - 1) * mid * foam; // (and it picks you up quickly)
-  r.speed += (target - r.speed) * (r.speed < target ? (idleNow ? 0 : T.feed * feedK * foamFeed * (1 - climbing)) : T.bleed * (1 - (1 - T.foamBleedK) * foamW)) * dt; // (idle: no top-up)
+  // (just popped up off a paddle-in (stepPaddle): gravity alone builds your speed at first; the pocket's feed, the wave carrying you as
+  // you ride, comes in over PLANE_IN s as the board gets planing; at full strength from the pop-up it built 0 -> 8 m/s in ~1.1 s on
+  // Pipe, twice gravity's; the user, 2026-12-09)
+  const planeK = r.planeAge != null ? Math.min(1, r.planeAge / PLANE_IN) : 1;
+  r.speed += (target - r.speed) * (r.speed < target ? (idleNow ? 0 : T.feed * feedK * foamFeed * (1 - climbing) * planeK) : T.bleed * (1 - (1 - T.foamBleedK) * foamW)) * dt; // (idle: no top-up)
   const sinp = Math.sin(r.phi);
   // Pointing down pays, and pays most from the top third of the wave: that's
   // where the drop has the most height to turn into speed.
