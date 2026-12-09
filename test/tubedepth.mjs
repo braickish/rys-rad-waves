@@ -41,7 +41,7 @@ const cases = [
 ];
 for (const c of cases) {
   if (c.built) applyBuilt(c.built);
-  R.useWave(c.wave); S.seedSea(1); S.nextWave();
+  R.useWave(c.wave); R.TUNE.handAuto = null; S.seedSea(1); S.nextWave(); // (the barrel's own pace: without the hand under the lip near the mouth, rider.js handAuto, which slows you there on purpose)
   if (c.built) while (W.RIDGE.c < 70) S.stepSea(dt);
   if (W.WAVE.bar) while (W.RIDE.time < 9 || W.PEEL_SPEED < 4) S.stepSea(dt);
   const v = c.depths.map((d) => settle(d, c.H));

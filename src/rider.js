@@ -49,7 +49,7 @@ const RIDER_TUNE = {
   // (cruising x`backSpeed`). Forward: helps you accelerate (picks up speed x`fwdFeed`, acceleration cap x`fwdAccel`,
   // cruising x`fwdSpeed`) and turns more rail to rail (radius x`fwdRadius`, turn limit x`fwdTurn`).
   shuffleTime: 0.2,
-  stallTime: 0.5, stallScrub: 5, stallHold: 0.5, handSteep: 45, handHeading: [0.15, -0.55], handAuto: { heading: [0.15, -0.17], quiet: 0.4, scrub: 2.5, hold: 0.85 }, // (sin of the board's angle up the face: ~9 deg up to ~33 deg down) // (a stall on a face at least this steep (deg), or in the tube, is a hand in the face) // (the stall: back again from all the way back; ~11 mph/s scrubbed, the pocket's pull halved)
+  stallTime: 0.5, stallScrub: 5, stallHold: 0.5, handSteep: 45, handHeading: [0.15, -0.55], handAuto: { heading: [0.15, -0.17], quiet: 0.4, scrub: 2.5, hold: 0.85, deep: 0.4 }, // (sin of the board's angle up the face: ~9 deg up to ~33 deg down) // (a stall on a face at least this steep (deg), or in the tube, is a hand in the face) // (the stall: back again from all the way back; ~11 mph/s scrubbed, the pocket's pull halved)
   backRadius: 0.9, backTurn: 1.1, backPivot: 0.05, backScrub: 0.03, backSpeed: 0.95,
   fwdFeed: 1.25, fwdAccel: 1.15, fwdSpeed: 1.04, fwdRadius: 1.15, fwdTurn: 0.9,
   hardAfter: [0.25, 0.6], // hold a turn this long (s) and you lean into it harder ...
@@ -1490,18 +1490,21 @@ function stepSurf(r, input, dt) {
   }
   // The hand in the face under the lip, on its own (the user, 2026-12-08: "if the wave is pitching over you and you are close to
   // face ... a hand in the water to drag and slow down a bit", not while you're driving): the lip pitching over you (low under
-  // a barrelling section, wave.js tubeAt; not in the barrel itself, where you keep your pace to make it out), the face beside you steep (`handSteep`), and you holding a line, not
+  // a barrelling section, wave.js tubeAt; in the barrel, short of `deep` of the way in), the face beside you steep (`handSteep`), and you holding a line, not
   // driving: heading along the face within `handAuto.heading` (sin: ~10 deg down to ~9 deg up), no turn asked for in the last
   // `handAuto.quiet` s. It scrubs `handAuto.scrub` m/s^2 at full drag and the pocket tops you up to `handAuto.hold` of its pace
   // (a little slower, not a stall: on Pipe ~0.4 mph off a ride's average, ~2 m less gained on the curl over 8 s).
   r.handAuto = false;
   if (!drag && r.mode === 'surf' && !r.stepOff && T.handAuto) {
     const A = T.handAuto, sp = Math.sin(r.phi);
-    const lipOver = !r.tube && tubeAt(r.xs) > 0.5 && (r.height ?? 1) < 0.7; // (not in the barrel: there you keep your pace to make it out, the user, 2026-11-24)
+    // (in the barrel too (the user, 2026-12-08: "but stop if you get too deep or start pumping"): only short of `handAuto.deep` of
+    // the way in (0 at the exit, 1 at the pinch, tubeDepth), where the tube's deep boost starts (tubeHoldAt): deeper, you keep the
+    // pace to make it out (the user, 2026-11-24); pumping is turning, which keeps the hand out (`quiet`))
+    const lipOver = r.tube ? tubeDepth(r) < T.handAuto.deep : tubeAt(r.xs) > 0.5 && (r.height ?? 1) < 0.7;
     const holding = sp <= A.heading[0] && sp >= A.heading[1] && r.time - (r.lastTurnInput ?? -9) > A.quiet;
     if (lipOver && holding) {
       const fr = frameAt(r.xs, r.t), ang = Math.acos(Math.min(1, Math.abs(fr.n[1]))) * 180 / Math.PI;
-      if (ang >= T.handSteep) { drag = 1; r.handAuto = true; r.wallPt = surface(r.xs - 0.5 * r.rideDir, Math.max(0, r.t - 0.12)); }
+      if (ang >= T.handSteep || r.tube) { drag = 1; r.handAuto = true; r.wallPt = surface(r.xs - 0.5 * r.rideDir, Math.max(0, r.t - 0.12)); }
     }
   }
   r.handDrag = (r.handDrag || 0) + (drag - (r.handDrag || 0)) * (1 - Math.exp(-dt * 12));
