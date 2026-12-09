@@ -1109,7 +1109,7 @@ export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1
 export const PADDLE_DRAG = 0.4 / (1.8 * 1.8);
 // (a stroke's push per kg: ~30 N on ~80 kg, as measured (20-40 N): a 1.8 m/s top speed on flat water; was 0.8, the user, 2026-12-09:
 // weaker)
-export const PADDLE_THRUST = 0.55; // (was 0.4: a bit stronger, the user, 2026-12-09; ~2.1 m/s flat out against PADDLE_DRAG)
+export const PADDLE_THRUST = 1.0; // (was 0.4, then 0.55: stronger, the user, 2026-12-09; ~2.8 m/s flat out against PADDLE_DRAG)
 const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the pocket's feed comes in over it, stepSurf)
 // (turning while you paddle, Left / Right (the user, 2026-12-09): the board swings round at PADDLE_TURN, pointed 10-170 deg down from
 // along the wave, as the takeoff's free fall steers. You go where the board points: your speed through the water, r.padU, is along
