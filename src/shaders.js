@@ -135,7 +135,7 @@ fn tableSet(si: u32, s: f32, j: u32) -> vec4f {
 // (a wave with ridges, Raglan+: set 0 blended toward the section shape, set 1, by this slice's ridge, as wave.js does)
 fn tableAt(s: f32, j: u32, ridge: f32) -> vec4f {
   if (W.ridges > 0.5) { // (the place on the shape scale: two neighbouring sets mixed; the CPU keeps it within the sets)
-    let i = u32(floor(ridge)); let f = ridge - floor(ridge);
+    let i = u32(floor(ridge)); let f = smoothstep(0.0, 1.0, ridge - floor(ridge)); // (eased, as wave.js controlPoints: straight, a crease where it crossed a whole set)
     let p = tableSet(i, s, j);
     if (f <= 0.0001) { return p; }
     return mix(p, tableSet(i + 1u, s, j), f);

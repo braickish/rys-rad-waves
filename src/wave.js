@@ -543,7 +543,7 @@ const landed = (s) => smooth(Math.min(1, Math.max(0, (s - SHOULDER_BROKEN[0]) / 
 // (the points of the wave's shape at u on its shape scale (a set, fractional), at phase s, size 1: the keyframes' own, without the
 // run-out to the flats, which is the same either side and cost ~10x as much)
 function shapePoints(u, s, out) {
-  const i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
+  const i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i); // (eased, as controlPoints)
   kfPoints(SHAPES[i], s, out, 1, true);
   if (w > 1e-4) { kfPoints(SHAPES[i + 1], s, _sbC, 1, true); for (let q = 0; q < NP * 2; q++) out[q] += (_sbC[q] - out[q]) * w; }
   return out;
@@ -1048,6 +1048,8 @@ function phaseRaw(xs) {
 }
 
 const smooth = (f) => f * f * (3 - 2 * f);
+// (how far from shape set i toward i + 1 at u on the shape scale: eased, controlPoints)
+export const setMix = (u, i) => smooth(Math.min(1, Math.max(0, u - i)));
 // The wall ahead of a slowing curl (built waves): ahead of the curl a spot's stage is the time until the curl gets there, so as the
 // curl slowed into the end of Pipe's ride (11.7 m/s down to ~1) the wall went from the tube's mouth to the shoulder's stage within
 // 1-2 m (8 m at full pace): the face bent out into the tube and sharply back away at the mouth (the user, 2026-12-02: "too much of a
@@ -1329,7 +1331,7 @@ function wallAheadPhase(xs, s, ahead = xs) { // (ahead: how far ahead of its cur
     const r0 = sw > 0 ? Math.min(0.95, sw / (B.H / (B.scaleApplied || 1))) : SHOULDER_NO_SWELL;
     ratio = (r0 + (Math.max(r0, SHOULDER_NEAR) - r0) * (1 - smooth(Math.min(1, ahead / SHOULDER_EASE)))) * (1 - smooth(Math.min(1, Math.max(0, (ahead - SHOULDER_FROM) / SHOULDER_LEN))));
   }
-  const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
+  const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i); // (eased, as controlPoints)
   const KFa = SHAPES[i], KFb = w > 1e-4 ? SHAPES[i + 1] : SHAPES[i], wb = w > 1e-4 ? w : 0;
   const sh = holdStage(KFa, KFb, wb, ratio);
   const soft = 0.15, g = sh - s;
@@ -1363,7 +1365,10 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
   // (a wave with `ridges`, Raglan+: the plain shape blended toward the section shape by the reef ridge under xs)
   if (WAVE.ridges && xs !== undefined && SHAPE.a === SHAPE.b) {
     // (the place on the wave's shape scale: Raglan+ 0-1 plain -> section by the ridge; a built wave 0-2 by how it breaks)
-    const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = u - i;
+    // (the mix between neighbouring sets eased (smooth), not straight: straight, the shape's rate of change along the wave jumped
+    // wherever u crossed a whole set, a crease in the water; riding low it slid the board out sideways in one step (the user,
+    // 2026-12-08: "a weird flow change that can shift the board", Haleiwa ~3 m ahead of the curl). shaders.js tableAt the same)
+    const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i);
     kfPoints(SHAPES[i], s, out, scale);
     if (w > 1e-4) { kfPoints(SHAPES[i + 1], s, _cpB, scale); for (let q = 0; q < NP * 2; q++) out[q] += (_cpB[q] - out[q]) * w; }
     // (whitewater beside a shoulder: blended toward the shoulder's stage, shoulderBlend above)

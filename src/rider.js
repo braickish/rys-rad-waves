@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { peakWidth, stepRide, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { setMix, peakWidth, stepRide, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -586,7 +586,7 @@ function faceLineSet(set, s, frac) {
 // the tube's height from the trough up to its roof), read off the shapes the wave is blended from at xs (wave.js shapeSet).
 const BUILT_TUBE = { top: 0.92, fall: 0.9 };
 function builtTubeLine(xs, frac) {
-  const s = phaseAt(xs), u = shapeSet(shapeU(xs)), A = Math.max(0, Math.min(SHAPES.length - 1, Math.floor(u))), B = Math.min(SHAPES.length - 1, A + 1), w = u - A;
+  const s = phaseAt(xs), u = shapeSet(shapeU(xs)), A = Math.max(0, Math.min(SHAPES.length - 1, Math.floor(u))), B = Math.min(SHAPES.length - 1, A + 1), w = setMix(u, A); // (eased, as wave.js controlPoints)
   const a = tubeLineSet(A, s, frac);
   return w > 1e-4 && B !== A ? a + (tubeLineSet(B, s, frac) - a) * w : a;
 }
@@ -751,6 +751,7 @@ export function setRail(on) { RAIL = !!on; }
 // every wave alike): the soft cap (softMax, past which speed bleeds off) and the hard cap (maxSpeed), x0.9: Pipe ~36 -> 32 mph soft,
 // 43 -> 39 hard; Haleiwa and Raglan 32 -> 29, 39 -> 35; Queens' longboard 22 -> 20, 27 -> 24; the gun 40 -> 36, 49 -> 44.
 export const SPEED_CAP_K = 0.9;
+const KEEP_HEIGHT = [0.15, 0.35]; // (sin of the face's slope: moving along the wave keeps your height from none to all over this, stepSurf)
 export const ACCEL_MAX = 9.8; // (m/s^2: the most speed ever builds in a second, everything together; stepSurf)
 const railK = () => (RAIL && WAVE.built ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1); // (built waves only: Trestles kept its cap)
 let FLOW_BASE = 0;
@@ -1197,7 +1198,9 @@ function holdHeight(r) {
   const h = r.held; r.held = null;
   if (!h || h.xs !== r.xs || h.t !== r.t) return; // (something else moved you since)
   const f = frameAt(r.xs, r.t);
-  if (Math.abs(f.Pt[1]) > 0.25 * Math.hypot(f.Pt[1], f.Pt[2])) r.t += clamp(-(f.P[1] - h.y) / f.Pt[1], -0.5, 0.5);
+  // (faded in with the face's slope as stepSurf's move, KEEP_HEIGHT: a hard switch at ~14 deg jolted you sideways low on the face)
+  const sl = Math.abs(f.Pt[1]) / Math.max(1e-6, Math.hypot(f.Pt[1], f.Pt[2])), k = sstep(KEEP_HEIGHT[0], KEEP_HEIGHT[1], sl);
+  if (k > 0) r.t += k * clamp(-(f.P[1] - h.y) / f.Pt[1], -0.5, 0.5);
 }
 function stepSurf(r, input, dt) {
   const T = TUNE;
@@ -1850,9 +1853,11 @@ function stepSurf(r, input, dt) {
   // the face changes it). The wave's cross-section reshapes along the beach
   // (most of all around the barrel), so staying at the same place in the
   // shape would carry you up and down over a lump that isn't in the water.
-  if (Math.abs(f.Pt[1]) > 0.25 * Math.hypot(f.Pt[1], f.Pt[2])) {
-    r.t += clamp(-(f.Px[1] * dxs) / f.Pt[1], -0.5, 0.5);
-  }
+  // (faded in with the face's slope, KEEP_HEIGHT: none on the flats, where height says nothing about where you are, all of it from
+  // ~20 deg up. It switched on and off at ~14 deg (sin 0.25), a jolt sideways riding out low onto the flats: the user, 2026-12-08,
+  // "a weird flow change that can shift the board"; Haleiwa's foot, 3 -> 4.2 m/s out in one step)
+  { const sl = Math.abs(f.Pt[1]) / Math.max(1e-6, Math.hypot(f.Pt[1], f.Pt[2])), k = sstep(KEEP_HEIGHT[0], KEEP_HEIGHT[1], sl);
+    if (k > 0) r.t += k * clamp(-(f.Px[1] * dxs) / f.Pt[1], -0.5, 0.5); }
   // On a heavy wave the water rushes up the face and carries you with it:
   // trimming level drifts you up, so you hold your line pointing a little down.
   let faceLift = RAIL && WAVE.built ? railLift(r, pkReach, steep) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
