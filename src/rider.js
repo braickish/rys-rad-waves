@@ -2561,8 +2561,9 @@ export function tubeHeight(xs) {
 }
 
 // (in the barrel: in under the lip by `enter` m to come in, out once less than `exit` m in (0.2 m apart: no flicking in and out
-// at one spot); `tubeReal` waves have their own)
-const BARREL_IN = { enter: 0.3, exit: 0.1 };
+// at one spot); `tubeReal` waves have their own. Easy in, hard out (the user, 2026-12-09: was in by 0.3 m, out at 0.1 m in): in
+// once 0.1 m under the lip's reach, out only once 0.1 m out past its tip (exit < 0: out beyond it))
+const BARREL_IN = { enter: 0.1, exit: -0.1 };
 // How far toward the beach the lip reaches at xs (world z of its tip).
 const _lipCp = new Float64Array(NP * 2), _lipO = [0, 0];
 function lipTipZ(xs) {
