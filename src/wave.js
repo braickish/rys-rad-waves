@@ -144,7 +144,7 @@ export function startRide(n) {
   // (a ride from the peak (peakBoth): the curl starts at the near end of the peak's first break, peakWidth(); a deep takeoff
   // (TAKEOFF_LEAD) starts that long before it breaks, the peak still standing up: you catch it before it goes vertical
   // and throws (the user, 2026-12-07: "catches the wave before it starts kicking over (maybe 2 seconds earlier?)"))
-  if (WAVE.built && peakBoth()) { RIDGE.c = peakWidth() / 2; RIDE.front = peakWidth() / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0); }
+  if (WAVE.built && peakBoth()) { RIDGE.c = peakWidth() / 2; RIDE.front = peakWidth() / 2; RIDE.time = -(TAKEOFF_LEAD[WAVE.built.takeoff] || 0); if (RIDE.time < 0) PEEL_SPEED = 0; } // (the curl stands still until the peak breaks: from the start, not after the first step (the camera eased in a stale peel, the user, 2026-12-08: "goes backwards and then forwards"))
   SHAPE.ver++; // (and a new shape: caches keyed on SHAPE.ver (rider.js waveC, waterFlowK, tubeHeight) were kept from the last ride's final step if nothing
   // had stepped the shape since, a different wave; test/determinism.mjs caught it once the flats' pull read the wave's speed out there, 2026-12-05)
   if (!WAVE.bar) return;

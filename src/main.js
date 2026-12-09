@@ -1095,7 +1095,7 @@ function handleEvents() {
 }
 
 // ---------- camera ----------
-let camPos = [-6, 4, 12], camTarget = [0, 1, 0], aspectNow = 1.6, camPeel = PEEL_SPEED; // (camPeel: the smoothed peel speed the camera eases in)
+let camPos = [-6, 4, 12], camTarget = [0, 1, 0], aspectNow = 1.6, camPeel = PEEL_SPEED, camSeq = -1; // (camPeel: the smoothed peel speed the camera eases in)
 // Is there open air all the way from a to b? (no water surface crossed)
 function clearView(a, b) {
   for (let k = 1; k < 16; k++) {
@@ -1307,6 +1307,7 @@ function updateCamera(dt) {
   // (The camera eases toward its shot in a frame moving at a smoothed peel speed: the peel frame itself jumps speed on
   // Trestles (the curl stalls and runs), and easing in it turned each jump into a lurch of the whole view sideways. With
   // a steady peel, the other waves, it's the same as before.)
+  if (RIDE.seq !== camSeq) { camSeq = RIDE.seq; camPeel = PEEL_SPEED; } // (each ride from its own curl's pace: on a deep takeoff the curl stands still until the peak breaks, and the last ride's pace slid the view along the wave and back)
   camPeel += (PEEL_SPEED - camPeel) * (1 - Math.exp(-dt / 1.5));
   camPos[0] -= (PEEL_SPEED - camPeel) * dt; camTarget[0] -= (PEEL_SPEED - camPeel) * dt;
   const k = 1 - Math.exp(-dt * (rider.falls ? 4 : rider.mode === 'wipe' ? 1.5 : 5));

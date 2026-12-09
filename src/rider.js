@@ -1825,6 +1825,10 @@ function stepSurf(r, input, dt) {
   let faceLift = RAIL && WAVE.built ? railLift(r, pkReach, steep) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
   if (r.tube && (r.slide > 0 || (r.slash && r.slash.released))) faceLift *= T.slashTube.lift; // a barrel slash digs in against the water rushing up
   else if (r.laybackT != null && r.slide > 0) faceLift *= T.layback.lift; // (so does a layback: it stays down on the face, under the lip)
+  // (standing up from still, r.standUp: you've just caught it, moving with the wave, and the water's rush up the face carries you
+  // only as you get going, in step with your speed to the usual floor (the user, 2026-12-08: at Pipe's deep takeoff you rose
+  // ~0.4 m back up toward the top in the first 0.2 s before the drop took you))
+  if (r.standUp) faceLift *= Math.min(1, r.speed / Math.max(0.1, T.minSpeed));
   r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)
   let rise = r.speed * sinp + faceLift + (r.flatsOut ? FLATS_PULL * faceFlow() * sstep(0, 1, r.flatsOut) : 0); // (out on the flats the trough's water draws you back toward the face)
   if (rise < 0 && r.flatsOut > FLATS_CUSHION) rise *= 1 - sstep(FLATS_CUSHION, 1, r.flatsOut); // (heading out near the edge: eased off, the cushion)
