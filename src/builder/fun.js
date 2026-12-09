@@ -124,7 +124,10 @@ export function funPayload(data) {
   P.forEach((p) => { p.peel = squash(p.peel, band); });
   // step 8: a clean takeoff: the first 25 m at the comfortable pace, easing into the wave's own by 50 m
   // (full rides only: a loop has no takeoff, it runs on lap after lap, and easing its start would slow every lap at the seam)
-  if (data.mode === 'full') P.forEach((p) => { const w = Math.min(1, Math.max(0, (p.s - FUN.takeoff[0]) / (FUN.takeoff[1] - FUN.takeoff[0]))); const k = w * w * (3 - 2 * w); p.peel = band.pace + (p.peel - band.pace) * k; });
+  // (not on a deep takeoff (rider.js TAKEOFF.deep): the curl already waits at the peak until it breaks, you set up behind it, and
+  // then the wave runs at its own pace from the start; eased, Pipe's curl ran 16 mph for 3.5 s and climbed to 21 by the middle
+  // (the user, 2026-12-09: "keep quicker peel from the start"))
+  if (data.mode === 'full' && data.takeoff !== 'deep') P.forEach((p) => { const w = Math.min(1, Math.max(0, (p.s - FUN.takeoff[0]) / (FUN.takeoff[1] - FUN.takeoff[0]))); const k = w * w * (3 - 2 * w); p.peel = band.pace + (p.peel - band.pace) * k; });
   // step 3: light smoothing, then no jumps in the curl's speed or its shape
   const T0 = stepTimes(P);
   const peel = smoothAlong(P, 'peel', T0), u = P[0].u != null ? smoothAlong(P, 'u', T0) : null;

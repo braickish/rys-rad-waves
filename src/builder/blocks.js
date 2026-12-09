@@ -196,7 +196,7 @@ export function stackedPreset() {
 // as long as Pipe; bigger, it breaks further out (test/pipeline.mjs).
 export const PIPELINE = {
   coast: { face: 6, deep: true },
-  swell: { H: 1.8, T: 17, dir: 0 }, // (a classic First Reef day: a long-period NW swell)
+  swell: { H: 2.1, T: 17, dir: -3 }, // (a classic First Reef day: a long-period NW swell; 2026-12-09, the user: a foot bigger, was 1.8 m)
   reefs: [
     // { x' of the peak's apex, y', size, depth, slope (the peak's), left arm { angle, length, slope }, right arm, back }
     { x: 1160, y: 420, size: 1, depth: 0.7, slope: '1:5', left: { angle: 45, length: 223, slope: '1:1' }, right: { angle: 60, length: 212, slope: '1:10' } },
@@ -208,7 +208,7 @@ export const PIPELINE = {
   // closed out there. A channel where it ends (deep water inside) lets it back off ~42 m out, barrelling to the end with no closeout;
   // First Reef as it was (its left arm 223 m, was 212). research/pipeline-reef/inside: a search over the arm, the channel and an
   // inside ridge, scored on the end and on Pipe's rules (test/pipeline.mjs). Shorter for it: the ride ~88 m on the reef (was ~128).)
-  extra: [{ type: 'channel', x: 1231, y: 507, rot: 150, length: 184 }],
+  extra: [{ type: 'channel', x: 1225, y: 515, rot: 150, length: 184 }],
 };
 export function pipelinePreset(P = PIPELINE) {
   const extra = (P.extra || []).map((e) => Object.assign(newBlock(e.type, e.x, e.y), e));
