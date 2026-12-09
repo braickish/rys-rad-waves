@@ -1086,13 +1086,18 @@ export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1
 //   2026-12-09); otherwise you lie still and the water carries you;
 //   the board's drag through the water: k w|w|, w your speed through the water = r.padV + the uprush (faceFlow, falling with height
 //   by Bernoulli as liftTop's: the water streams up the face against the wave, so holding your place on it is moving through it).
-// k from paddling on flat water: the drag balances the stroke at PADDLE_SPEED, k = PADDLE_THRUST / PADDLE_SPEED^2. You're caught,
+// k, PADDLE_DRAG, is the board's and the surfer's own (lying on it in the water), not the paddler's: on its own, so a weaker stroke
+// is a slower paddler (flat-water top speed sqrt(PADDLE_THRUST / k)) on the same board, and a later catch (it was worked out from
+// the stroke and a top speed, so a weaker stroke made the board slipperier and the catch easier; the user, 2026-12-09). You're caught,
 // and pop up (r.paddle 0, drawn surfer.js), once gravity (and your paddling, if you are) could keep you going at the wave's pace
 // (g sin (+ PADDLE_THRUST) >= k q^2, q the uprush here); then you ride from there, from your speed against the wave. Or, if it never gets that steep, as the peak
 // throws. A wave that steepens fast (Pipe) opens that window late and short; one that rolls in gently, early and long.
 // (xs held: the takeoff heading is mostly down the face, -70 deg; the motion is taken along the fall line)
-export const PADDLE_SPEED = 1.8, PADDLE_THRUST = 0.4; // (m/s, a strong paddler's sprint on flat water; m/s^2, a stroke's push: ~30 N on ~80 kg of surfer and board, as measured (20-40 N); was 0.8, the user, 2026-12-09: weaker)
-const PADDLE_DRAG = PADDLE_THRUST / (PADDLE_SPEED * PADDLE_SPEED); // (1/m)
+// (the drag: ~30 N at 1.8 m/s through the water on ~80 kg of surfer and board, as measured for prone paddling; 1/m, per kg)
+export const PADDLE_DRAG = 0.4 / (1.8 * 1.8);
+// (a stroke's push per kg: ~30 N on ~80 kg, as measured (20-40 N): a 1.8 m/s top speed on flat water; was 0.8, the user, 2026-12-09:
+// weaker)
+export const PADDLE_THRUST = 0.4;
 function stepPaddle(r, dt, paddling) {
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
   let yc = -Infinity; for (let t = top; t <= TUNE.tBottom; t += 0.05) yc = Math.max(yc, surface(r.xs, t)[1]);
