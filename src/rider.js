@@ -790,7 +790,12 @@ export const PADDLE_STILL = 2.5;
 function lieStill(r) {
   const dt = 1 / 120;
   for (let i = 0; i < PADDLE_STILL / dt && r.paddle > 0 && r.mode === 'surf'; i++) { stepRide(dt); stepSections(dt); stepPaddle(r, dt, false, 0); }
+  // (then PADDLE_IN m closer to the beach, down the face toward its foot (the user, 2026-12-09): where you take the board)
+  const z0 = surface(r.xs, r.t)[2];
+  while (r.t < TUNE.tBottom && surface(r.xs, r.t)[2] < z0 + PADDLE_IN) r.t = Math.min(TUNE.tBottom, r.t + 0.01);
+  syncPose(r, frameAt(r.xs, r.t));
 }
+const PADDLE_IN = 0; // (1 m: lying still you then catch it at the crest, the miss is that close; held at 0 until the user decides, 2026-12-09)
 function leadDrift(to) {
   if (!(RIDE.time < 0) || !TUNE.energy) return 0;
   const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
@@ -1104,7 +1109,7 @@ export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1
 export const PADDLE_DRAG = 0.4 / (1.8 * 1.8);
 // (a stroke's push per kg: ~30 N on ~80 kg, as measured (20-40 N): a 1.8 m/s top speed on flat water; was 0.8, the user, 2026-12-09:
 // weaker)
-export const PADDLE_THRUST = 0.4;
+export const PADDLE_THRUST = 0.55; // (was 0.4: a bit stronger, the user, 2026-12-09; ~2.1 m/s flat out against PADDLE_DRAG)
 const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the pocket's feed comes in over it, stepSurf)
 // (turning while you paddle, Left / Right (the user, 2026-12-09): the board swings round at PADDLE_TURN, pointed 10-170 deg down from
 // along the wave, as the takeoff's free fall steers. You go where the board points: your speed through the water, r.padU, is along
