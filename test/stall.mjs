@@ -19,7 +19,8 @@ function run(wave, plan) {
   const dt = 1 / 120, out = { stalls: 0 };
   for (let i = 0; i < 6 / dt; i++) {
     const t = i * dt; stepSea(dt);
-    const inp = { aim: [1, Math.max(-0.4, Math.min(0.4, 2 * (0.5 - r.height)))] };
+    // (the drop first: from paddling speed, trimming along from the start the water lifts you over the top, 2026-12-08)
+    const inp = { aim: t < 1 ? [0.5, -0.85] : [1, Math.max(-0.4, Math.min(0.4, 2 * (0.5 - r.height)))] };
     if (Math.abs(t - 3) < dt / 2) inp.walk = -1; // to the back
     if (t > 4 - dt / 2) plan(t - 4, inp, r);
     stepRider(r, inp, dt);

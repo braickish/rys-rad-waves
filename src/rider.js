@@ -31,6 +31,11 @@ export const G = 9.8;
 // merged in by useWave().
 const RIDER_TUNE = {
   feed: 2.0, // how fast the pocket brings you up to speed (1/s)
+  // The board's drag on a drop, every wave and board (the user, 2026-12-08: too much speed off the drop, and no per-wave settings):
+  // gravity's pull down the face less the water's drag growing with the square of your speed, so a drop adds less the faster you
+  // go and nothing at `dropTerminal` (m/s, ~27 mph). It was per wave: Raglan's and the built waves' 17, the gun's 22, none on
+  // the hand-built Pipe. Pipe's drop now tops out ~26 mph (was ~29), Haleiwa ~21 (23); the pocket still carries you down the line.
+  dropTerminal: 12,
   heightSpeed: [0.45, 0.75], // the pocket's cruising speed scales with height on the face: base + slope x height (0 bottom, 1 top); per wave
   shoulderReach: 0, // the pocket's speed (and the water flowing up the face) carries this much further out toward the shoulder before it fades (m); per wave
   bleed: 0.9, // how fast extra speed fades / you bog down (1/s)
@@ -645,14 +650,11 @@ export function createRider() {
   };
 }
 
-// The drop-in speed with the energy pocket (the user, 2026-11-21): 1.0x the peel, so you start out keeping pace with the
-// curl and the drop's own height (gravity) gets you up to speed, as on a real takeoff. Bar waves (Trestles, the Peak)
-// start before the peak breaks (peel 0 then), so theirs is the takeoff's average curl speed over its first 30 m.
-export function dropInSpeed() {
-  let v = PEEL_SPEED;
-  if (WAVE.bar && RIDE.map) { const dt = breaksAt(30) - breaksAt(0); v = dt > 0 ? 30 / dt : TUNE.softMax; }
-  return clamp(v, TUNE.vLow, TUNE.softMax);
-}
+// The drop-in speed with the energy pocket: paddling speed, every wave (the user, 2026-12-08: too much speed off the drop; was
+// 1.0x the peel, so you stood up already keeping pace with the curl and the drop added its height on top: Pipe ~20 mph at the
+// top, ~30 at the bottom). A surfer stands up at about the pace they paddled in; the drop's own height (gravity) makes the rest.
+export const PADDLE_SPEED = 2.5; // (m/s, ~5.6 mph: a strong paddle onto a wave)
+export function dropInSpeed() { return PADDLE_SPEED; }
 // The water rushing up the face slows as it climbs (the user, 2026-11-21: Raglan's takeoff felt flat once its flow rose to
 // 0.46 c; fade it toward the top, as physics says). Riding with the wave, the surface is a streamline: by Bernoulli the
 // water's speed up the face at height eta is q = sqrt(c^2 - 2 g eta), and with c^2 = g (depth + H), depth ~ H / 0.78,
@@ -1681,7 +1683,7 @@ function stepSurf(r, input, dt) {
   const highDropNow = r.postMove ? 0 : topThird * Math.max(0, -Math.sin(r.phi)); // pointing down, high in the pocket
   const dropSteep = Math.max(steep, 0.9 * topThird); // the rounded crest still counts as a steep drop
   const dropBoost = r.postMove ? 1 : 1 + (T.topDropBoost - 1) * topThird;
-  // (waves with `dropTerminal`: the faster you already go, the less a drop adds, fading to nothing at that speed, like
+  // (`dropTerminal`, the board's drag on a drop, every wave: the faster you already go, the less a drop adds, fading to nothing at that speed, like
   // drag growing with speed; and `postMoveDrop`: dropping back down off a move pays only this much)
   const dropDrag = T.dropTerminal ? Math.max(0, 1 - (r.speed / T.dropTerminal) ** 2) : 1;
   let gDv = 0; // (energy pocket: gravity's change, added after the acceleration cap: a drop isn't capped, it's g sin(face))
@@ -1696,23 +1698,14 @@ function stepSurf(r, input, dt) {
     const railOn = RAIL && WAVE.built, liftHere = railOn ? railLift(r, pkReach, steep) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height);
     const net = sinp < 0 ? Math.min(0, sinp + liftHere / Math.max(r.speed, 1)) : sinp;
     const hold = railOn && sinp < 0 ? sinp - net : 0; // (the part of pointing down that only cancels the lift: <= 0)
-    // Heading down from the lip or in the whitewater, gravity works at the face's steepest angle, not the nearly level
-    // crest under the board (8 deg at Raglan's lip): the lip is throwing and the face standing up under you, so the wave
-    // drops away beneath you (the user, 2026-11-21: you got stuck on the lip). Going down only (climbing into the lip
-    // still costs what the real slope does: a small gain right at the lip, the wave throwing you), not in the tube.
-    if (net < 0 && !r.tube) {
-      const k = Math.max(sstep(0.6, 0.8, height), clamp(foam / 0.5, 0, 1));
-      if (k > 0) {
-        let m = 0;
-        for (let i = 0; i <= 6; i++) { const ff = frameAt(r.xs, top + (T.tBottom - top) * i / 6); m = Math.max(m, 1 - ff.n[1] * ff.n[1]); }
-        gSlope += (9.81 * Math.sqrt(Math.max(0, m)) - gSlope) * k;
-      }
-    }
+    // (gravity at the slope under the board, wherever you are on the face (the user, 2026-12-08: too much speed off the drop). It
+    // was paid at the face's steepest angle heading down from the top 60-80% or in the whitewater (2026-11-21: you got stuck on the
+    // lip): since the water lets go of you on a face past vertical (startDrop, the free fall), that paid the drop twice.)
     // (no `postMoveDrop` here: off a move the drop is real gravity, the wave giving it back; the arcade model's "no drop
     // speed off a move until mid-face" held you on the lip after snaps and re-entries, the user, 2026-11-21)
     if (net < 0) gDv = -net * gSlope * dropDrag * dt;
     else if (!(r.floater && T.floaterSteer)) gDv = -net * gSlope * dt;
-    if (hold < 0) gDv += -hold * gLocal * dropDrag * (r.tube ? 1 : crestFade(r, height)) * dt; // (... and like the pocket's pace it fades over the top of the face: up there the wave stops working for you, crestFade)
+    if (hold < 0) gDv += -hold * gLocal * (r.tube ? 1 : crestFade(r, height)) * dt; // (no drop drag: holding a line is riding down the line, not the drop, the user's 2026-12-08 dropTerminal) // (... and like the pocket's pace it fades over the top of the face: up there the wave stops working for you, crestFade)
   } else if (T.physPocket?.gravity) {
     // (`physPocket.gravity`: real gravity on the slope under the board, both ways: g sin(face angle) x how much you point
     // down / up it, so a drop gains sqrt(2 g x height) and a climb gives it back; drag above `dropTerminal` as before;
