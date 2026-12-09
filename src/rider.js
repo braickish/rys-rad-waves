@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { setMix, peakWidth, TAKEOFF_PADDLE, stepRide, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -783,14 +783,22 @@ export const TAKEOFF = {
 // input over the lead, TAKEOFF_LEAD: measured, a ghost rider on this wave at its size from the lip's far end, then the wave's clock
 // and curl put back; you start that far back, so you're at the lip's far end when it throws (the user, 2026-12-08: the lead 1.8 s,
 // a second more, and still under the lip))
+// (the paddle-in's first seconds, lying still as the swell comes (the user, 2026-12-09: start later, the swell more formed, and not
+// paddling still misses it): run before you have the board, so you start PADDLE_STILL s later, carried a little way up the swell,
+// with no paddling speed; the same for the ghost below. Simulated already paddling, the speed caught it lying still after)
+export const PADDLE_STILL = 2.5;
+function lieStill(r) {
+  const dt = 1 / 120;
+  for (let i = 0; i < PADDLE_STILL / dt && r.paddle > 0 && r.mode === 'surf'; i++) { stepRide(dt); stepSections(dt); stepPaddle(r, dt, false, 0); }
+}
 function leadDrift(to) {
   if (!(RIDE.time < 0) || !TUNE.energy) return 0;
   const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
   g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(true); g.standUp = true; g.events = [];
   g.t = tAtHeight(g.xs, to.height, topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
   const x0 = g.xs;
-  if (TAKEOFF_PADDLE.deep) { g.paddle = 1; g.t = TUNE.tBottom; } // (paddling in first, as you will, stepPaddle)
-  try { while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, {}, dt); } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
+  if (TAKEOFF_PADDLE.deep) { g.paddle = 1; g.t = TUNE.tBottom; } // (paddling in first, as you will, stepPaddle: lying still PADDLE_STILL s, then paddling)
+  try { let still = TAKEOFF_PADDLE.deep ? PADDLE_STILL : 0; while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, { paddle: still <= 0 }, dt); still -= dt; } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
   return Math.max(0, g.xs - x0);
 }
 // (a takeoff's `height` is real height up the face, its bottom to its crest (the user, 2026-12-08: "it still looks like I start at
@@ -818,7 +826,7 @@ export function resetRider(r) {
   // (real height up the face on the deep takeoff only; the others along the face's curve, as before: the user, 2026-12-08)
   r.t = to?.lipEnd ? tAtHeight(r.xs, to.height, top) : TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
   if (TUNE.energy) { const deep = !!to?.lipEnd; r.speed = dropInSpeed(deep); r.standUp = deep; }
-  if (to?.lipEnd && RIDE.time < 0 && TAKEOFF_PADDLE.deep) { RIDE.swell = true; r.paddle = 1; r.t = TUNE.tBottom; r.speed = 0; } // (paddling in first, from the bottom of the face, stepPaddle) // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
+  if (to?.lipEnd && RIDE.time < 0 && TAKEOFF_PADDLE.deep) { RIDE.swell = true; r.paddle = 1; r.t = TUNE.tBottom; r.speed = 0; lieStill(r); } // (paddling in first, from the bottom of the face, stepPaddle) // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
   syncPose(r, frameAt(r.xs, r.t));
 }
 
