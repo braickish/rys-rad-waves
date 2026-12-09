@@ -1086,11 +1086,11 @@ export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1
 //   the board's drag through the water: k w|w|, w your speed through the water = r.padV + the uprush (faceFlow, falling with height
 //   by Bernoulli as liftTop's: the water streams up the face against the wave, so holding your place on it is moving through it).
 // k from paddling on flat water: the drag balances the stroke at PADDLE_SPEED, k = PADDLE_THRUST / PADDLE_SPEED^2. You're caught,
-// and pop up (r.paddle 0, drawn surfer.js), once you're keeping pace with the wave (r.padV >= 0) and gravity alone would keep you
-// going without paddling (g sin >= the drag); then you ride from there at that speed. Or, if it never gets that steep, as the peak
+// and pop up (r.paddle 0, drawn surfer.js), once gravity alone could keep you going at the wave's pace without paddling (g sin >=
+// k q^2, q the uprush here); then you ride from there, from your speed against the wave. Or, if it never gets that steep, as the peak
 // throws. A wave that steepens fast (Pipe) opens that window late and short; one that rolls in gently, early and long.
 // (xs held: the takeoff heading is mostly down the face, -70 deg; the motion is taken along the fall line)
-export const PADDLE_SPEED = 1.8, PADDLE_THRUST = 0.8; // (m/s, a strong paddler's sprint on flat water; m/s^2, a stroke's push: ~65 N on ~80 kg of surfer and board, a hard sprint (measured paddling ~20-40 N); at 0.4 Pipe's pop-up came 21 deg, 0.27 s before the peak threw; at 0.8, 37 deg, the user's pick to try first, 2026-12-09)
+export const PADDLE_SPEED = 1.8, PADDLE_THRUST = 0.4; // (m/s, a strong paddler's sprint on flat water; m/s^2, a stroke's push: ~30 N on ~80 kg of surfer and board, as measured (20-40 N); was 0.8, the user, 2026-12-09: weaker)
 const PADDLE_DRAG = PADDLE_THRUST / (PADDLE_SPEED * PADDLE_SPEED); // (1/m)
 function stepPaddle(r, dt) {
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
@@ -1108,7 +1108,10 @@ function stepPaddle(r, dt) {
   syncPose(r, frameAt(r.xs, r.t));
   r.moveVel = null; r.held = null; // (popping up as from a standing start: nothing carried over)
   // (caught: keeping pace, and gravity alone holds it, no paddling)
-  if ((r.padV >= 0 && 9.81 * sinA >= drag) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); }
+  // (it can carry you: gravity alone would hold you at the wave's pace here, against the board's drag through the uprush, PADDLE_DRAG q^2;
+  // not waiting until you've stopped climbing: climbing on into steeper water made the catch late and steep (Pipe 38 deg, 0.13 s before
+  // the throw), the user, 2026-12-09)
+  if (9.81 * sinA >= PADDLE_DRAG * q * q || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.max(0, r.padV); }
 }
 export function stepRider(r, input, dt) {
   r.events.length = 0;
