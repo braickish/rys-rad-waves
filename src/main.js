@@ -1175,10 +1175,10 @@ const TUBE_EASE = 5; // (/s: the barrel view's spot around you)
 let tubeView = false, tubeBlend = 0, camBack = TUBE_CAM_BACK, camBackWant = TUBE_CAM_BACK, lastTubeSpot = null;
 // Starting in the barrel view (the user, 2026-12-09: try Pipe from the drop-in in the barrel view): from DROP IN the view stays the
 // barrel view until you're first in the barrel (then the usual rules: out once you've been out of it VIEW_OUT), or BARREL_START_S
-// goes by without one. Pipe's by default; ?startview=barrel on any wave with a barrel, ?startview=surf to start in the usual view.
+// goes by without one. ?startview=barrel on any wave with a barrel (it was Pipe's default for a day).
 const BARREL_START_S = 6;
 let barrelStart = 0; // (s left of the start in the barrel view; 0: off)
-const startsInBarrelView = () => { const v = params.get('startview'); return v ? v === 'barrel' : WAVE.id === 'reef'; };
+const startsInBarrelView = () => params.get('startview') === 'barrel'; // (Pipe's default until 2026-12-09, the user: back to the usual view; ?startview=barrel to try it)
 function insideWaterAt(q) { return verticalHits(slice(q[0], 6), q[2]).filter((hit) => hit.y > q[1]).length % 2 === 1; }
 function updateTubeView(dt) {
   if (!WAVE.tube || rider.mode !== 'surf' || state === 'title') { tubeView = false; tubeBlend = 0; viewHold = 0; viewDwell = 0; return; }
