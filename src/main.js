@@ -980,7 +980,7 @@ function startOrRestart() {
   // (testing a wave with a bar: ?ridet=<s> runs the wave on that long before you drop in, e.g. to see its closeout)
   if (params.has('ridet') && WAVE.bar) { for (let i = 0; i < Number(params.get('ridet')) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; // (each ride: its clock starts at 0, so the last ride's move would count as a repeat)
-  if (rider.paddle > 0) notice('Paddle in!', '<span class="desk">hold ↑</span><span class="mob">swipe up and hold</span> to paddle, and pop up as it carries you');
+  if (rider.paddle > 0) notice('Paddle in!', '<span class="desk">hold ↑ to paddle, ←/→ to turn</span><span class="mob">swipe up and hold to paddle, sideways to turn</span>; you pop up as it carries you');
   rideLog = createRideLog(); // (always: the recording keeps the judged score; the sheet shows with ?judge)
   player = null;
   recording = createRecording({ wave: WAVE.id, built: WAVE.id === 'built' ? WAVE.built : null, seed: SEA.seed, n: SEA.n, params: physicsParams(), styling: currentStyle(), surfer: currentBody(), stance: currentStance() || WAVE.stance || 'goofy' });
