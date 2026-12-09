@@ -6,7 +6,7 @@ import * as R from '../src/rider.js';
 import * as S from '../src/sea.js';
 import * as W from '../src/wave.js';
 const dt = 1 / 120;
-const waves = (process.argv[2] || 'point,raglanPlus,reef,queens,trestles,dynamic,haleiwa').split(',');
+const waves = (process.argv[2] || 'point,reef,queens,haleiwa').split(',');
 const ANG = [20, 35, 50, 65, 80];
 export function survey(id, { secs = 30, angles = ANG } = {}) {
   const out = [];

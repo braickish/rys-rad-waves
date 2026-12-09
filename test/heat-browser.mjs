@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const WAVE = process.env.WAVE || 'raglanPlus', shots = process.argv[2];
+const WAVE = process.env.WAVE || 'point', shots = process.argv[2];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const webPort = 8800 + Math.floor(Math.random() * 400), cdpPort = 9300 + Math.floor(Math.random() * 500);
 const server = spawn('python3', ['-m', 'http.server', String(webPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });

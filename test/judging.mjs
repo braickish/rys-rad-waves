@@ -59,7 +59,7 @@ check(h.total === 14.53 && h.top.join() === '7.83,6.7', 'heat: the best two wave
 // a real ride: the pump bot on Raglan+, judged from its log
 {
   const R = await import('../src/rider.js'), W = await import('../src/wave.js'), Sea = await import('../src/sea.js');
-  R.useWave('raglanPlus'); Sea.seedSea(3); Sea.nextWave();
+  R.useWave('point'); Sea.seedSea(3); Sea.nextWave();
   const r = R.createRider(); R.resetRider(r); r.events = []; R.stepRider(r, {}, 0);
   const log = createRideLog(); let up = false; const dt = 1 / 120;
   for (let i = 0; i < 30 / dt; i++) {

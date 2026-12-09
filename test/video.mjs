@@ -3,7 +3,7 @@
 //   2. "Share video" on the score sheet: the replay is made into an MP4 on the page (WebCodecs + Mediabunny).
 //   3. The MP4 is the ride: the right number of frames at 30 fps, the canvas's size (even), and a browser <video> plays it
 //      (its length, its size, and a frame from the middle that isn't blank). Saved to test/out/ride.mp4 to look at.
-// node test/video.mjs   (serves the game itself; WAVE=trestles to try another wave; MOBILE=1 a phone held upright)
+// node test/video.mjs   (serves the game itself; WAVE=reef to try another wave; MOBILE=1 a phone held upright)
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const WAVE = process.env.WAVE || 'raglanPlus';
+const WAVE = process.env.WAVE || 'point';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const webPort = 8800 + Math.floor(Math.random() * 400), cdpPort = 9300 + Math.floor(Math.random() * 500);
 const server = spawn('python3', ['-m', 'http.server', String(webPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });

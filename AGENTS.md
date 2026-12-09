@@ -1571,7 +1571,6 @@ node test/closeouts.mjs # closing sections: into the closeout barrel or floating
 node test/endings.mjs  # the end of the wave: kicking out over the back of a backing-off shoulder; stepping off in front of a closeout (glides, no sudden stop)
 node test/judging.mjs  # competition judging: each criterion, the scale, a real ride judged
 node test/builder.mjs  # Build a Break's fast break model on Dynamic's reef vs the Python model / FUNWAVE, and its speed
-node test/sections.mjs # Raglan+: trimming vs pumping through the random faster sections (WAVE=point to compare)
 node test/takeoff.mjs  # from the drop-in, nose held at 0 / -20 / -40 / -60 / -80 deg: speed and height over 3 s
 node test/energy.mjs   # energy pocket per wave: trim / peel at three heights, foot spots, drop, lip speed, pocket bot
 node test/pivotshare.mjs # longboard tail turns at 7 / 11 / 15 mph: pivot share, turn time, speed (vs the middle)
@@ -1580,7 +1579,6 @@ node test/tubetrim.mjs # Pipe: holding a line in the tube with each foot spot: s
 node test/elbows.mjs   # skinned-body elbows: jump per frame and upper-arm twist flips (lower is smoother)
 node test/arms.mjs     # how jerkily the hands move against the shoulders while riding (lower is smoother)
 node test/slash.mjs    # the slash: when it fires (and doesn't), climb, speed scrub, slide, turn; point, reef, barrel
-node test/trestles.mjs [dynamic] # Trestles (or Dynamic): the ride along the bar (speed, section, tube size), phase smoothness, bots riding it
 node test/plot-slices.mjs out.svg [crumble|barrel]   # draw the wave cross-sections
 node test/steepness.mjs  # reef face angle at fixed heights from the tube out to the shoulder
 node test/concave.mjs    # bulges along the wave (should wrap in, never bulge out)

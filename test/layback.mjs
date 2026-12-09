@@ -31,7 +31,7 @@ function run(label, switchH, setup = () => {}, hold = 0.5) {
   console.log(`${label.padEnd(30)} ${stage === 'right' ? '' : '(never got there) '}${(move || 'turn').padEnd(12)} h ${h0.toFixed(2)}->${maxH.toFixed(2)} pocket ${pk0.toFixed(2)}  ${mph(v0)}->${mph(vMin)} mph  slide ${deg(maxSlide).padStart(2)}deg  turned ${phiEnd === null ? '?' : deg(phi0 - phiEnd)}deg (ends ${phiEnd === null ? '?' : deg(phiEnd)}deg: 0 along to the shoulder, -90 down, -180 back to the curl)  ${r.mode === 'wipe' ? 'WIPE ' + r.wipeReason : ''}`);
   return { move, maxH, h0, phiEnd };
 }
-for (const wave of ['raglanClassic', 'reef']) { // (raglanClassic: the hand-built Raglan, where these were tuned; the listed Raglan's full ride starts on Fun's slower takeoff, 2026-12-01) // (as test/slash.mjs: Trestles' pocket has no power where this starts)
+for (const wave of ['point', 'reef']) { // (built waves only, the user, 2026-12-08)
   useWave(wave);
   console.log(`${wave}:`);
   expect(run('Right at the bottom', 0.1).move === 'slash', `${wave}: at the bottom it's a slash`);
@@ -41,13 +41,13 @@ for (const wave of ['raglanClassic', 'reef']) { // (raglanClassic: the hand-buil
   // ... and it happens there, below the lip (steep-slash-1..6), not carried on up into a snap
   // ... it carries the board round past straight down to point back toward the curl (the user's reference series)
   for (const m of mid) if (m.move === 'layback' && m.h0 >= 0.35) expect(m.phiEnd < -2.1, `${wave}: a layback from ${m.h0.toFixed(2)} ends heading back toward the curl (${(m.phiEnd * 57.3).toFixed(0)} deg)`);
-  if (wave === 'raglanClassic') for (const m of mid) if (m.move === 'layback' && m.h0 < 0.45) expect(m.maxH < 0.85, `${wave}: a layback from ${m.h0.toFixed(2)} stays below the lip (got to ${m.maxH.toFixed(2)})`);
+  if (wave === 'point') for (const m of mid) if (m.move === 'layback' && m.h0 < 0.45) expect(m.maxH < 0.85, `${wave}: a layback from ${m.h0.toFixed(2)} stays below the lip (got to ${m.maxH.toFixed(2)})`);
   // Out on the shoulder: start further along the wave, where the pocket has no power.
   const out = run('Right at 0.4 up, on the shoulder', 0.4, (r) => { r.xs += 25; });
   expect(out.move !== 'layback', `${wave}: out on the shoulder it isn't a layback`);
 }
 // ... and then you turn back for the shoulder: Left after it, you come round and ride on along the wave.
-useWave('raglanClassic');
+useWave('point');
 {
   const r = createRider(); resetRider(r);
   let st = 'drop', tR = 0, lb = false, back = null;
@@ -64,16 +64,16 @@ useWave('raglanClassic');
 }
 // Frontside only: the same ride backside is never a layback.
 setBacksideSource(() => true);
-useWave('raglanClassic');
+useWave('point');
 { const m = run('point backside, Right at 0.4 up', 0.4); expect(m.move !== 'layback', 'no layback backside'); }
 setBacksideSource(null);
 // Behind ?layback: without it the same turn is the ordinary one it was before.
 setLayback(false);
-useWave('raglanClassic');
+useWave('point');
 { const m = run('point without ?layback, Right at 0.4 up', 0.4); expect(m.move !== 'layback', 'no layback without the flag'); }
 setLayback(true);
 // No bottom turn: little S-turns mid-face in the pocket never layback.
-useWave('raglanClassic');
+useWave('point');
 {
   const r = createRider(); resetRider(r); r.xs = 2; r.t = 10; r.phi = 0.2; r.speed = 12;
   let n = 0;

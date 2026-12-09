@@ -16,7 +16,7 @@ const submit = (id) => evaluate(`document.getElementById('${id}').requestSubmit(
 
 // Someone else holds a handle first (so a look-alike can be refused).
 const other = `taken_${stamp}`;
-await go(`${b.base}?wave=raglanPlus`);
+await go(`${b.base}?wave=point`);
 await signInOnTitle(b, `other-${stamp}@example.com`);
 await waitFor(vis('acct-handle-form'), 20000);
 await setVal('acct-handle', other); await submit('acct-handle-form');

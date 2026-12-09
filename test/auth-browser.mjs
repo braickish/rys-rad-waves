@@ -9,7 +9,7 @@ import { openBrowser, latestLink, sleep } from './browser-lib.mjs';
 
 const b = await openBrowser({ shots: process.argv[2] });
 const { check, evaluate, waitFor, vis, shot, key, go, send } = b;
-const base = `${b.base}?wave=raglanPlus`;
+const base = `${b.base}?wave=point`;
 const signedIn = `(${vis('acct-who')} || ${vis('acct-handle-form')})`;
 
 // 1. Sign in, ask for a link.

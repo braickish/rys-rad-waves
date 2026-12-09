@@ -7,12 +7,12 @@ import { createRider, resetRider, stepRider, useWave, TUNE, topOfFace } from '..
 import { PEEL_SPEED, RIDGE } from '../src/wave.js';
 import { nextWave, stepSea, seedSea } from '../src/sea.js';
 const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(1);
-const waves = process.argv.length > 2 ? process.argv.slice(2) : ['point', 'pipeClassic', 'queens']; // (pipeClassic: the hand-built Pipe, where its pocket was tuned; the listed Pipe is built since 2026-12-01)
+const waves = process.argv.length > 2 ? process.argv.slice(2) : ['point', 'queens']; // (built waves only, the user, 2026-12-08; the hand-built Pipe it was tuned on is gone)
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 function hold(H, xsGoal = 3, secs = 20, policy) {
   seedSea(1); nextWave();
-  RIDGE.list.length = 0; // (Raglan+: no sections here, they catch a trimmer by design: test/sections.mjs)
+  RIDGE.list.length = 0; // (no ridge sections here: they catch a trimmer by design)
   const r = createRider(); resetRider(r); r.events = [];
   r.xs = xsGoal; r.phi = 0; r.speed = PEEL_SPEED; r.t = TUNE.tBottom - H * (TUNE.tBottom - topOfFace(r.xs));
   stepRider(r, {}, 0);

@@ -59,8 +59,5 @@ if (back) {
   check(flipMove.flips === 1 && sFlip > s720, `the judges: a backflip worth ${sFlip.toFixed(1)} raw, over an air 720's ${s720.toFixed(1)}`);
 }
 
-// On a right (Trestles), Down is still a backflip.
-const tr = []; for (let h = 0.9; h <= 1.6; h += 0.04) { const a = air('down', h, 0.05, 'trestles'); if (a.land && !a.wipe) tr.push(a.land.flips); }
-check(waveDir() !== 1 ? tr.includes(1) && !tr.includes(-1) : true, `on a right (Trestles, dir ${waveDir()}): Down a backflip (${tr.join(' ') || 'none landed'})`);
 console.log(fails ? `\n${fails} failed` : '\nall ok');
 process.exit(fails ? 1 : 0);

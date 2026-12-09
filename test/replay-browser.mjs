@@ -3,7 +3,7 @@
 //   2. "Watch it" on the score sheet, with the CPU slowed 4x so the frames fall differently: the replay rides the same
 //      (same steps, end, points, judged score).
 //   3. Saved to a file and opened with ?replay=<url> in a fresh page: the same again.
-// node test/replay-browser.mjs   (serves the game itself; WAVE=trestles to try another wave)
+// node test/replay-browser.mjs   (serves the game itself; WAVE=reef to try another wave)
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const WAVE = process.env.WAVE || 'raglanPlus';
+const WAVE = process.env.WAVE || 'point';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const webPort = 8800 + Math.floor(Math.random() * 400), cdpPort = 9300 + Math.floor(Math.random() * 500);
 const server = spawn('python3', ['-m', 'http.server', String(webPort), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });

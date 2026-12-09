@@ -8,7 +8,7 @@
 const API = process.env.SB_URL || 'http://127.0.0.1:55321';
 const KEY = process.env.SB_KEY || 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
 const MAIL = process.env.MAILPIT_URL || 'http://127.0.0.1:55324';
-const BACK = 'http://127.0.0.1:8765/?wave=raglanPlus';
+const BACK = 'http://127.0.0.1:8765/?wave=point';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };

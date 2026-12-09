@@ -12,8 +12,6 @@ let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 const dt = 1 / 120, mph = (v) => (v * 2.237).toFixed(0);
 const line = (h) => (r) => ({ aim: [1, Math.max(-0.6, Math.min(0.6, 3 * (h - r.height)))] });
-// A racer (as test/trestles.mjs): trims high and fast along the line, gentle S-turns between 55% and 80% up.
-const racer = () => { let up = true; return (r) => { if (up && r.height > (r.tube ? 0.66 : 0.8)) up = false; if (!up && r.height < (r.tube ? 0.5 : 0.55)) up = true; const a = up ? 0.25 : -0.2; return { aim: [Math.cos(a), Math.sin(a)] }; }; };
 function ride(pol, secs, start) {
   const r = R.createRider(); R.resetRider(r); if (start != null) r.xs = start; r.events = []; R.stepRider(r, {}, 0);
   const ev = []; let i = 0, vmax = 0;
@@ -26,21 +24,6 @@ function ride(pol, secs, start) {
   }
   return { r, t: i * dt, ev, vmax, how: r.stepOff ? `stepped off (${r.stepOff.kind})` : r.mode === 'wipe' ? r.wipeReason : 'riding' };
 }
-
-// --- Trestles: its sections race through at up to 25 m/s, and its tube there is too small to fit in: you float over ---
-R.useWave('trestles'); S.seedSea(1);
-const tr = [];
-for (let w = 0; w < 3; w++) { S.nextWave(); tr.push(ride(racer(), 50, W.WAVE.tune.startXs)); }
-tr.forEach((o, k) => console.log(`trestles racer, wave ${k + 1}: ${o.how} at ${o.t.toFixed(1)} s | ${o.ev.join(' ') || '-'} | top ${mph(o.vmax)} mph getting through`));
-// (the end itself: high on the face heading down the inside takes you, rider.js checkHazards; the racer weaving 55-80% up meets
-// it either way round by chance, so its end counts as reaching the end, 2026-12-05)
-check(tr.every((o) => !!o.r.stepOff || /\(end of the wave\)/.test(o.how)), 'Trestles, the racer: every wave ridden to its end (no section takes it: the lip, its curtain or its whitewater)');
-check(tr.some((o) => o.ev.includes('closeout:float') && o.ev.includes('closeoutMade:float')), 'Trestles: up over a closing section and back out on the open face');
-check(tr.every((o) => o.vmax <= R.TUNE.maxSpeed + 0.1), 'Trestles: carried no faster than the wave\'s top speed');
-R.useWave('trestles'); S.seedSea(1); S.nextWave();
-const low = ride(line(0.1), 50, W.WAVE.tune.startXs);
-console.log(`trestles, low and flat: ${low.how} at ${low.t.toFixed(1)} s | ${low.ev.join(' ') || '-'}`);
-check(!low.ev.includes('closeoutMade:float') && !low.ev.includes('barrelOut'), 'Trestles: low and flat in front of it, nothing carries you through');
 
 // --- a built wave with a barrel from 50 to 160 m and a section at 100 m breaking 3 s early (test/sectionride.mjs' wave) ---
 function wave(lead) {

@@ -83,56 +83,5 @@ for (const [label, phi, want] of [['turned toward the wave', 0.9, 'dive'], ['tur
   }
 }
 
-// --- the closeout (Trestles) ---
-// 1. Whole rides with test/trestles.mjs's racer (dropping low as the inside closes): each that gets there ends cleanly, one
-//    of the three ways (it's turning one way or the other when it comes, so a dive or a jump).
-// 2. Riding along low and level, hands off, as it comes: the plain step-off, gliding on.
-{
-  R.useWave('trestles'); S.seedSea(1);
-  const how = [];
-  for (let w = 0; w < 4; w++) {
-    S.nextWave();
-    const r = R.createRider(); r.xs = W.WAVE.tune.startXs; r.events = []; R.stepRider(r, {}, 0);
-    let up = true;
-    const bot = () => {
-      if (W.RIDE.closing || W.RIDE.closed) return { aim: [0.6, r.height > 0.25 ? -0.8 : 0] };
-      if (up && r.height > (r.tube ? 0.66 : 0.8)) up = false;
-      if (!up && r.height < (r.tube ? 0.5 : 0.55)) up = true;
-      const a = up ? 0.25 : -0.2; return { aim: [Math.cos(a), Math.sin(a)] };
-    };
-    for (let i = 0; i < 60 / dt && r.mode !== 'wipe'; i++) { S.stepSea(dt); R.stepRider(r, bot(), dt); }
-    how.push(r.stepOff ? `${r.stepOff.kind}` : r.mode === 'wipe' ? `wiped (${r.wipeReason})` : 'still riding');
-  }
-  console.log(`closeout, whole rides: ${how.join(' / ')}`);
-  check(how.some((h) => h === 'dive' || h === 'jump' || h === 'step') && how.every((h) => !h.includes('closed out')), 'rides that get to the closeout end cleanly (dive / jump / step), none caught by it');
-}
-{
-  R.useWave('trestles'); S.seedSea(1); S.nextWave();
-  const end = W.waveEnd();
-  for (let i = 0; i < 60 / dt && W.RIDE.time < end.at - 1.0; i++) W.stepRide(dt);
-  const line = { xs: 5, t: R.TUNE.tBottom - 0.8, phi: -0.1, speed: 8 };
-  const r = R.createRider(); Object.assign(r, line); r.events = []; R.stepRider(r, {}, 0);
-  let so = null, speeds = [], maxDecel = 0, prevV = null, splashAt = null, boardMoves = 0, boardP0 = null;
-  for (let i = 0; i < 8 / dt; i++) {
-    if (!r.stepOff) Object.assign(r, line); // (held on that line until the end comes)
-    S.stepSea(dt); R.stepRider(r, {}, dt);
-    if (r.stepOff && !so) so = r.stepOff;
-    if (so) {
-      const v = R.groundSpeed(r);
-      if (prevV !== null && so.phase === 'glide') maxDecel = Math.max(maxDecel, (prevV - v) / dt);
-      prevV = v; speeds.push(v);
-      if (so.splashT != null && splashAt === null) splashAt = so.time;
-      if (so.board) { boardP0 ??= so.board.P.slice(); boardMoves = Math.hypot(so.board.P[0] - boardP0[0], so.board.P[2] - boardP0[2]); }
-      if (so.time > 4) break;
-    } else if (r.mode === 'wipe') break;
-  }
-  console.log(`riding along as it closes out: ${so ? so.kind + ': ' + r.wipeReason : r.wipeReason || 'still riding'}; ground speed ${speeds.length ? (speeds[0] * 2.237).toFixed(0) : '-'} -> ${speeds.length ? (Math.min(...speeds) * 2.237).toFixed(0) : '-'} mph, hardest slowing while gliding ${(maxDecel / 9.8).toFixed(2)} g, splash ${splashAt?.toFixed(2)} s in, board glided ${boardMoves.toFixed(1)} m`);
-  check(so?.kind === 'step', 'riding along, hands off: the plain step-off');
-  if (so) {
-    check(maxDecel < 9.8, 'gliding: the speed bleeds off (never slowing harder than 1 g, no sudden stop)');
-    check(splashAt !== null && splashAt > R.STEP_OFF.glide, 'steps off after the glide and drops in with a splash');
-    check(boardMoves > 0.5, 'the board glides on after you step off');
-  }
-}
 console.log(fails ? `${fails} failed` : 'all ok');
 process.exit(fails ? 1 : 0);

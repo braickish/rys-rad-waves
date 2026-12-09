@@ -58,15 +58,15 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (
 
 // The rider's state must survive a copy as plain data (what a checkpoint is): no functions, no class instances.
 {
-  const a = play({ wave: 'raglanPlus', seed: 5, n: 2, input: policy(3), maxSecs: 8 });
+  const a = play({ wave: 'point', seed: 5, n: 2, input: policy(3), maxSecs: 8 });
   const bad = Object.entries(snapshot(a.r)).filter(([, v]) => typeof v === 'function' || (v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype));
   check(!bad.length, `the rider's state is plain data (${bad.map(([k]) => k).join(', ') || 'all fields'})`);
 }
 
-for (const wave of ['raglanPlus', 'reef', 'trestles', 'queens']) {
+for (const wave of ['point', 'reef', 'queens', 'haleiwa']) {
   const live = play({ wave, seed: 21, n: 4, input: policy(77), record: true });
   const text = encodeRecording(live.rec);
-  play({ wave: 'point', seed: 3, n: 1, input: policy(1), maxSecs: 5 }); // (something else in between)
+  play({ wave: 'built', seed: 3, n: 1, input: policy(1), maxSecs: 5 }); // (something else in between)
   const rec = decodeRecording(text);
   const p = createPlayer(rec);
   const back = play({ wave: rec.wave, seed: rec.seed, n: rec.n, player: p });
@@ -77,7 +77,7 @@ for (const wave of ['raglanPlus', 'reef', 'trestles', 'queens']) {
 
 // Drift: knock the speed by 0.01 m/s at step 250 of the replay.
 {
-  const live = play({ wave: 'raglanPlus', seed: 8, n: 3, input: policy(12), record: true });
+  const live = play({ wave: 'point', seed: 8, n: 3, input: policy(12), record: true });
   const rec = decodeRecording(encodeRecording(live.rec));
   const loose = play({ wave: rec.wave, seed: rec.seed, n: rec.n, player: createPlayer({ ...rec, checks: rec.checks.slice(0, 1).concat(rec.checks.slice(-1)) }), knock: { step: 250, by: 0.01 } });
   const p = createPlayer(rec);

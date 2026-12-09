@@ -7,7 +7,7 @@ import { useWave, TUNE, tubeTurnK } from '../src/rider.js';
 
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
-for (const w of ['reef', 'built', 'trestles']) {
+for (const w of ['reef', 'built']) {
   useWave(w);
   const k = (tubeDamp, tubeCrouchK) => tubeTurnK({ tubeDamp, tubeCrouchK }, TUNE);
   const open = k(0, 0), deep = k(1, 0), crouched = k(1, 1), going = k(0.5, 0);

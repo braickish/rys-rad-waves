@@ -7,7 +7,7 @@ import { createRider, resetRider, stepRider, useWave, TUNE, topOfFace } from '..
 import { PEEL_SPEED } from '../src/wave.js';
 import { nextWave, stepSea, seedSea } from '../src/sea.js';
 const dt = 1 / 120, mph = (v) => v * 2.237;
-const waves = process.argv.length > 2 ? process.argv.slice(2) : ['point', 'pipeClassic', 'queens']; // (pipeClassic: the hand-built Pipe; the listed Pipe is built since 2026-12-01, and at its size a level trim mid-face 3 m ahead of its curl goes over the falls in its takeoff barrel within 2 s, before any decay)
+const waves = process.argv.length > 2 ? process.argv.slice(2) : ['point', 'reef', 'queens', 'haleiwa']; // (built waves only, the user, 2026-12-08)
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 function trim(policy, secs = 6) {

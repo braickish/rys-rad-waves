@@ -42,7 +42,7 @@ function run(set) {
   }
   return { standR, faceH, kink, step, pace };
 }
-for (const [id, sets] of [['point', [0]], ['queens', [0]], ['raglanPlus', [0, 1]], ['built', [0, 1, 2, 3, 4, 5, 6, 7]]]) {
+for (const [id, sets] of [['point', [0]], ['queens', [0]], ['haleiwa', [0]], ['built', [0, 1, 2, 3, 4, 5, 6, 7]]]) {
   W.setWave(id);
   const per = W.WAVE.period;
   for (const set of sets.filter((i) => i < W.SHAPES.length)) {
