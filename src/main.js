@@ -400,6 +400,7 @@ addEventListener('blur', () => keys.clear());
 // and the ?auto test mode.
 let autoUp = false;
 function autopilot() {
+  if (rider.paddle > 0) return { paddle: true }; // (paddling in: hard all the way, rider.js stepPaddle)
   if (rider.mode === 'air') return {}; // (Up/Down flip you in the air: hands off till you land)
   if (rider.tube) { // S-turns, staying off the roof
     const [lo, hi] = WAVE.tubeFloor ? [0.5, 0.68] : [0.08, 0.3]; // (Trestles: the tube is up on the face, above where the lip lands)
@@ -438,6 +439,8 @@ function readInput() {
     crouch: k('ShiftLeft', 'ShiftRight', 'KeyJ') || touch.crouch,
     walk,
     stallHold: WAVE.walkKeys && k('ArrowDown', 'KeyS'), // (holding back keeps a stall going, rider.js)
+    // (paddling in on a deep takeoff: Up held, or a swipe up; otherwise you lie still and the wave carries you, rider.js stepPaddle)
+    paddle: rider.paddle > 0 && (k('ArrowUp', 'KeyW') || touch.tilt > 0),
   };
 }
 
@@ -977,6 +980,7 @@ function startOrRestart() {
   // (testing a wave with a bar: ?ridet=<s> runs the wave on that long before you drop in, e.g. to see its closeout)
   if (params.has('ridet') && WAVE.bar) { for (let i = 0; i < Number(params.get('ridet')) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; // (each ride: its clock starts at 0, so the last ride's move would count as a repeat)
+  if (rider.paddle > 0) notice('Paddle in!', '<span class="desk">hold ↑</span><span class="mob">swipe up and hold</span> to paddle, and pop up as it carries you');
   rideLog = createRideLog(); // (always: the recording keeps the judged score; the sheet shows with ?judge)
   player = null;
   recording = createRecording({ wave: WAVE.id, built: WAVE.id === 'built' ? WAVE.built : null, seed: SEA.seed, n: SEA.n, params: physicsParams(), styling: currentStyle(), surfer: currentBody(), stance: currentStance() || WAVE.stance || 'goofy' });

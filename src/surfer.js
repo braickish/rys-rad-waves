@@ -327,7 +327,7 @@ export function surferObjects(pose, rider, info, dt) {
   if (tip > 0) { bf = v3.norm(rotateAbout(bf, Lb, -tip)); ub = v3.norm(rotateAbout(ub, Lb, -tip)); }
   // (paddling in, lying on it: the board floats more level than the face, the tail sunk in the water and the nose up, about
   // the chest, LEVEL_PIVOT ahead of its middle; it was lying flat on the face; the user, 2026-12-09)
-  if (rider.mode === 'surf' && rider.paddle > 0) { pose.popAge = 0; pose.padT = (pose.padT || 0) + dt; }
+  if (rider.mode === 'surf' && rider.paddle > 0) { pose.popAge = 0; if (rider.paddling || (pose.padT || 0) % PADDLE_STROKE > 0.02) pose.padT = (pose.padT || 0) + dt; } // (not paddling: the arms finish the stroke, then rest)
   else pose.popAge = (pose.popAge ?? 9) + dt;
   const prone = rider.mode === 'surf' ? 1 - sstepS(POP[0], POP[1], pose.popAge) : 0;
   const lv = prone > 0.001 ? PADDLE_LEVEL * Math.asin(clamp(-bf[1], 0, 1)) * prone : 0;
