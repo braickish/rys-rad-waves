@@ -245,6 +245,8 @@ function profileLin(P, key, M, ds, u) {
   for (let i = 1; i < P.length; i++) if (u <= P[i].s) return profileHerm(P, key, M, i, u);
   return P[P.length - 1][key] ?? 0; // (keys a point leaves out, `e`, are 0)
 }
+// (how hard the wave breaks at xs along it, the builder's Iribarren xi (v2 payloads; null without): rider.js stepPaddle)
+export const xiAt = (xs) => (WAVE.built && WAVE.ridges?.profile?.[0]?.xi != null ? profileAt('xi', RIDGE.c + xs) : null);
 function profileAt(key, X) {
   const R = WAVE.ridges, P = R.profile, L = R.length;
   // (evenly spaced, as the builder sends it: straight to the step; v2 has 2.5x v1's points and this runs per vertex)
@@ -338,7 +340,7 @@ const ballOnly = (xs, s) => {
 // (the end of a shoulder ride takes the lift off gradually across its span, END_WW_EASE of it: cut off where the span starts, the
 // whitewater's top stepped up toward the end, "this line should be more gradual", the user, 2026-12-02)
 const END_WW_EASE = 0.7;
-export const ballFor = (xs, s) => endBackoff(xs) * ballFor0(xs, s);
+export const ballFor = (xs, s) => endBackoff(xs) * ballFor0(xs, s) * swellTall(xs, s); // (swellTall: a deep takeoff's swell coming in)
 const ballFor0 = (xs, s) => {
   const lift = wwLift(xs, s); if (lift === 1) return ballOnly(xs, s);
   const EB = endBallEdge(RIDGE.c + xs); if (!EB) return ballOnly(xs, s) * lift;
@@ -732,7 +734,7 @@ export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
 // (and before that, paddling in (the user, 2026-12-09: "have the surfer paddle and pop up if deep is set as takeoff"): from the bottom
 // of the face TAKEOFF_PADDLE s earlier, lying on the board paddling as the wave comes under you; you pop up once it's steep enough
 // under you, rider.js stepPaddle)
-export const TAKEOFF_PADDLE = { deep: 6.0 };
+export const TAKEOFF_PADDLE = { deep: 4 };
 export const TAKEOFF_LEAD = { deep: 1.3 }; // (0.8 -> 1.8: the user, 2026-12-08, a second more before it starts breaking; then 1.3, half a second later)
 // (s before the peak breaks that a takeoff starts: startRide)
 const otherCurl = () => -(peakWidth() / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
@@ -1074,6 +1076,7 @@ function phaseRaw(xs) {
     if (k > 1e-3 && sec.target > s) s += (sec.target - s) * k;
   }
   if (WAVE.built) s = wallAheadPhase(xs, s, xa); // (a built break's wall ahead holds the swell's stage: below)
+  if (_held) return s; // (swellTall: the stage as held, before the swell's cap)
   return WAVE.built && RIDE.time < 0 && RIDE.swell && !WAVE.bar ? swellCap(s) : s; // (RIDE.swell: you're paddling in, rider.js resetRider; a shoulder takeoff's lead-in as ever)
 }
 // The swell further out (the user, 2026-12-09: "a spot where even paddling full speed you can't catch because the wave isn't steep
@@ -1086,9 +1089,59 @@ function phaseRaw(xs) {
 // wave's speed coming in over the reef there (the builder's c), not the curl's along it: Pipe ~0.69 stages a second, its catchable
 // shape ~2 s before it throws (at the peel speed, 0.84, ~1.7 s: caught too late to make the drop, the user, 2026-12-09). One pace the
 // length of the wave: blended through the curl as the phase is, the peak sagged lower than the swell either side)
+// (and as tall as the wave the builder's height model holds there (the user, 2026-12-09: the swell out the back is ~70% of the
+// breakers, the reef's own simulation; the cap's earlier stages alone were ~25% as you took the board): the capped stage's own
+// gentle shape, stood taller (heights only, as ballFor) by the held stage's height over its own, eased to 1 as the cap lets go)
+let _held = false;
+const _hA = new Float64Array(NP * 2), _hB = new Float64Array(NP * 2);
+function shapeHeight(xs, st) {
+  const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i);
+  kfPoints(SHAPES[i], st, _hA, 1); if (w > 1e-4) { kfPoints(SHAPES[i + 1], st, _hB, 1); for (let q = 0; q < NP * 2; q++) _hA[q] += (_hB[q] - _hA[q]) * w; }
+  let lo = Infinity, hi = -Infinity; for (let q = 1; q < NP * 2; q += 2) { lo = Math.min(lo, _hA[q]); hi = Math.max(hi, _hA[q]); }
+  return hi - lo;
+}
+function swellTall(xs, s) {
+  if (!(WAVE.built && RIDE.swell && RIDE.time < 0) || WAVE.bar || !WAVE.ridges || SHAPES.length < 2) return 1;
+  _held = true; let sh; try { sh = phaseRaw(xs); } finally { _held = false; }
+  if (!(sh > s + 1e-4)) return 1;
+  return Math.min(6, Math.max(1, shapeHeight(xs, sh) / Math.max(0.05, shapeHeight(xs, s))));
+}
+// (and as much wider, all of it, flats and all: a taller swell is a longer one, so no steeper than its own shape (the user,
+// 2026-12-09). The lean (leanAt) can't: it widens about the crest and hands back to the flats beyond, which folds past ~2.4x; one
+// stretch across the whole cross-section can't fold, its points all still well inside the mesh's fixed edges (FAR). Drawn and
+// ridden alike: controlPoints, and the GPU's slices (mesh.js slicePhases 15, shaders.js surfacePoint))
+// (but no faster than a swell steepens: its crest outruns its foot, sqrt(g (h + H)) - sqrt(g h), h the depth a breaker H stands in
+// (H / 0.78): Pipe ~2.2 m/s, so its front (crest to foot) shortens that fast and no faster: at most as long as the formed wave's
+// and that x the time left. Eased off by the height alone, its front came in at ~24 m/s, faster than the swell itself, and
+// pulled away from you lying in the water; 2026-12-09)
+let _swRef = null;
+const footZ = (xs, st) => { // (the front's length, crest (z 0) out to the foot (TROUGH), of the shape at stage st here, unstretched)
+  const u = shapeSet(shapeU(xs)), i = Math.min(SHAPES.length - 2, Math.floor(u)), w = setMix(u, i);
+  kfPoints(SHAPES[i], st, _hA, SCALE); let z = _hA[I.TROUGH * 2];
+  if (w > 1e-4) { kfPoints(SHAPES[i + 1], st, _hB, SCALE); z += (_hB[I.TROUGH * 2] - z) * w; }
+  return Math.max(1, z);
+};
+export const swellWide = (xs, s) => {
+  const tall = swellTall(xs, s); if (tall === 1) return 1;
+  if (!_swRef || _swRef.seq !== RIDE.seq || _swRef.scale !== SCALE || _swRef.ver !== SHAPE.ver) {
+    const H = Math.max(0.5, (WAVE.built?.H || 2) * SIZE), h = H / 0.78;
+    _swRef = { seq: RIDE.seq, scale: SCALE, ver: SHAPE.ver, dC: Math.sqrt(9.81 * (h + H)) - Math.sqrt(9.81 * h) };
+  }
+  // (its front as long as the formed wave's here and what it will lose at dC m/s in the time left, no longer)
+  return Math.max(1, Math.min(tall, (footZ(xs, 0) + _swRef.dC * -RIDE.time) / footZ(xs, s)));
+};
+// (and never back past the stage where its own shape is a sixth of its height as it throws (swellFloor): the earliest stages
+// are near flat, and stood taller (swellTall, up to 6x) they came to nothing; the swell out the back as tall as the builder says)
+let _flRef = null;
+function swellFloor() {
+  if (_flRef && _flRef.seq === RIDE.seq && _flRef.ver === SHAPE.ver) return _flRef.s;
+  const H0 = shapeHeight(0, 0); let st = 0;
+  while (st > -14 && shapeHeight(0, st - 0.05) >= H0 / 6) st -= 0.05;
+  _flRef = { seq: RIDE.seq, ver: SHAPE.ver, s: st }; return st;
+}
 function swellCap(s) {
   const c = WAVE.ridges?.profile?.[0]?.c != null ? profileAt('c', RIDGE.c) : WAVE.peelSpeed;
-  const cap = RIDE.time * Math.max(0.5, c) * Math.sqrt(SIZE) / WAVE.phase.ahead, W2 = 0.15, g = s - cap;
+  const cap = Math.max(swellFloor(), RIDE.time * Math.max(0.5, c) * Math.sqrt(SIZE) / WAVE.phase.ahead), W2 = 0.15, g = s - cap;
   return g <= -W2 ? s : g >= W2 ? cap : s - (g + W2) * (g + W2) / (4 * W2);
 }
 
@@ -1472,6 +1525,7 @@ export function controlPoints(s, out = new Float64Array(NP * 2), scale = SCALE, 
     // against the mesh's unscaled edge column, opened into a strip along the horizon)
     const kz = leanAt(xs, s), Lr = LEAN_REACH * scale * f;
     if (kz !== 1) for (let i = 0; i < NP * 2; i += 2) out[i] += (kz - 1) * Lr * leanReach(out[i] / Lr);
+    const sw = swellWide(xs, s); if (sw !== 1) for (let i = 0; i < NP * 2; i += 2) out[i] *= sw; // (a deep takeoff's swell: swellWide)
     return out;
   }
   if (SHAPES.length === 1) return kfPoints(KF, s, out, scale);

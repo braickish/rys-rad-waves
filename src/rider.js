@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { SIZE, xiAt, setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -637,7 +637,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    standUp: false, paddle: 0, padV: null, padU: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
+    standUp: false, paddle: 0, padV: null, padU: null, padZ: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -689,9 +689,13 @@ function crestFade(r, height) {
 // section as you ride, and sets come bigger or smaller, so the flow follows the wave you're on. (`faceFlow`: a fixed
 // value instead, for a wave without `faceFlowK`.)
 let flowRef = null;
+// (measured on the formed wave: a deep takeoff's swell coming in (RIDE.swell, wave.js swellCap) switched off while measuring. The
+// first measure, cached for the wave, fell in the paddle-in on Pipe: a ~1 m swell, the wave's speed 5.3 m/s, not 10.1, and the
+// flow up the face half what it is, riding as well, for as long as you stayed on the wave; 2026-12-09)
+function formed(fn) { const sw = RIDE.swell; RIDE.swell = false; try { return fn(); } finally { RIDE.swell = sw; } }
 export function waveC() {
   if (!flowRef || flowRef.scale !== SCALE || flowRef.ver !== SHAPE.ver || flowRef.id !== WAVE.id) {
-    const H = Math.max(0.3, surface(0.5, topOfFace(0.5))[1] - surface(0.5, TUNE.tBottom)[1]);
+    const H = formed(() => Math.max(0.3, surface(0.5, topOfFace(0.5))[1] - surface(0.5, TUNE.tBottom)[1]));
     flowRef = { c: Math.sqrt(9.81 * H * (1 + 1 / 0.78)), scale: SCALE, ver: SHAPE.ver, id: WAVE.id };
   }
   return flowRef.c;
@@ -731,7 +735,7 @@ const FLOW_REF = 2.16 / 5.34;
 let flowKRef = null;
 export function waterFlowK() {
   if (flowKRef && flowKRef.id === WAVE.id && flowKRef.scale === SCALE && flowKRef.ver === SHAPE.ver) return flowKRef.k;
-  const w = waterFlow(), c = WAVE.waveSpeed || 5;
+  const w = formed(waterFlow), c = WAVE.waveSpeed || 5; // (the formed wave's, as waveC)
   flowKRef = { id: WAVE.id, scale: SCALE, ver: SHAPE.ver, k: clamp(((w.H / c) / FLOW_REF) ** 0.58, 0.9, 1.5) };
   return flowKRef.k;
 }
@@ -783,27 +787,27 @@ export const TAKEOFF = {
 // input over the lead, TAKEOFF_LEAD: measured, a ghost rider on this wave at its size from the lip's far end, then the wave's clock
 // and curl put back; you start that far back, so you're at the lip's far end when it throws (the user, 2026-12-08: the lead 1.8 s,
 // a second more, and still under the lip))
-// (the paddle-in's first seconds, lying still as the swell comes (the user, 2026-12-09: start later, the swell more formed, and not
-// paddling still misses it): run before you have the board, so you start PADDLE_STILL s later, carried a little way up the swell,
-// with no paddling speed; the same for the ghost below. Simulated already paddling, the speed caught it lying still after)
-export const PADDLE_STILL = 2.5;
-function lieStill(r) {
-  const dt = 1 / 120;
-  for (let i = 0; i < PADDLE_STILL / dt && r.paddle > 0 && r.mode === 'surf'; i++) { stepRide(dt); stepSections(dt); stepPaddle(r, dt, false, 0); }
-  // (then PADDLE_IN m closer to the beach, down the face toward its foot (the user, 2026-12-09): where you take the board)
-  const z0 = surface(r.xs, r.t)[2];
-  while (r.t < TUNE.tBottom && surface(r.xs, r.t)[2] < z0 + PADDLE_IN) r.t = Math.min(TUNE.tBottom, r.t + 0.01);
+// Where you start paddling in (the user, 2026-12-09: "starting paddling way in the flats, and also control how far it is until
+// takeoff"), two settings, apart: when, TAKEOFF_PADDLE.deep s before the takeoff's lead (wave.js), and where, PADDLE_FLATS m out
+// on the flats in front of the swell's foot (toward the beach). The swell is the ride clock's alone (wave.js swellCap / swellTall /
+// swellWide), so you're placed there, nothing run first. (Was: always at the foot, then the first seconds run lying still,
+// PADDLE_STILL, so the one setting moved you both later and further up the swell.)
+export let PADDLE_FLATS = 5; export const setPaddleFlats = (v) => { PADDLE_FLATS = v; }; // (the setter: tests and the console)
+const PAD_T_MAX = 14.95; // (how far out in front you can be: the cross-section's far flats point, FRONT_FAR)
+function startPaddle(r) {
+  const top = topOfFace(r.xs);
+  r.padZ = surface(r.xs, TUNE.tBottom)[2] + PADDLE_FLATS; r.padU = 0; r.padV = 0;
+  r.t = tAtZ(r.xs, r.padZ, top); r.padZ = surface(r.xs, r.t)[2];
   syncPose(r, frameAt(r.xs, r.t));
 }
-const PADDLE_IN = 0; // (1 m: lying still you then catch it at the crest, the miss is that close; held at 0 until the user decides, 2026-12-09)
 function leadDrift(to) {
   if (!(RIDE.time < 0) || !TUNE.energy) return 0;
   const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
   g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(true); g.standUp = true; g.events = [];
   g.t = tAtHeight(g.xs, to.height, topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
   const x0 = g.xs;
-  if (TAKEOFF_PADDLE.deep) { g.paddle = 1; g.t = TUNE.tBottom; } // (paddling in first, as you will, stepPaddle: lying still PADDLE_STILL s, then paddling)
-  try { let still = TAKEOFF_PADDLE.deep ? PADDLE_STILL : 0; while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, { paddle: still <= 0 }, dt); still -= dt; } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
+  if (TAKEOFF_PADDLE.deep) { g.paddle = 1; startPaddle(g); } // (paddling in first from where you will, startPaddle, paddling all the way)
+  try { while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, { paddle: true }, dt); } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
   return Math.max(0, g.xs - x0);
 }
 // (a takeoff's `height` is real height up the face, its bottom to its crest (the user, 2026-12-08: "it still looks like I start at
@@ -831,7 +835,7 @@ export function resetRider(r) {
   // (real height up the face on the deep takeoff only; the others along the face's curve, as before: the user, 2026-12-08)
   r.t = to?.lipEnd ? tAtHeight(r.xs, to.height, top) : TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
   if (TUNE.energy) { const deep = !!to?.lipEnd; r.speed = dropInSpeed(deep); r.standUp = deep; }
-  if (to?.lipEnd && RIDE.time < 0 && TAKEOFF_PADDLE.deep) { RIDE.swell = true; r.paddle = 1; r.t = TUNE.tBottom; r.speed = 0; lieStill(r); } // (paddling in first, from the bottom of the face, stepPaddle) // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
+  if (to?.lipEnd && RIDE.time < 0 && TAKEOFF_PADDLE.deep) { RIDE.swell = true; r.paddle = 1; r.t = TUNE.tBottom; r.speed = 0; startPaddle(r); } // (paddling in first, from the bottom of the face, stepPaddle) // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
   syncPose(r, frameAt(r.xs, r.t));
 }
 
@@ -1115,24 +1119,39 @@ const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the p
 // along the wave, as the takeoff's free fall steers. You go where the board points: your speed through the water, r.padU, is along
 // it; of that, the part down the face, x sin(down), against the uprush, and the rest along the wave. Gravity and your stroke push you
 // along the board, so pointed straight down you catch it soonest; across the face it takes a steeper one)
+// (caught: at the wave's pace by the time you're up, POP_LEAD s of what gravity and your stroke add down the face (the drawn
+// pop-up's own time, surfer.js POP), on a face steep enough to hold you there. At its pace already, as before, ruled out every
+// catch but at the crest once the water's speed up the face was right; the user, 2026-12-09)
+const POP_LEAD = 0.45;
 const PADDLE_TURN = 1.5; // (rad/s: a paddler pivots the board slower than a surfer turns it)
-const _hcp = new Float64Array(NP * 2);
-function waveHeightAt(xs, st) { // (the cross-section's height, crest over trough, at stage st)
-  const cp = controlPoints(st, _hcp, undefined, xs); let lo = Infinity, hi = -Infinity;
-  for (let i = 1; i < NP * 2; i += 2) { lo = Math.min(lo, cp[i]); hi = Math.max(hi, cp[i]); }
-  return hi - lo;
+function tAtZ(xs, z, top) { // (the point down the face from its top at z across the wave: z grows down the face)
+  let a = top, b = PAD_T_MAX; // (out onto the flats in front of the foot too)
+  if (surface(xs, b)[2] <= z) return b;
+  if (surface(xs, a)[2] >= z) return a;
+  for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (surface(xs, m)[2] < z) a = m; else b = m; }
+  return (a + b) / 2;
 }
 function stepPaddle(r, dt, paddling, turn) {
   if (turn) r.phi = clamp(r.phi + turn * PADDLE_TURN * dt, -170 / 57.3, -10 / 57.3);
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
-  let yc = -Infinity; for (let t = top; t <= TUNE.tBottom; t += 0.05) yc = Math.max(yc, surface(r.xs, t)[1]);
+  // (where you are across the wave stays put as its shape changes under you, you move only by your own speed through the water
+  // (below): kept by place along the cross-section, a swell drawn stretched across and easing back (wave.js swellWide) slid its
+  // points toward the crest at up to ~30 m/s, and you with them, catching it lying still; 2026-12-09)
+  if (r.padZ != null) r.t = tAtZ(r.xs, r.padZ, top);
+  let yc = -Infinity; for (let t = top; t <= TUNE.tBottom; t += 0.2) yc = Math.max(yc, surface(r.xs, t)[1]); // (the crest: every 0.2, was 0.05: ~4 cm off on Pipe, and a quarter the cost over the paddle-in's simulated approach)
   const h = clamp((surface(r.xs, r.t)[1] - yb) / Math.max(0.3, yc - yb), 0, 1);
-  // (a swell still growing in (before the peak breaks, wave.js swellCap) passes under you faster: lying in the water you move
-  // with it only as fast as its water does, and that grows with its height, near the wave's own speed C as it breaks. So the
-  // uprush is C less the water's speed, C - (C - the formed wave's uprush) x its height here now over its height as it throws: the formed
-  // wave's as ever, up to C on a small swell, which carries you over the top unless you paddle; the user, 2026-12-09)
-  const grow = RIDE.time < 0 ? Math.min(1, waveHeightAt(r.xs, phaseAt(r.xs)) / Math.max(0.3, waveHeightAt(r.xs, 0))) : 1;
-  const C = waveC(), q = C - (C - faceFlow() * Math.sqrt(Math.max(0, 1 - 0.88 * h))) * grow; // (the uprush here, m/s: the formed wave's slower up its face, Bernoulli; a small swell's not)
+  // (the uprush, how fast the wave passes under you lying in the water: the wave's speed C less the water's own forward speed,
+  // which grows with how high it stands where you are, sharply near the crest, reaching C at a breaker's crest (where it breaks):
+  // C x (height / H)^n, n = 1 + xi, the builder's Iribarren number there: a hollow, plunging wave's water is picked up and thrown
+  // forward near the top (Pipe xi ~3.2, n ~4.2), a spilling one's rises more evenly (the user's notes, 2026-12-09: "make the
+  // forward velocity increase very sharply near the crest" on a hollow wave). Low on the face it barely moves and the swell
+  // passes at C: you climb it quickly, and catch it about halfway up (Pipe ~50%, n 1: ~26%). Before the peak breaks
+  // (a deep takeoff's swell coming in, wave.js swellCap); once it has, the formed wave's (faceFlow, slower up its face, Bernoulli).
+  // By the swell's height as a whole, the same everywhere on it, its foot passed under you at ~3 m/s and you never got up it;
+  // 2026-12-09)
+  const C = waveC(), Hb = Math.max(0.5, (WAVE.built?.H || 2) * SIZE);
+  const xi = xiAt(r.xs), n = 1 + (xi > 0 ? xi : 1);
+  const q = RIDE.time < 0 && RIDE.swell ? Math.max(0, C * (1 - Math.min(1, Math.max(0, surface(r.xs, r.t)[1]) / Hb) ** n)) : faceFlow() * Math.sqrt(Math.max(0, 1 - 0.88 * h)); // (m/s)
   const f0 = frameAt(r.xs, r.t), sinA = clamp(f0.e2[1], 0, 1); // (the face's slope here)
   const down = -Math.sin(r.phi), along = Math.cos(r.phi); // (of the board's heading: down the face, along the wave)
   if (r.padU == null) r.padU = 0; // (lying still in the water as it comes)
@@ -1141,9 +1160,10 @@ function stepPaddle(r, dt, paddling, turn) {
   r.padU += (9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) - drag) * dt;
   r.padV = r.padU * down - q; // (your speed down the face against the wave: - while it's passing under you)
   const P0 = surface(r.xs, r.t), P1 = surface(r.xs, r.t + 0.01), span = Math.max(1e-3, Math.hypot(P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]) / 0.01);
-  r.t = clamp(r.t + r.padV * dt / span, top, TUNE.tBottom); // (larger t: down the face)
+  r.t = clamp(r.t + r.padV * dt / span, top, PAD_T_MAX); // (larger t: down the face, and on out across the flats in front)
   r.xs += r.padU * along * dt;
-  if (r.t >= TUNE.tBottom && r.padV > 0) r.padV = 0; // (not ahead of the wave's foot: you paddle onto it from there)
+  r.padZ = surface(r.xs, r.t)[2]; // (where you are across the wave: kept as its shape changes, above)
+  if (r.t >= PAD_T_MAX && r.padV > 0) r.padV = 0; // (no further out than the flats point)
   // (carried over the top without catching it: the wave has passed under you, the ride over)
   if (r.t <= top + 1e-6 && r.padV < 0 && RIDE.time < 0) { r.paddle = 0; r.speed = 0; return wipe(r, 'Missed it! (it passed under you: paddle harder, pointed down the face)', true); }
   r.speed = 0; r.height = h;
@@ -1153,7 +1173,8 @@ function stepPaddle(r, dt, paddling, turn) {
   // going at it: at the speed through the water that takes, q / down, the drag k (q / down)^2. Popping up while it still passed
   // under you, losing 3 m/s to it, the ride started at its pace, ~3 m/s for nothing; the user, 2026-12-09)
   const keep = q / Math.max(0.05, down);
-  if ((r.padV >= 0 && 9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * keep * keep) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.hypot(Math.max(0, r.padV), r.padU * along); r.planeAge = 0; } // (your speed against the wave: along it, and down the face)
+  const acc = 9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) - drag; // (what gravity and your stroke add down the face, less the drag)
+  if ((r.padV + Math.max(0, acc) * POP_LEAD * down >= 0 && 9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * keep * keep) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.hypot(Math.max(0, r.padV), r.padU * along); r.planeAge = 0; } // (your speed against the wave: along it, and down the face)
 }
 export function stepRider(r, input, dt) {
   r.events.length = 0;

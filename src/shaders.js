@@ -179,7 +179,8 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   // (then back to nothing over the next 1.5 reaches: wave.js leanReach)
   let lr = 10.0 * W.scale * sz; let u = abs(z0) / lr;
   let share = sign(z0) * select(max(0.0, 1.0 - (u - 1.0) / 1.5), u, u <= 1.0);
-  return vec3f(sl.x, e.y * W.scale * szy, z0 + (kz - 1.0) * lr * share);
+  let sw = select(1.0, slices[i * 4u + 3u].w, slices[i * 4u + 3u].w > 0.0); // (a deep takeoff's swell, stretched across: wave.js swellWide)
+  return vec3f(sl.x, e.y * W.scale * szy, (z0 + (kz - 1.0) * lr * share) * sw);
 }
 
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {

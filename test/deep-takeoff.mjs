@@ -61,10 +61,11 @@ if (wave === 'reef') {
   // (2026-12-09, the swell coming in: caught ~2.7 s before it throws, hanging at the top that long you go over the back, or the
   // water lets go under you as it throws: either way not made)
   check(late.wipe != null || (late.drop != null && late.drop >= lead - 0.3), `late: hanging at the top until it throws, you don't make it (wiped: ${late.wipe || 'no'}; ${late.drop != null ? `${(late.drop - lead).toFixed(2)} s from the break` : late.wipe || 'rode down'})`);
-  // (the swell coming in, the user, 2026-12-09: lying still, not paddling, it passes under you and you miss it)
+  // (paddling in on the swell, you catch it about halfway up the face (the user, 2026-12-09: "around 50 to 60% up"; whether lying
+  // still misses it doesn't matter))
   { R.useWave(wave); S.seedSea(3); S.nextWave(); const r = R.createRider(); R.resetRider(r);
-    while (r.paddle > 0 && r.mode === 'surf') { S.stepSea(dt); R.stepRider(r, {}, dt); }
-    check(r.mode === 'wipe' && /Missed/.test(r.wipeReason || r.lastWipe || JSON.stringify(r.events || [])), `lying still you miss it, carried over the top (${r.mode}, ${r.wipeReason || ''})`); }
+    while (r.paddle > 0 && r.mode === 'surf') { S.stepSea(dt); R.stepRider(r, { paddle: true }, dt); }
+    check(r.mode === 'surf' && W.RIDE.time < -0.3 && r.height > 0.4 && r.height < 0.65, `paddling in you catch it about halfway up, before it throws (${(r.height * 100).toFixed(0)}% up, ${W.RIDE.time.toFixed(2)} s from the break)`); }
 }
 // A ride from the builder carries its Takeoff (ridePayload's `takeoff`): your break takes off where you picked; without it, as before.
 {
