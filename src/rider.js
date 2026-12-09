@@ -818,7 +818,7 @@ export function resetRider(r) {
   // (real height up the face on the deep takeoff only; the others along the face's curve, as before: the user, 2026-12-08)
   r.t = to?.lipEnd ? tAtHeight(r.xs, to.height, top) : TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
   if (TUNE.energy) { const deep = !!to?.lipEnd; r.speed = dropInSpeed(deep); r.standUp = deep; }
-  if (to?.lipEnd && RIDE.time < 0 && TAKEOFF_PADDLE.deep) { r.paddle = 1; r.t = TUNE.tBottom; r.speed = 0; } // (paddling in first, from the bottom of the face, stepPaddle) // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
+  if (to?.lipEnd && RIDE.time < 0 && TAKEOFF_PADDLE.deep) { RIDE.swell = true; r.paddle = 1; r.t = TUNE.tBottom; r.speed = 0; } // (paddling in first, from the bottom of the face, stepPaddle) // (energy pocket: you drop in keeping pace with the curl, the drop adding the rest; deep, still on the wave)
   syncPose(r, frameAt(r.xs, r.t));
 }
 
@@ -1103,12 +1103,23 @@ const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the p
 // it; of that, the part down the face, x sin(down), against the uprush, and the rest along the wave. Gravity and your stroke push you
 // along the board, so pointed straight down you catch it soonest; across the face it takes a steeper one)
 const PADDLE_TURN = 1.5; // (rad/s: a paddler pivots the board slower than a surfer turns it)
+const _hcp = new Float64Array(NP * 2);
+function waveHeightAt(xs, st) { // (the cross-section's height, crest over trough, at stage st)
+  const cp = controlPoints(st, _hcp, undefined, xs); let lo = Infinity, hi = -Infinity;
+  for (let i = 1; i < NP * 2; i += 2) { lo = Math.min(lo, cp[i]); hi = Math.max(hi, cp[i]); }
+  return hi - lo;
+}
 function stepPaddle(r, dt, paddling, turn) {
   if (turn) r.phi = clamp(r.phi + turn * PADDLE_TURN * dt, -170 / 57.3, -10 / 57.3);
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
   let yc = -Infinity; for (let t = top; t <= TUNE.tBottom; t += 0.05) yc = Math.max(yc, surface(r.xs, t)[1]);
   const h = clamp((surface(r.xs, r.t)[1] - yb) / Math.max(0.3, yc - yb), 0, 1);
-  const q = faceFlow() * Math.sqrt(Math.max(0, 1 - 0.88 * h)); // (the uprush here, m/s)
+  // (a swell still growing in (before the peak breaks, wave.js swellCap) passes under you faster: lying in the water you move
+  // with it only as fast as its water does, and that grows with its height, near the wave's own speed C as it breaks. So the
+  // uprush is C less the water's speed, C - (C - the formed wave's uprush) x its height here now over its height as it throws: the formed
+  // wave's as ever, up to C on a small swell, which carries you over the top unless you paddle; the user, 2026-12-09)
+  const grow = RIDE.time < 0 ? Math.min(1, waveHeightAt(r.xs, phaseAt(r.xs)) / Math.max(0.3, waveHeightAt(r.xs, 0))) : 1;
+  const C = waveC(), q = C - (C - faceFlow() * Math.sqrt(Math.max(0, 1 - 0.88 * h))) * grow; // (the uprush here, m/s: the formed wave's slower up its face, Bernoulli; a small swell's not)
   const f0 = frameAt(r.xs, r.t), sinA = clamp(f0.e2[1], 0, 1); // (the face's slope here)
   const down = -Math.sin(r.phi), along = Math.cos(r.phi); // (of the board's heading: down the face, along the wave)
   if (r.padU == null) r.padU = 0; // (lying still in the water as it comes)
@@ -1120,6 +1131,8 @@ function stepPaddle(r, dt, paddling, turn) {
   r.t = clamp(r.t + r.padV * dt / span, top, TUNE.tBottom); // (larger t: down the face)
   r.xs += r.padU * along * dt;
   if (r.t >= TUNE.tBottom && r.padV > 0) r.padV = 0; // (not ahead of the wave's foot: you paddle onto it from there)
+  // (carried over the top without catching it: the wave has passed under you, the ride over)
+  if (r.t <= top + 1e-6 && r.padV < 0 && RIDE.time < 0) { r.paddle = 0; r.speed = 0; return wipe(r, 'Missed it! (it passed under you: paddle harder, pointed down the face)', true); }
   r.speed = 0; r.height = h;
   syncPose(r, frameAt(r.xs, r.t));
   r.moveVel = null; r.held = null; // (popping up as from a standing start: nothing carried over)

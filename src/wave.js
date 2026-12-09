@@ -140,7 +140,7 @@ export function sectionGrace(xs) {
 // is the same wave however many came before it. Without n (switching waves) it moves on to the next map.
 export function startRide(n) {
   layRidges(); // (a wave with ridges lays out this wave's sections)
-  RIDE.time = 0; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null; RIDE.seq = (RIDE.seq || 0) + 1; // (each ride's own: caches keyed on its clock, wwLift)
+  RIDE.time = 0; RIDE.swell = false; RIDE.c = 0; RIDE.front = 0; RIDE.closed = null; RIDE.closing = false; RIDE.sectionT = -Infinity; RIDE.done = null; RIDE.endBall = null; RIDE.seq = (RIDE.seq || 0) + 1; // (each ride's own: caches keyed on its clock, wwLift)
   // (a ride from the peak (peakBoth): the curl starts at the near end of the peak's first break, peakWidth(); a deep takeoff
   // (TAKEOFF_LEAD) starts that long before it breaks, the peak still standing up: you catch it before it goes vertical
   // and throws (the user, 2026-12-07: "catches the wave before it starts kicking over (maybe 2 seconds earlier?)"))
@@ -732,7 +732,7 @@ export const peakWidth = () => PEAK_WIDTH * (WAVE.sizeK || 1);
 // (and before that, paddling in (the user, 2026-12-09: "have the surfer paddle and pop up if deep is set as takeoff"): from the bottom
 // of the face TAKEOFF_PADDLE s earlier, lying on the board paddling as the wave comes under you; you pop up once it's steep enough
 // under you, rider.js stepPaddle)
-export const TAKEOFF_PADDLE = { deep: 3.0 };
+export const TAKEOFF_PADDLE = { deep: 7.0 };
 export const TAKEOFF_LEAD = { deep: 1.3 }; // (0.8 -> 1.8: the user, 2026-12-08, a second more before it starts breaking; then 1.3, half a second later)
 // (s before the peak breaks that a takeoff starts: startRide)
 const otherCurl = () => -(peakWidth() / 2 + Math.max(0, RIDE.time) * Math.max(0.5, profileAt('peel', 0) * Math.sqrt(SIZE)));
@@ -1073,7 +1073,23 @@ function phaseRaw(xs) {
     const k = profile * ramp;
     if (k > 1e-3 && sec.target > s) s += (sec.target - s) * k;
   }
-  return WAVE.built ? wallAheadPhase(xs, s, xa) : s; // (a built break's wall ahead holds the swell's stage: below)
+  if (WAVE.built) s = wallAheadPhase(xs, s, xa); // (a built break's wall ahead holds the swell's stage: below)
+  return WAVE.built && RIDE.time < 0 && RIDE.swell && !WAVE.bar ? swellCap(s) : s; // (RIDE.swell: you're paddling in, rider.js resetRider; a shoulder takeoff's lead-in as ever)
+}
+// The swell further out (the user, 2026-12-09: "a spot where even paddling full speed you can't catch because the wave isn't steep
+// enough yet"). Before the peak breaks (a deep takeoff's lead and paddle-in, RIDE.time < 0) no spot of the wave is further along
+// than the time left until it breaks allows: at the wave's own pace, the stage the peak itself is at (the pace: below). Further out it goes back through its own earlier stages, smaller and gentler (Pipe: ~1 m and 8 deg 4.3 s before
+// it throws, ~3 m and 37 deg at 2.3 s), and grows into the wave as it comes in. Over the wave's height on its way in (approachRatio,
+// the hold below): the wave out the back about half its breakers' height, not the ~70% the builder's height model gives, drawn as
+// that tall a breaking shape, 44 deg steep 130 m out. Eased (soft min) so the cap never creases; nothing once it breaks.
+// (at what pace: the peak's shape spaced out toward the shore as it is along the wave, WAVE.phase.ahead m a stage, crossed at the
+// wave's speed coming in over the reef there (the builder's c), not the curl's along it: Pipe ~0.69 stages a second, its catchable
+// shape ~2 s before it throws (at the peel speed, 0.84, ~1.7 s: caught too late to make the drop, the user, 2026-12-09). One pace the
+// length of the wave: blended through the curl as the phase is, the peak sagged lower than the swell either side)
+function swellCap(s) {
+  const c = WAVE.ridges?.profile?.[0]?.c != null ? profileAt('c', RIDGE.c) : WAVE.peelSpeed;
+  const cap = RIDE.time * Math.max(0.5, c) * Math.sqrt(SIZE) / WAVE.phase.ahead, W2 = 0.15, g = s - cap;
+  return g <= -W2 ? s : g >= W2 ? cap : s - (g + W2) * (g + W2) / (4 * W2);
 }
 
 const smooth = (f) => f * f * (3 - 2 * f);

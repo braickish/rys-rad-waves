@@ -24,7 +24,7 @@ const makes = ['no input', 'straight down, bottom turn', 'angled a little, then 
 function ride(play) {
   R.useWave(wave); S.seedSea(3); S.nextWave();
   const r = R.createRider(); R.resetRider(r); r.events = [];
-  while (r.paddle > 0) { S.stepSea(dt); R.stepRider(r, {}, dt); } // (from the pop-up: paddling in first, rider.js stepPaddle)
+  while (r.paddle > 0 && r.mode === 'surf') { S.stepSea(dt); R.stepRider(r, { paddle: true }, dt); } // (paddling in first, rider.js stepPaddle: lying still it passes under you, below)
   const start = { xs: r.xs, phase: W.phaseAt(r.xs), time: W.RIDE.time, phi: r.phi * 57.3 };
   const out = { start, drop: null, land: null, flips: 0, spins: 0, wipe: null, end: null };
   for (let i = 0; i < (lead + 3.5) / dt; i++) {
@@ -58,7 +58,13 @@ if (wave === 'reef') {
   const late = res['hang at the top until it throws (late)'];
   // (from under the throwing lip, 2026-12-08: hanging at the top the face goes past vertical under you and lets go, the free fall;
   // it was over the back from out ahead of the lip's edge)
-  check(late.drop != null && late.drop >= lead - 0.3, `late: hanging at the top until it throws, the water lets go under you as it throws (${late.drop != null ? `${(late.drop - lead).toFixed(2)} s from the break` : late.wipe || 'rode down'})`);
+  // (2026-12-09, the swell coming in: caught ~2.7 s before it throws, hanging at the top that long you go over the back, or the
+  // water lets go under you as it throws: either way not made)
+  check(late.wipe != null || (late.drop != null && late.drop >= lead - 0.3), `late: hanging at the top until it throws, you don't make it (wiped: ${late.wipe || 'no'}; ${late.drop != null ? `${(late.drop - lead).toFixed(2)} s from the break` : late.wipe || 'rode down'})`);
+  // (the swell coming in, the user, 2026-12-09: lying still, not paddling, it passes under you and you miss it)
+  { R.useWave(wave); S.seedSea(3); S.nextWave(); const r = R.createRider(); R.resetRider(r);
+    while (r.paddle > 0 && r.mode === 'surf') { S.stepSea(dt); R.stepRider(r, {}, dt); }
+    check(r.mode === 'wipe' && /Missed/.test(r.wipeReason || r.lastWipe || JSON.stringify(r.events || [])), `lying still you miss it, carried over the top (${r.mode}, ${r.wipeReason || ''})`); }
 }
 // A ride from the builder carries its Takeoff (ridePayload's `takeoff`): your break takes off where you picked; without it, as before.
 {
