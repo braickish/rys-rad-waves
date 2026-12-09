@@ -779,10 +779,20 @@ function leadDrift(to) {
   if (!(RIDE.time < 0) || !TUNE.energy) return 0;
   const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
   g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(); g.standUp = true; g.events = [];
-  g.t = TUNE.tBottom - to.height * (TUNE.tBottom - topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
+  g.t = tAtHeight(g.xs, to.height, topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
   const x0 = g.xs;
   try { while (RIDE.time < -dt / 2 && g.mode === 'surf') { stepRide(dt); stepRider(g, {}, dt); } } finally { Object.assign(RIDE, save); Object.assign(RIDGE, saveC); }
   return Math.max(0, g.xs - x0);
+}
+// (a takeoff's `height` is real height up the face, its bottom to its crest (the user, 2026-12-08: "it still looks like I start at
+// the tip top": 0.75 along the face's curve was 0.88 of its height, the curve's spacing bunching up toward the top): the point
+// down the curve from the top at that height)
+function tAtHeight(xs, h, top) {
+  const yb = surface(xs, TUNE.tBottom)[1]; let yc = -Infinity;
+  for (let t = top; t <= TUNE.tBottom; t += 0.02) yc = Math.max(yc, surface(xs, t)[1]);
+  const want = yb + h * (yc - yb);
+  for (let t = top; t <= TUNE.tBottom; t += 0.01) if (surface(xs, t)[1] <= want) return t;
+  return TUNE.tBottom;
 }
 function takeoffXs(phase) {
   for (let xs = 0; xs < 40; xs += 0.05) if (phaseAt(xs) <= phase) return xs;
@@ -796,7 +806,7 @@ export function resetRider(r) {
   // You drop in high, 3/4 of the way up the face (the user, 2026-11-22: as on a real takeoff, the drop's height is what
   // gets you up to speed, so pointing down pays from the start; was a fixed spot, mid-face on Raglan and Queens).
   const top = topOfFace(r.xs);
-  r.t = TUNE.tBottom - (to ? to.height : TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
+  r.t = to ? tAtHeight(r.xs, to.height, top) : TUNE.tBottom - (TUNE.dropInHeight ?? 0.75) * (TUNE.tBottom - top);
   if (TUNE.energy) { r.speed = dropInSpeed(); r.standUp = true; } // (energy pocket: you drop in keeping pace with the curl; the drop adds the rest)
   syncPose(r, frameAt(r.xs, r.t));
 }
