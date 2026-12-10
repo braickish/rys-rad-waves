@@ -580,10 +580,11 @@ export function surferObjects(pose, rider, info, dt) {
 
   // Hands: out for balance by default; in a big turn the inside hand drags
   // toward the water and the other rises.
-  // Relaxed default (like the reference photo): front arm bent forward at
-  // chest height, back arm low and behind, reaching toward the water.
+  // Relaxed default (like the reference photo): front arm forward and down a little, the elbow softly bent, the hand
+  // about waist height (the user, 2026-12-09: it was held straight out at chest height, oddly stiff); back arm low and
+  // behind, reaching toward the water.
   let handBack = add(shBack, v3.mul(across, -0.36), v3.mul(bodyUp, -0.48), v3.mul(chest, 0.14));
-  let handFront = add(shFront, v3.mul(across, 0.26), v3.mul(bodyUp, -0.08), v3.mul(chest, 0.34));
+  let handFront = add(shFront, v3.mul(across, 0.22), v3.mul(bodyUp, -0.28), v3.mul(chest, 0.2));
   // Backside, the front arm hangs down from the shoulder, relaxed, the hand ~20 cm forward of straight down, toward the
   // nose, clear of the front knee (the user, 2026-11-26).
   if (fs < 0 && rider.mode === 'surf') handFront = lerp3(handFront, add(shFront, v3.mul(bodyUp, -0.52), v3.mul(chest, 0.1), v3.mul(across, 0.05), v3.mul(f, 0.2)), 0.85);
