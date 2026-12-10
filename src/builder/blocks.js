@@ -313,6 +313,29 @@ export function tunasPreset(P = TUNAS) {
     Object.assign(newBlock('arm', k.x + Math.sin(r) * len, k.y - Math.cos(r) * len), { side: -1, ...P.arm })];
 }
 
+// Hazards (the user, 2026-12-10: a wave at Montana de Oro, San Luis Obispo, by Hazard Canyon: "a big reef shelf that goes out, and
+// there's a heavy right, but I want to model it off the left, ... a left reef break that doesn't really barrel, but kind of peels
+// along the edge of this exposed reef all the way into the beach"). Laid out from the USGS CoNED topobathy of the Central Coast (2017,
+// 1 m; research/hazards: frame origin on the waterline at the canyon's mouth, 35.2896 N 120.8846 W, offshore bearing 290, a + along
+// the coast toward the NNE (bearing 20), the sand beach; x' = 1250 - n, y' = 520 + a; a left peels toward +a): a reef shelf 1-2 m
+// deep out to ~150 m by the canyon, its edge falling to 4-5 m by 200 m; the sand beach north of it (~1:50); deeper broken rocky reef
+// to the south, where the heavy right runs. Blocks fitted to it, tuned by a search (research/hazards search.mjs): a peak off the
+// canyon (1:10, its top ~1.5 m down) and a long left Arm (60 deg, 280 m, 1:10) along the shelf's edge into the beach, a 1:35 shore
+// with the mid offshore water. On 2 m 14 s from the W (10 deg south of straight in): a ~250 m left, pitching, not barrelling, at
+// ~16 mph, shrinking from ~3 m to ~1.5 m as it peels in to ~110 m off the beach; a ~120 m right off the same peak. A more northerly
+// swell sections the left (the right's swell); 2-2.5 m and 12-14 s keep it clean.
+export const HAZARDS = {
+  coast: { face: 35, mid: true },
+  swell: { H: 2, T: 14, dir: -10 },
+  peak: { x: 950, y: 470, depth: 0.5, slope: '1:10', angleL: 60, angleR: 60 },
+  left: { angle: 60, length: 280, slope: '1:10', depth: 0.5 },
+};
+export function hazardsPreset(P = HAZARDS) {
+  const k = P.peak;
+  return [Object.assign(newBlock('peak', k.x, k.y), { depth: k.depth, slope: k.slope, angleL: k.angleL, angleR: k.angleR }),
+    Object.assign(newBlock('arm', k.x, k.y), { side: 1, ...P.left })];
+}
+
 export function queensPreset(P = QUEENS) {
   const k = P.peak, common = { depth: k.depth };
   const pk = Object.assign(newBlock('peak', k.x, k.y), common, { slope: k.slope, angleR: k.right.angle, angleL: k.left.angle });

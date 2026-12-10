@@ -7,7 +7,7 @@
 import { initAccount, currentUser } from './account.js';
 import { standings } from './heat.js';
 
-export const WAVE_NAMES = { point: 'Raglan', raglanPlus: 'Raglan+', reef: 'Pipe', queens: 'Queens', trestles: 'Trestles', dynamic: 'Dynamic', haleiwa: 'Haleiwa', tunas: 'Tunas' };
+export const WAVE_NAMES = { point: 'Raglan', raglanPlus: 'Raglan+', reef: 'Pipe', queens: 'Queens', trestles: 'Trestles', dynamic: 'Dynamic', haleiwa: 'Haleiwa', tunas: 'Tunas', hazards: 'Hazards' };
 // The waves a new contest can be held on (the title screen's list, src/waves/index.js WAVES); older contests keep their names above.
 export const CONTEST_WAVES = ['point', 'queens', 'reef'];
 // (every heat has 2 to 4 surfers: over 4 runs in heats and a final)

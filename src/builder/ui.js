@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, queensPreset, QUEENS, tunasPreset, TUNAS, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, queensPreset, QUEENS, tunasPreset, TUNAS, hazardsPreset, HAZARDS, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -827,6 +827,13 @@ const startTunas = () => {
   Object.assign(state.swell, TUNAS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
 $('tunas').onclick = () => { startTunas(); syncSwell(); showCoast(); showSel(); schedule(); };
+// Hazards (blocks.js HAZARDS: the reef shelf by Hazard Canyon, Montana de Oro, fitted to the CoNED topobathy; the game's Hazards is its
+// left, test/hazards.mjs). Cold water: a wetsuit.
+const startHazards = () => {
+  state.coast = Object.assign(defaultCoast(), structuredClone(HAZARDS.coast)); state.blocks = hazardsPreset(); state.sel = null; state.water = 56;
+  Object.assign(state.swell, HAZARDS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true;
+};
+$('hazards').onclick = () => { startHazards(); syncSwell(); showCoast(); showSel(); schedule(); };
 $('reset').onclick = () => { state.coast = reefCoast(); showCoast(); state.blocks = dynamicPreset(); state.sel = null; state.dirty = true; showSel(); schedule(); };
 $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = true; showSel(); schedule(); };
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
@@ -841,6 +848,7 @@ const VIEWS = {
   queens: { name: 'Queens', start: () => startQueens() },
   haleiwa: { name: 'Haleiwa', start: () => startHaleiwa(), scale: 1.085 }, // (the game's Haleiwa, a foot bigger than the reef's ride: waves/haleiwa.js HALEIWA_SCALE)
   tunas: { name: 'Tunas', start: () => startTunas(), scale: 0.85 }, // (the game's Tunas, ~2 m: waves/tunas.js TUNAS_SCALE)
+  hazards: { name: 'Hazards', start: () => startHazards(), scale: 0.7 }, // (the game's Hazards, ~2 m: waves/hazards.js HAZARDS_SCALE)
   pipeline: { name: 'Pipe', start: () => startPipeline(), scale: 2.4 }, // (the game's Pipe, x2.6 the reef's ride: waves/pipe-reef.js PIPE_SCALE)
 };
 const viewing = VIEWS[new URLSearchParams(location.search).get('view')] || null;
@@ -870,6 +878,7 @@ if (new URLSearchParams(location.search).get('preset') === 'haleiwa') startHalei
 if (new URLSearchParams(location.search).get('preset') === 'raglan') startRaglan(); // (?preset=raglan)
 if (new URLSearchParams(location.search).get('preset') === 'queens') startQueens(); // (?preset=queens)
 if (new URLSearchParams(location.search).get('preset') === 'tunas') startTunas(); // (?preset=tunas)
+if (new URLSearchParams(location.search).get('preset') === 'hazards') startHazards(); // (?preset=hazards)
 if (new URLSearchParams(location.search).get('preset') === 'beach') { state.coast = defaultCoast(); state.coast.face = 20; state.blocks = beachPreset(); state.swell.T = 12; syncSwell(); } // (?preset=beach: testing)
 { const q = new URLSearchParams(location.search).get('loop'); if (q) { state.loop.on = true; state.loop.side = q === 'left' ? 'left' : 'right'; } } // (?loop=right|left: start looped, for testing)
 syncSwell();
