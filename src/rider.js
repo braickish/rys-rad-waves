@@ -434,21 +434,19 @@ export function frameAt(xs, t) {
   }
   const Px = v3.mul(v3.sub(surface(xs + hx, t), surface(xs - hx, t)), 1 / (2 * hx));
   const n = v3.norm(v3.cross(Pt, Px));
-  // e1: level along the wave (the horizontal direction on the face), so a
-  // board angle means the same thing everywhere. (It used to be the beach
-  // direction laid onto the surface, which tilts up and down wherever the
-  // wave changes shape along the beach, e.g. coming out of the barrel.) On
-  // flat water there's no level direction on the face, so it blends back to
-  // the beach direction.
-  const eBeach = v3.norm(v3.rej([1, 0, 0], n));
-  let e1 = eBeach;
-  const hl = Math.hypot(n[2], n[0]);
-  if (hl > 1e-4) {
-    let h = [n[2] / hl, 0, -n[0] / hl];
-    if (h[0] < 0) h = v3.mul(h, -1);
-    const w = sstep(0.05, 0.25, hl);
-    e1 = v3.norm(v3.add(v3.mul(eBeach, 1 - w), v3.mul(h, w)));
-  }
+  // e1: the way you go moving along the wave, exactly as stepSurf moves you (the user, 2026-12-09: dropping in on Haleiwa
+  // without turning, the surfer slid back and forth across the screen): level along the face where moving along the wave
+  // keeps your height, the surface's own way along the beach on the flats where it doesn't, and between the two as
+  // KEEP_HEIGHT fades it in. (It was level wherever the face sloped over ~3 deg, blended by the slope to the beach direction
+  // below ~14, while the move kept your height only from ~9 deg up, fully from ~20: low on the face the board's angle was
+  // read off a level direction up to 20 deg off the way it moved you, on Haleiwa's oblique toe, and the board yawed, or held
+  // its heading and your speed along the wave pulsed. It had been the beach direction laid onto the surface everywhere, which
+  // tilts wherever the wave changes shape along the beach, e.g. coming out of the barrel.)
+  const sl = Math.abs(Pt[1]) / Math.max(1e-6, Math.hypot(Pt[1], Pt[2])), kH = sstep(KEEP_HEIGHT[0], KEEP_HEIGHT[1], sl);
+  let e1 = v3.rej(kH > 0 ? v3.add(Px, v3.mul(Pt, -kH * Px[1] / Pt[1])) : Px, n);
+  if (Math.hypot(e1[0], e1[1], e1[2]) < 1e-6) e1 = v3.rej([1, 0, 0], n);
+  e1 = v3.norm(e1);
+  if (e1[0] < 0) e1 = v3.mul(e1, -1);
   const e2 = v3.norm(v3.cross(n, e1)); // straight up the face
   return { P, Pt, Px, n, e1, e2 };
 }
