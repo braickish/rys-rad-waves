@@ -392,8 +392,14 @@ function tByDist(xs, t, d, P, ptl, cap) {
 }
 
 // How much foam is under the rider (from the wave; the mesh draws the same foam).
+// The whitewater ends at its toe: every shape's point 14 (shapes.js boreKF: the toe, height ~0; 15 the flats beyond). Each wave's
+// foam rule (s, t) marked everything past the whitewater's front as foam, out across the flats to point 15: on Haleiwa 10 m
+// behind the curl the flats "knocked you off" out to ~21 m from the wave, the drawn whitewater's toe at ~11 m (the user,
+// 2026-12-09: "tighter tolerance on haleiwa when in flats by whitewater"; Raglan the same, Pipe's and Queens' later in phase).
+const FOAM_TOE = 14;
 export function foamAt(xs, t) {
-  return WAVE.foam(phaseAt(xs), t, xs);
+  const f = WAVE.foam(phaseAt(xs), t, xs);
+  return t > FOAM_TOE ? f * (1 - sstep(FOAM_TOE, FOAM_TOE + 0.4, t)) : f;
 }
 
 // Surface frame at (xs, t): point, tangents, outward normal, and the unit
