@@ -109,7 +109,7 @@ const RIDER_TUNE = {
   // `floaterGain` x what the drop from where you got onto the foam is worth, sqrt(2 g height above the trough), eased in;
   // paid within the turn drive's limit (`driveCap`) and fading past the curl's speed (`driveOverCurl`), as a turn's
   // drive is. A floater high on a big wave pays more. (Raglan ~0.9 m/s, ~2 mph, as the per-wave `floaterBoost` was.)
-  floaterGain: 0.13,
+  floaterGain: 0.26, // (the user, 2026-12-09: a bit more, was 0.13)
   // ... and the speed it pulls you toward is the whitewater's own pace, `foamOfCurl` x the curl's speed (the smoothed one,
   // within `overCurlRange` x Raglan's), not a fixed crawl: Raglan ~14 mph, Queens ~11, Pipe ~19 (the user, 2026-11-26:
   // lessen how quickly speed drops off in the whitewater). It only ever slows you (on the flats the cruise is lower and
