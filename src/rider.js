@@ -98,7 +98,7 @@ const RIDER_TUNE = {
   foamLimit: 4.0,
   // Further behind the curl than `behindLimit` m, the whitewater has you whatever you're doing (a section the curl ran through
   // leaves you further back for a moment: x `sectionFoam`). The user, 2026-11-29: a bit more grace (was 25 m).
-  behindLimit: 35,
+  behindLimit: 50, // (the user, 2026-12-09: further, was 35)
   // A free floater's speed (a wave rule, the user, 2026-11-26: the floater should get the bottom turn's speed model):
   // `floaterGain` x what the drop from where you got onto the foam is worth, sqrt(2 g height above the trough), eased in;
   // paid within the turn drive's limit (`driveCap`) and fading past the curl's speed (`driveOverCurl`), as a turn's
