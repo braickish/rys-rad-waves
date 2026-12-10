@@ -65,10 +65,10 @@ for (const [label, dir, start] of [
 ]) {
   const r = createRider(); Object.assign(r, start); r.events = []; stepRider(r, {}, 0);
   let move = null, minCos = 1, after = null;
-  for (let i = 0; i < 0.8 * 120; i++) {
+  for (let i = 0; i < (dir > 0 ? 1.5 : 0.8) * 120; i++) { // (a 180 spins round slower, its fins catching after: rebound180Rate)
     stepRider(r, move ? {} : { turn: dir || 1 }, 1 / 120);
     for (const e of r.events) if (e.type === 'move' && e.move !== 'bottomTurn') move = e.move;
-    if (move && !r.assist && !r.lipSnap && !r.snapGrip && after === null) after = r.phi;
+    if (move && !r.assist && !r.lipSnap && !r.snapGrip && !r.slip && after === null) after = r.phi; // (a 180's fins caught: its line on the nose)
     if (move && dir < 0) minCos = Math.min(minCos, Math.cos(r.phi));
     if (r.mode !== 'surf') break;
   }

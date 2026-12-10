@@ -57,12 +57,12 @@ const RIDER_TUNE = {
   moveScrub: { roundhouse: 0.03, slash: 0.25, snap: 0.08, check: 0.05, reentry: 0.08, topTurn: 0.04, lip180: 0.1, floater: 0.05, rebound: 0.1, rebound180: 0.1, revert: 0.05, land: 0.05 }, // speed each move costs // no speeding up for this long after a move (s); 0 = off (?moveaccel)
   fakieTime: 0.7, // after landing backwards, ride it this long (s) ...
   fakieSpinRate: 18, // ... then the board spins back round this fast (rad/s)
-  lip180Rate: 14, // the quick 180 off the top when you turn toward the whitewater (rad/s) // how fast the board pivots back down in a snap (rad/s): quick, not instant
   // Rebound (the user, 2026-12-09: no taking over the turn; the whitewater kills your speed toward it and pushes you back the
   // other way): your speed along the wave toward the whitewater goes to none and on to `reboundBack` of it the other way, in
   // `reboundTime` s at a steady push; your speed up or down the face, and your steering, as ever.
   reboundTime: 0.3, reboundBack: 0.6,
-  // Rebound 180: the fins release and the board spins round through the top this fast (rad/s; was 12, the user: slower), its
+  // Rebound 180, and the 180 off the top (lip180; was its own quick controlled pivot at 14 rad/s, the user, 2026-12-10: match the
+  // rebound's): the fins release and the board spins round through the top this fast (rad/s; was 12, the user: slower), its
   // nose turning while your line doesn't; your way into the whitewater goes to none in `spinStop` s; the fins catch at
   // the end (slashGrip) and the pocket builds your speed back up.
   rebound180Rate: 5, spinStop: 0.25,
@@ -2072,7 +2072,7 @@ function stepSurf(r, input, dt) {
     if ((va >= rb.to - 1e-6 && Math.abs(r.slip) < 0.05) || rb.time > 1.5) r.rebound = null;
   }
   if (r.assist && r.assist.slip) {
-    // (a rebound 180, the fins released: your way into the whitewater goes, `spinStop`, as the nose spins round; barely
+    // (a rebound 180 or a 180 off the top, the fins released: your way into the whitewater goes, `spinStop`, as the nose spins round; barely
     // moving, your line is where the board points)
     const nose = r.phi - r.slip;
     r.speed = Math.max(0, r.speed - r.assist.stop * dt);
@@ -2251,7 +2251,7 @@ function stepSurf(r, input, dt) {
         // (stay on the top; your turn keeps going until the nose comes round
         // and you head back down)
       } else if (towardWhitewater) {
-        r.assist = { dir: 1, target: -Math.PI / 2, rate: T.lip180Rate };
+        r.assist = { dir: 1, target: -Math.PI / 2, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop }; // (the fins release, as the rebound 180's)
         lockInput(r);
       } else if (ready && vertSnapOk(r, sinp)) {
         // (vertical snap: right at the curl or a little into its whitewater, or anywhere on a really steep face)
