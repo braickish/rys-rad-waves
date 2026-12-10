@@ -2290,9 +2290,9 @@ function stepSurf(r, input, dt) {
     }
   }
   // --- turning back into the whitewater ---
-  // Meet it high and be turning as you hit: turning Left rebounds you off it
-  // (top half of the wave), turning Right spins you 180 around through the
-  // top (top third). Lower than that, or not turning, and it buries you.
+  // Be turning as you hit it: turning Left rebounds you off it (at any height),
+  // turning Right spins you 180 around through the top (top third; lower, a
+  // plain rebound). Not turning, and it buries you.
   // Inside the gap after another move the whitewater just slows you down.
   if (ready && !r.assist && !r.lipSnap && !r.floater && cosp < -0.15 && foamAt(r.xs, r.t) > T.foamContact) {
     const hNow = waveHeightFrac(r.pos[1]);
@@ -2302,7 +2302,7 @@ function stepSurf(r, input, dt) {
     if (!T.rebounds) return wipe(r, 'Buried by the whitewater! (too heavy to rebound off)');
     if (!r.turnDir && sec) { /* ride through it */ }
     else if (!r.turnDir) return wipe(r, 'Hit the whitewater straight on! (turn as you hit it)');
-    else if (hNow < T.reboundMinHeight && !sec) return wipe(r, 'Buried by the whitewater! (hit it higher)');
+    // (turning, it rebounds you at any height: it buried you below `reboundMinHeight`, the user, 2026-12-09: take it out)
     if (r.turnDir) {
     // Turning Right only spins the 180 from the top third; lower than that
     // it's a plain rebound.
