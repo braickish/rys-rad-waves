@@ -2040,13 +2040,17 @@ function stepSurf(r, input, dt) {
     ? { dir: -1, target: -exit, rate }
     : { dir: 1, target: -(Math.PI - exit), rate });
   if (r.rebound) {
-    // (a rebound: the whitewater pushes you back along the wave, `reboundTime`, `reboundBack`; your steering as ever)
+    // (a rebound: the whitewater pushes you back along the wave, `reboundTime`, `reboundBack`; your steering has your way up
+    // or down the face, the way you're turning, not the way you face (the user, 2026-12-09: "read the direction I'm turning":
+    // heading up toward the whitewater and turning down, the push alone sent you on up the face): each step it turns your way
+    // up or down the face as if all your speed were across it, so turning down takes you down even pointed straight up)
     const rb = r.rebound; rb.time += dt;
-    let va = r.speed * Math.cos(r.phi);
-    const vu = r.speed * Math.sin(r.phi);
+    const phi0 = wrap(r.phi - playerD); // (your line before your steering this step: the push and the steering, below, have it)
+    let va = r.speed * Math.cos(phi0), vu = r.speed * Math.sin(phi0);
+    if (playerD) vu += (Math.sign(playerD) === rb.turn ? 1 : -1) * rb.vert * Math.abs(playerD) * Math.max(Math.hypot(va, vu), T.reboundBack * rb.s0);
     if (va < rb.to) va = Math.min(rb.to, va + rb.push * dt);
     if (va >= rb.to || rb.time > 2 * T.reboundTime) r.rebound = null;
-    r.speed = Math.hypot(va, vu);
+    r.speed = Math.min(Math.hypot(va, vu), Math.max(r.speed, rb.s0)); // (the rebound itself never adds speed)
     if (r.speed > 1e-3) r.phi = Math.atan2(vu, va);
   }
   if (r.assist && r.assist.slip) {
@@ -2333,7 +2337,8 @@ function stepSurf(r, input, dt) {
     // it's a plain rebound.
     const left = r.turnDir > 0 || hNow < T.rebound180MinHeight;
     const va0 = Math.min(0, r.speed * cosp); // (your speed along the wave, toward the whitewater: < 0)
-    if (left) r.rebound = { time: 0, to: -va0 * T.reboundBack, push: -va0 * (1 + T.reboundBack) / T.reboundTime };
+    if (left) r.rebound = { time: 0, to: -va0 * T.reboundBack, push: -va0 * (1 + T.reboundBack) / T.reboundTime, s0: r.speed,
+      turn: r.turnDir, vert: r.turnDir * cosp < 0 ? -1 : 1 }; // (turning nose-down, vert -1, or nose-up)
     else { r.assist = { dir: -1, target: -0.6, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop }; lockInput(r); }
     r.boost = 1.0; // the foam can't slow you until you've cleared it (up to 1s); no speed kick
     r.foamTime = 0;
