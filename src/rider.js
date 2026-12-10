@@ -2025,6 +2025,7 @@ function stepSurf(r, input, dt) {
   const downFromLip = (rate, exit = T.lipExit) => (r.rideDir >= 0
     ? { dir: -1, target: -exit, rate }
     : { dir: 1, target: -(Math.PI - exit), rate });
+  const FLOAT_LEVEL = 3;
   if (r.floater && T.floaterSteer) {
     // Free floater (`floaterSteer`, Raglan; 2026-11-18, the user: the old one grabbed the board and steered it): you
     // keep steering the whole time and get a little speed (`floaterGain`, eased in), with no foam drag while you
@@ -2039,7 +2040,15 @@ function stepSurf(r, input, dt) {
     }
     const add = fl.bank * (1 - Math.exp(-dt / 0.25));
     r.speed += Math.min(add, r.driveCap * dt) * overK; fl.bank -= add; // (within the turn drive's limits: `floaterGain`)
-    if (r.t < fl.t) r.t = fl.t; // (no higher than where you got onto the foam)
+    // (no higher than where you got onto the foam; pushing up into it, the foam turns your nose along its top, FLOAT_LEVEL rad/s at
+    // full push: the climb goes into sliding along it. The user, 2026-12-09: riding up from the flats into the whitewater the
+    // floater "just pauses the board in a fixed position": held at that height still pointed ~50 deg up the face, only the
+    // little of your speed along the wave moved you, ~1.8 m/s of 3. You still steer; steer down and you come off as before)
+    if (r.t < fl.t) {
+      r.t = fl.t;
+      const sp = Math.sin(r.phi);
+      if (sp > 0) r.phi += clampTurn(wrap((Math.cos(r.phi) >= 0 ? 0 : Math.PI) - r.phi), FLOAT_LEVEL * sstep(0, 0.4, sp) * dt);
+    }
     if (fl.time > T.floaterSink) {
       const fs = frameAt(r.xs, r.t);
       r.t += (T.floaterSinkSpeed * Math.min(1, (fl.time - T.floaterSink) / 0.3) * dt) / Math.max(0.3, Math.hypot(fs.Pt[1], fs.Pt[2]));
