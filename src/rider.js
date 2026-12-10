@@ -2301,7 +2301,17 @@ function stepSurf(r, input, dt) {
   }
 
   f = frameAt(r.xs, r.t);
+  // (no turn, no change of heading in space: the board's direction is kept as an angle on the face (phi, from along the wave), so
+  // where the slope under you changes, the same phi points another way. Carried over from the last step's frame, the way you
+  // were going laid onto the surface where you are now: on Haleiwa, dropping in without turning swung the board 59 -> 78 -> 37
+  // -> 62 deg in the world on the way down, 21 deg in a third of a second at the bottom and stopping dead on the flats; the
+  // user, 2026-12-09: "the board jerks to the side when you hit the flats")
+  if (r.headCarry && Math.abs(r.time - r.headCarry.time - dt) < 1e-6 && !r.assist && !r.lipSnap && !r.snapGrip) { // (a move turning the board sets its heading itself)
+    const c = r.headCarry.travel, ph = Math.atan2(v3.dot(c, f.e2), v3.dot(c, f.e1));
+    if (Math.hypot(v3.dot(c, f.e1), v3.dot(c, f.e2)) > 0.5) r.phi += wrap(ph - r.headCarry.phi);
+  }
   syncPose(r, f);
+  r.headCarry = { time: r.time, phi: r.phi, travel: v3.norm(v3.add(v3.mul(f.e1, Math.cos(r.phi)), v3.mul(f.e2, Math.sin(r.phi)))) };
   checkHazards(r, dt);
 }
 
