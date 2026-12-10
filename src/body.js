@@ -116,7 +116,17 @@ export function createBody(model) {
       if (last) pr = lerp(rej(last, dirSH), norm(pr), k * (1 - Math.exp(-(J.dt || 1 / 60) / 0.06)));
       pr = len(pr) > 1e-4 ? norm(pr) : norm(rej(J.chest, dirSH));
       lastBend[key] = toB(pr);
-      const s = ik(shP, arm.end, L.upper, L.fore, pr);
+      let s = ik(shP, arm.end, L.upper, L.fore, pr);
+      // (paddling, J.padArmF/B: the arm posed by its directions, at this body's own lengths from its own shoulder: the upper
+      // arm out to the side, the forearm down into the water. Our pose's arm is longer, so its hands were out of this one's
+      // reach and the arm went straight, a stick to the hand; the twist through the whole arm from the bend, as ever)
+      const pad = J.prone && (key === 'f' ? J.padArmF : J.padArmB);
+      if (pad) {
+        const el = add(shP, mul(pad.up, L.upper)), hd = add(el, mul(pad.fore, L.fore));
+        s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
+        const b = rej(sub(s.joint, shP), norm(sub(s.end, shP)));
+        if (len(b) > 0.02) { pr = norm(b); lastBend[key] = toB(pr); }
+      }
       const inside = mul(pr, -1); // (the twist follows the bend: rest elbows point back, the inside of the bend forward)
       put('upperarm_' + side, mulRT(aimFrame(sub(s.joint, shP), inside), aimFrame(sub(H('lowerarm_' + side), H('upperarm_' + side)), [0, 0, 1])), shP);
       put('lowerarm_' + side, mulRT(aimFrame(sub(s.end, s.joint), inside), aimFrame(sub(H('hand_' + side), H('lowerarm_' + side)), [0, 0, 1])), s.joint);
