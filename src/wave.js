@@ -895,6 +895,12 @@ export function stepRide(dt) {
 //  - a built full ride: the curl gets to the end of the stretch, then 3 s.
 // At `at` the ride ends however you're riding (rider.js endChoice: dive under, jump off, or step off).
 export const BUILT_END_AFTER = 3; // (s after the curl reaches the end of a built full ride)
+// Is the end of the wave's countdown showing (main.js)? A backed-off shoulder's from the barrel's spit (waveEnd `from`), else
+// the last 3.5 s. Going over the back while it shows is jumping off the back, not a wipeout (rider.js; the user, 2026-12-09).
+export function endCountdown() {
+  const end = waveEnd(), left = end ? end.at - RIDE.time : 0;
+  return !!end && left > 0 && (end.from != null ? RIDE.time >= end.from : left <= 3.5);
+}
 export function waveEnd() {
   if (WAVE.bar && RIDE.map) {
     if (Number.isFinite(RIDE.closeAt)) return { kind: 'closeout', at: (RIDE.closed ? RIDE.closed.time : breaksAt(RIDE.closeAt)) + 1.3 * WAVE.phaseTime };

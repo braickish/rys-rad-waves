@@ -1,7 +1,7 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlowK, setBoards } from './rider.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
-import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, sectionAhead, spitNow, RIDGE } from './wave.js';
+import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, endCountdown, sectionAhead, spitNow, RIDGE } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
@@ -1720,7 +1720,7 @@ async function main() {
     // weak shoulder and how to get out of it (rider.js endChoice / backingOff).
     const end = state === 'play' && rider.mode !== 'wipe' ? waveEnd() : null, left = end ? end.at - RIDE.time : 0;
     // (a backed-off shoulder's shows from the barrel's spit, wave.js waveEnd `from`, counting down from there)
-    const showEnd = end && left > 0 && (end.from != null ? RIDE.time >= end.from : left <= 3.5);
+    const showEnd = end && endCountdown();
     const endText = showEnd ? `${end.kind === 'closeout' ? 'CLOSEOUT' : 'SHOULDER BACKING OFF'} ${end.from != null ? Math.ceil(left) : Math.min(3, Math.ceil(left))}<small>${end.kind === 'closeout'
       ? 'turn toward the wave to dive under · away to jump off' : 'go up and over the top to kick out'}</small>` : '';
     if (endText !== lastEndText) { $('ending').innerHTML = endText; $('ending').classList.toggle('on', !!endText); lastEndText = endText; }

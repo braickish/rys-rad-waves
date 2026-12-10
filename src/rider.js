@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { SIZE, xiAt, setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { SIZE, xiAt, setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, endCountdown, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -2394,6 +2394,8 @@ function airTouch(r, prev, input, dt) {
     r.t = clamp(hit.t, TUNE.tTop, TUNE.tBottom);
     // (the wave backing off at its end: going over the back is how you kick out, the ride ending cleanly)
     if ((hit.nz < -0.05 || r.overTheBack) && backingOff()) return startStepOff(r, 'Kicked out over the back of the wave', 'kick');
+    // (the end's countdown showing, any wave: over the back is jumping off the back of the wave, cleanly; the user, 2026-12-09)
+    if ((hit.nz < -0.05 || r.overTheBack) && endCountdown()) return startStepOff(r, 'Jumped off the back of the wave', 'kick');
     if (hit.nz < -0.05 || r.overTheBack) return wipe(r, r.overTheBack ? 'Went over the back! (turn at the lip)' : 'Landed over the back!');
     if (flipErr > (TUNE.airLandFlip ?? 0.7)) return wipe(r, 'Bad landing! (finish the flip)'); // (~40 deg off a whole flip)
     const fl = frameAt(r.xs, r.t);

@@ -50,6 +50,19 @@ function overTheTop(atEnd) {
   check(!R.backingOff() && !mid.kick, 'before the end the same line is not a kick out');
 }
 
+// --- over the back while the end's countdown shows (the user, 2026-12-09): jumping off the back, not a wipeout ---
+// (Pipe: its countdown starts at the barrel's spit, before the shoulder counts as backing off)
+{
+  R.useWave('reef'); S.seedSea(3); S.nextWave();
+  for (let i = 0; i < 200 / dt && !W.endCountdown(); i++) S.stepSea(dt);
+  const early = !R.backingOff();
+  const r = R.createRider(); Object.assign(r, { xs: 6, t: R.TUNE.tTop + 0.6, phi: 1.3, speed: 4.5 }); r.events = []; R.stepRider(r, {}, 0);
+  let ended = null, reason = '';
+  for (let i = 0; i < 6 / dt; i++) { S.stepSea(dt); R.stepRider(r, {}, dt); for (const e of r.events) if (e.type === 'wipe') { ended = !!e.ended; reason = e.reason; } if (r.mode === 'wipe') break; }
+  console.log(`countdown on (${early ? 'not yet backing off' : 'backing off'}): ${reason || 'still riding'}`);
+  check(W.endCountdown() !== undefined && early && ended && /back of the wave/.test(reason), 'countdown showing: over the back jumps you off the back of the wave, cleanly');
+}
+
 // --- the end comes on the countdown, and how you're heading picks the way out (built full ride) ---
 for (const [label, phi, want] of [['turned toward the wave', 0.9, 'dive'], ['turned out to the flats', -0.9, 'jump'], ['riding along', 0, 'step']]) {
   applyBuilt(data); R.useWave('built'); S.seedSea(1); S.nextWave();
