@@ -399,6 +399,8 @@ function tByDist(xs, t, d, P, ptl, cap) {
 const FOAM_TOE = 14;
 // A free floater's turning, x the usual rate (the user, 2026-12-09: "turning dampened a bit while you're in a floater").
 const FLOAT_TURN = 0.7;
+// A free floater takes your speed up the face down to none over this long (s), linearly (the user, 2026-12-09).
+const FLOAT_UP = 0.5;
 export function foamAt(xs, t) {
   const f = WAVE.foam(phaseAt(xs), t, xs);
   return t > FOAM_TOE ? f * (1 - sstep(FOAM_TOE, FOAM_TOE + 0.4, t)) : f;
@@ -645,7 +647,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    standUp: false, paddle: 0, padV: null, padU: null, padZ: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
+    standUp: false, paddle: 0, padV: null, padU: null, padZ: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, floatSlide: 0, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -859,7 +861,7 @@ function syncPose(r, f) {
   // whose halfway heading, n x travel turned a quarter, points down the face (-e2))
   const spinDir = r.fakie ? (v3.dot(v3.cross(f.n, travel), f.e2) <= 0 ? 1 : -1) : 1;
   r.heading = r.fakie ? v3.norm(rotate(travel, f.n, spinDir * (Math.PI - r.fakie.spin)))
-    : r.slide ? v3.norm(rotate(travel, f.n, -r.slide)) : travel;
+    : r.slide || r.floatSlide ? v3.norm(rotate(travel, f.n, -((r.slide || 0) + (r.floatSlide || 0)))) : travel; // (a floater's slide, r.floatSlide: stepSurf)
 }
 
 function wipe(r, reason, ended = false) { // (ended: the ride ended without a fall: the end of the wave)
@@ -1189,6 +1191,7 @@ export function stepRider(r, input, dt) {
   if (r.paddle > 0 && r.mode === 'surf') { stepPaddle(r, dt, !!input.paddle, clamp(input.turn || 0, -1, 1)); return; }
   if (r.planeAge != null) r.planeAge = r.planeAge + dt >= PLANE_IN ? null : r.planeAge + dt;
   r.time += dt;
+  if (r.mode !== 'surf') r.floatSlide = 0; // (a floater's slide only on the water)
   r.crouch = !!input.crouch || !!r.tube;
   // (holding crouch in the barrel damps turning further, `tubeCrouchDamp` (the user, 2026-11-24): r.crouch is always on in the
   // tube (the barrel stance), so this follows the key itself, easing in and out)
@@ -1712,7 +1715,7 @@ function stepSurf(r, input, dt) {
     }
   }
   r.tubeDamp += (dampT - r.tubeDamp) * (1 - Math.exp(-dt * 3));
-  if (r.assist) { r.slide = 0; r.snapGrip = false; } // an assisted pivot takes the board over
+  if (r.assist) { r.slide = 0; r.floatSlide = 0; r.snapGrip = false; } // an assisted pivot takes the board over
   else if (!r.slash && !r.lipSnap && r.slide > 0) {
     // The fins grip: your line swings round to where the board points.
     // (After a snap the move has the board until they've gripped, like the
@@ -2029,28 +2032,42 @@ function stepSurf(r, input, dt) {
     ? { dir: -1, target: -exit, rate }
     : { dir: 1, target: -(Math.PI - exit), rate });
   if (r.floater && T.floaterSteer) {
-    // Free floater (`floaterSteer`; the user, 2026-11-18: the old one grabbed the board and steered it; 2026-12-09: "just have the
-    // floater gain a bit of extra speed, but not do anything in locking the direction or position or in turning the board", the
-    // turning damped a little, FLOAT_TURN): you ride as ever, gravity and all, with a little speed (`floaterGain`, eased in)
-    // and no foam drag while you float. It ends once you're clear of the foam, down off it, or turned back toward it; then
-    // the usual rules (a moment's grace). (It held you at the height you got on, then sank you `floaterSink` s on: from the
-    // flats, pointed up the face, the board sat still.)
+    // Free floater (`floaterSteer`; the user, 2026-11-18: the old one grabbed the board and steered it; 2026-12-09: "takes the
+    // vertical speed vector down to 0 over half a second, but allows whatever was side to side to continue"): the foam soaks up
+    // your way up the face, FLOAT_UP s to none (linearly, from what you got on with), and what you had along the wave carries on;
+    // the board's nose stays where you point it (the board slides, r.floatSlide: drawn turned from your line, syncPose), your
+    // steering turning the nose. Point it lower than your line and your line follows it: the foam only stops you going up. A
+    // little speed (`floaterGain`, eased in), no foam drag, gravity as ever, turning x FLOAT_TURN. It ends once you're clear of
+    // the foam, down off it, or turned back toward it; then the fins grip and your line swings round to the nose (slashGrip).
     const fl = r.floater;
     fl.time += dt;
     if (fl.bank === undefined) {
       const hOn = Math.max(0, r.pos[1] - surface(r.xs, T.tBottom)[1]); // (how high on the face you got onto the foam, m)
       fl.bank = T.floaterGain * Math.sqrt(2 * 9.8 * hOn); fl.h0 = waveHeightFrac(r.pos[1]);
+      fl.nose = r.phi - (r.floatSlide || 0); fl.phiEnd = r.phi; fl.upRate = Math.max(0, r.speed * Math.sin(r.phi)) / FLOAT_UP;
     }
+    fl.nose += wrap(r.phi - fl.phiEnd); // (your steering this step, and the face turning under you since the last: the nose's)
     const add = fl.bank * (1 - Math.exp(-dt / 0.25));
     r.speed += Math.min(add, r.driveCap * dt) * overK; fl.bank -= add; // (within the turn drive's limits: `floaterGain`)
+    let va = r.speed * Math.cos(r.phi), vu = r.speed * Math.sin(r.phi);
+    if (vu > 0) vu = Math.max(0, vu - fl.upRate * dt);
+    let phi = Math.atan2(vu, va);
+    if (Math.sin(fl.nose) < Math.sin(phi)) phi = fl.nose, vu = r.speed * Math.sin(phi), va = r.speed * Math.cos(phi); // (pointed lower: you go there)
+    r.speed = Math.hypot(va, vu); r.phi = phi; fl.phiEnd = phi;
+    r.floatSlide = wrap(phi - fl.nose);
     const cleared = !r.closeout && r.xs > T.curlZone[0] + 0.3 && foamAt(r.xs, top + 0.6) < 0.2;
     const down = waveHeightFrac(frameAt(r.xs, r.t).P[1]) < fl.h0 - T.floaterDrop;
-    const back = Math.cos(r.phi) < -0.3;
+    const back = Math.cos(fl.nose) < -0.3;
     if (cleared || down || back || fl.time > T.floaterMax) {
       r.floater = null;
       r.floatCool = 0.6; // (not straight back onto the foam for a moment)
       r.boost = Math.max(r.boost || 0, back ? 0 : 0.8); // the foam can't slow you while you come off it (gone once you're clear)
     }
+  } else if (r.floatSlide) {
+    // (off the foam, the fins grip: your line swings round to where the board points, as after a slash)
+    const c = Math.min(Math.abs(r.floatSlide), T.slashGrip * dt) * Math.sign(r.floatSlide);
+    r.phi -= c; r.floatSlide -= c;
+    if (Math.abs(r.floatSlide) < 1e-3) r.floatSlide = 0;
   } else if (r.floater) {
     r.floater.time += dt;
     r.t = r.floater.t; // ride along at the height you got onto the foam
