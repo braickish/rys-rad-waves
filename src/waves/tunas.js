@@ -9,12 +9,13 @@ import { createBuiltWave } from './built.js';
 import { RIDE } from './tunas-ride.js';
 
 const wave = createBuiltWave({ id: 'tunas', name: 'Tunas' });
-// (the size: the reef's ride has ~2.4 m breakers; the user: ~6 ft, x0.85 ~2 m, the speeds by sqrt (built.js applyBuilt))
-export const TUNAS_SCALE = 0.85;
+// (the size: the reef's ride has ~2.4 m breakers at the peak; the user, 2026-12-10: an 8 ft face (was ~6 ft, x0.85), so the reef's
+// own size, x1; the speeds by sqrt (built.js applyBuilt))
+export const TUNAS_SCALE = 1;
 // (takeoff: deep, at the peak as the ledge pitches, as Pipe's: rider.js TAKEOFF)
 wave.applyBuilt({ ...RIDE, scale: TUNAS_SCALE, takeoff: 'deep' });
 Object.assign(wave, {
   green: 0, turquoise: 0.5, // (clear South Shore water, the bay's reef flat turquoise)
-  board: 'perf511', // (the performance thruster: a heavy barrel, ~6 ft, not a step-up's size)
+  board: 'perf511', // (the performance thruster: a heavy barrel, 8 ft)
 });
 export default wave;

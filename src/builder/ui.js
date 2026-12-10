@@ -847,7 +847,7 @@ const VIEWS = {
   raglan: { name: 'Raglan', start: () => startRaglan() },
   queens: { name: 'Queens', start: () => startQueens() },
   haleiwa: { name: 'Haleiwa', start: () => startHaleiwa(), scale: 1.085 }, // (the game's Haleiwa, a foot bigger than the reef's ride: waves/haleiwa.js HALEIWA_SCALE)
-  tunas: { name: 'Tunas', start: () => startTunas(), scale: 0.85 }, // (the game's Tunas, ~2 m: waves/tunas.js TUNAS_SCALE)
+  tunas: { name: 'Tunas', start: () => startTunas(), scale: 1 }, // (the game's Tunas, an 8 ft face: waves/tunas.js TUNAS_SCALE)
   hazards: { name: 'Hazards', start: () => startHazards(), scale: 0.7 }, // (the game's Hazards, ~2 m: waves/hazards.js HAZARDS_SCALE)
   pipeline: { name: 'Pipe', start: () => startPipeline(), scale: 2.4 }, // (the game's Pipe, x2.6 the reef's ride: waves/pipe-reef.js PIPE_SCALE)
 };

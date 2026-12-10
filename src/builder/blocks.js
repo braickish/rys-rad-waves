@@ -289,7 +289,7 @@ export const QUEENS = {
 // Tunas (the user, 2026-12-10: a South Shore of Oahu break off Hawaii Kai, a bit toward Diamond Head; "a really heavy ledge wave
 // ... from deep up onto a shallow reef shelf with a really big, heavy barrel initially that runs for a while and then backs off into
 // still a barrel, but a slower shoulder barrel where you can do snaps ..., then ends up tapering off into a shoulder" that closes out
-// in a section; ~150 m; "breaks really far offshore ... a big shallow lagoon area inside"; a right, ~6 ft). Not in the surf guides,
+// in a section; ~150 m; "breaks really far offshore ... a big shallow lagoon area inside"; a right, ~6 ft, then 8 ft). Not in the surf guides,
 // so laid out from the 2013 USACE lidar of Maunalua Bay (research/tunas: tiles 4QFJ2549-3253; frame x' = 1250 - metres offshore,
 // y' = 520 + metres along the shore, + toward Diamond Head (W), a right peeling toward Hawaii Kai (E)): a reef flat ~0.5-1 m deep
 // out to 550-750 m, its edge falling ~1:30 to 10 m 850-1000 m out. Smoothed, the lidar's edge is no ledge (as at Pipeline, the
