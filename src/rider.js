@@ -2502,12 +2502,8 @@ function checkHazards(r, dt) {
   const midFoam = TUNE.foamPush ? 1 - Math.min(1, Math.abs(r.foot)) : 0; // (riding the whitewater from the middle of a longboard: it takes twice as long to catch you)
   const secFoam = sectionGrace(r.xs) ? sectionRules().sectionFoam || 1 : 1; // (a section's whitewater takes longer to catch you)
   if (r.foamTime > TUNE.foamLimit * (1 + midFoam) * secFoam) return wipe(r, 'Caught by the whitewater!');
-  // The whitewater rolling out across the flats knocks you off at once if you
-  // ride into it down there (climbing up into it, nose well up, is a floater
-  // from the flats; just out of a move you're carried through).
-  if (!r.closeout && !through && r.t > TUNE.tBottom - 0.3 && r.foam > 0.5 && !r.floater && !(r.boost > 0) && Math.sin(r.phi) < 0.4 && !sectionGrace(r.xs)) {
-    return wipe(r, 'Caught by the whitewater! (it rolls out across the flats)');
-  }
+  // (no knock-off for riding into the whitewater down on the flats: the user, 2026-12-09, take it out. Sitting in it, foamLimit,
+  // and falling behindLimit back still take you)
   if (!r.closeout && r.xs < -TUNE.behindLimit * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
   if (!WAVE.tube) { r.inBarrel = false; return; }
   // (a built wave's barrel sections, plan step 7: the tube rules only where the shape under you has a tube; ride out of a
