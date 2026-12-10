@@ -1877,17 +1877,29 @@ const _o = [0, 0];
 
 // Surface point at (xs, t), t in [0, NP-1] along the cross-section.
 const _bz = [0, 0, 0], _by = [0, 0, 0], _bt = [0, 0, 0];
+// (paddling in, a deep takeoff's swell coming in, the last spot's shape remembered for the moment, exactly: stepPaddle asks for ~60
+// points a step at one xs, each worked out afresh, phaseAt and controlPoints with the swell's; and resetRider's leadDrift runs the
+// whole paddle-in that way, ~300 ms on Pipe as the wave started, a stall to ~10 fps (the user, 2026-12-09). Keyed by the moment as
+// swellMemo (and the swell on or off), and only before the peak breaks (RIDE.time < 0), not under swellTall's held stage)
+let _sfKey = null; const _sfMap = new Map(); // (xs -> [s, the points]; frameAt asks for xs and 5 cm either side, so a few spots)
+let _cpAt = _cp; // (the points surface reads: _cp, or a remembered spot's)
 export function surface(xs, t, out = [0, 0, 0]) {
-  const s = phaseAt(xs);
-  controlPoints(s, _cp, SCALE, xs);
-  crPoint(_cp, t, _o);
+  let s;
+  if (WAVE.built && RIDE.time < 0 && !WAVE.bar && !_held) {
+    const k = `${RIDE.time}|${RIDE.swell}|${RIDE.seq}|${RIDE.front}|${RIDGE.c}|${RIDGE.at}|${SHAPE.ver}|${SCALE}|${WAVE.id}|${SIZE}`;
+    if (k !== _sfKey) { _sfKey = k; _sfMap.clear(); }
+    let e = _sfMap.get(xs);
+    if (!e) { if (_sfMap.size > 64) _sfMap.clear(); const sp = phaseAt(xs); e = [sp, controlPoints(sp, new Float64Array(NP * 2), SCALE, xs)]; _sfMap.set(xs, e); }
+    s = e[0]; _cpAt = e[1];
+  } else { s = phaseAt(xs); controlPoints(s, _cp, SCALE, xs); _cpAt = _cp; }
+  crPoint(_cpAt, t, _o);
   out[0] = xs; out[1] = _o[1]; out[2] = _o[0];
   // (a face lip's bulge, faceLipBulge: the point pushed out along the face's normal, from the curve either side of it)
   if (WAVE.built && t > 3.5 && t < 14.2) {
     const [D, a] = faceLipBulgeOf(xs, s), K = faceLipBulgeAt(s) * a;
     if (D > 0 && K > 0) {
-      for (let k = 0; k < 3; k++) { crPoint(_cp, t + (k - 1) * 0.02, _o); _bz[k] = _o[0]; _by[k] = _o[1]; _bt[k] = t + (k - 1) * 0.02; }
-      bulgeSlice(_cp, D, _bz, _by, _bt, 3, K);
+      for (let k = 0; k < 3; k++) { crPoint(_cpAt, t + (k - 1) * 0.02, _o); _bz[k] = _o[0]; _by[k] = _o[1]; _bt[k] = t + (k - 1) * 0.02; }
+      bulgeSlice(_cpAt, D, _bz, _by, _bt, 3, K);
       out[1] = _by[1]; out[2] = _bz[1];
     }
   }

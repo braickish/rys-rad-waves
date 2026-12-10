@@ -818,7 +818,9 @@ function startPaddle(r) {
 }
 function leadDrift(to) {
   if (!(RIDE.time < 0) || !TUNE.energy) return 0;
-  const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 120, g = createRider();
+  // (run at 1/20 s steps, not the ride's 1/120: the start moves by under 5 cm, and resetRider took ~300 ms on Pipe as the wave started,
+  // a stall to ~10 fps; the user, 2026-12-09)
+  const save = { ...RIDE }, saveC = { ...RIDGE }, dt = 1 / 20, g = createRider();
   g.xs = -peakWidth(); g.phi = to.phi / 57.3; g.takeoff = true; g.speed = dropInSpeed(true); g.standUp = true; g.events = [];
   g.t = tAtHeight(g.xs, to.height, topOfFace(g.xs)); syncPose(g, frameAt(g.xs, g.t));
   const x0 = g.xs;
