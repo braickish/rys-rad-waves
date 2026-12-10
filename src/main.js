@@ -1689,7 +1689,8 @@ async function main() {
     const speed = v3.len(rider.vel);
     snapSpray = Math.max(0, snapSpray - dt); vSnapSpray = Math.max(0, vSnapSpray - dt);
     // (a vertical snap's fan goes past 1: the shader throws the extra higher and harder)
-    const sprayAmt = (surfing ? Math.min(1, Math.abs(turnSigned) * 0.3 * Math.min(1, speed / 6) + (rider.pumping ? 0.15 : 0) + (snapSpray > 0 ? 0.5 : 0)) + (vSnapSpray > 0 ? 1.5 : 0) : 0) * Math.min(1, WAVE.scale / 1.25); // (less on small waves)
+    const sprayAmt = (surfing ? Math.min(1, Math.abs(turnSigned) * 0.3 * Math.min(1, speed / 6) + (rider.pumping ? 0.15 : 0) + (snapSpray > 0 ? 0.5 : 0)) + (vSnapSpray > 0 ? 1.5 : 0) : 0); // (the board's own: its turn and its speed, not the wave's size. It was x the wave's scale / 1.25,
+    // from when Queens was added: there 0.26x, the longboard's slower turns on top, next to no spray at all (the user, 2026-12-10))
     const side = v3.norm(v3.cross(n, rider.heading));
     const sprayDir = v3.norm(v3.add(v3.mul(side, turnSigned > 0 ? -1 : 1), v3.mul(rider.heading, -0.4)));
     burst = Math.max(0, burst - dt);

@@ -744,7 +744,7 @@ struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) 
   let camDist = length(pp - F.camPos.xyz);
   if (camDist < 2.5) { o.pos = vec4f(0.0, 0.0, 2.0, 1.0); return o; }
   let grow = select(1.0, 1.0 + age * 2.5, p.vel.w == 4.0); // the plume billows out as it goes
-  let size = min(p.extra.y * (0.7 + age * 1.0) * grow * F.misc.x, camDist * 0.06);
+  let size = min(p.extra.y * (0.7 + age * 1.0) * grow * select(F.misc.x, 1.0, p.vel.w == 2.0), camDist * 0.06); // (the rider's spray, kind 2, the board's size whatever the wave's: was x the wave's, 0.3 on Queens)
   let w = pp + (cam[0].xyz * corner.x + cam[1].xyz * corner.y) * size;
   o.pos = F.viewProj * vec4f(w, 1.0);
   o.uv = corner;
