@@ -1106,8 +1106,24 @@ function shapeHeight(xs, st) {
   let lo = Infinity, hi = -Infinity; for (let q = 1; q < NP * 2; q += 2) { lo = Math.min(lo, _hA[q]); hi = Math.max(hi, _hA[q]); }
   return hi - lo;
 }
+// (swellTall and swellWide remembered for the moment, exactly: a surface point asks for them at every t, ~60 times a paddle step at
+// one xs, and the GPU's slices twice each (ballFor, controlPoints), each ~8 shape evaluations; Pipe's paddle-in ran ~55 ms of JS a
+// frame on the user's Mac, 2026-12-09. Keyed by the moment (the ride clock and the ridge, the shapes' version, the scale, the wave),
+// so a step, a new wave, or leadDrift's run and restore can't read a stale one)
+let _swKey = null; const _swTall = new Map(), _swWide = new Map(), _foot0 = new Map(); let _footKey = null;
+function swellMemo() {
+  const k = `${RIDE.time}|${RIDE.seq}|${RIDGE.c}|${SHAPE.ver}|${SCALE}|${WAVE.id}|${SIZE}`;
+  if (k !== _swKey) { _swKey = k; _swTall.clear(); _swWide.clear(); }
+  const fk = `${RIDE.seq}|${SHAPE.ver}|${SCALE}|${WAVE.id}|${SIZE}`;
+  if (fk !== _footKey) { _footKey = fk; _foot0.clear(); }
+}
 function swellTall(xs, s) {
   if (!(WAVE.built && RIDE.swell && RIDE.time < 0) || WAVE.bar || !WAVE.ridges || SHAPES.length < 2) return 1;
+  swellMemo(); const key = xs * 1e6 + s; // (exact: xs and s are both kept below, a Map of keys hit only by equal pairs)
+  const m = _swTall.get(key); if (m && m[0] === xs && m[1] === s) return m[2];
+  const v = swellTall0(xs, s); _swTall.set(key, [xs, s, v]); return v;
+}
+function swellTall0(xs, s) {
   _held = true; let sh; try { sh = phaseRaw(xs); } finally { _held = false; }
   if (!(sh > s + 1e-4)) return 1;
   return Math.min(6, Math.max(1, shapeHeight(xs, sh) / Math.max(0.05, shapeHeight(xs, s))));
@@ -1129,12 +1145,17 @@ const footZ = (xs, st) => { // (the front's length, crest (z 0) out to the foot 
 };
 export const swellWide = (xs, s) => {
   const tall = swellTall(xs, s); if (tall === 1) return 1;
+  const key = xs * 1e6 + s, m = _swWide.get(key); if (m && m[0] === xs && m[1] === s) return m[2];
+  const v = swellWide0(xs, s, tall); _swWide.set(key, [xs, s, v]); return v;
+};
+const swellWide0 = (xs, s, tall) => {
   if (!_swRef || _swRef.seq !== RIDE.seq || _swRef.scale !== SCALE || _swRef.ver !== SHAPE.ver) {
     const H = Math.max(0.5, (WAVE.built?.H || 2) * SIZE), h = H / 0.78;
     _swRef = { seq: RIDE.seq, scale: SCALE, ver: SHAPE.ver, dC: Math.sqrt(9.81 * (h + H)) - Math.sqrt(9.81 * h) };
   }
   // (its front as long as the formed wave's here and what it will lose at dC m/s in the time left, no longer)
-  return Math.max(1, Math.min(tall, (footZ(xs, 0) + _swRef.dC * -RIDE.time) / footZ(xs, s)));
+  let f0 = _foot0.get(xs); if (f0 === undefined) { f0 = footZ(xs, 0); _foot0.set(xs, f0); } // (the formed wave's front: no clock in it)
+  return Math.max(1, Math.min(tall, (f0 + _swRef.dC * -RIDE.time) / footZ(xs, s)));
 };
 // (and never back past the stage where its own shape is a sixth of its height as it throws (swellFloor): the earliest stages
 // are near flat, and stood taller (swellTall, up to 6x) they came to nothing; the swell out the back as tall as the builder says)
