@@ -106,10 +106,9 @@ export default {
     foamContact: 0.25, reboundMinHeight: 0.33, rebound180MinHeight: 0.67,
     floaterHeight: 0.55, floaterMax: 1.2, climbFoamDrag: 0.35,
     // Free floaters (2026-11-18, the user: the floater grabbed the board and steered it): you keep steering, a little speed
-    // (`floaterBoost` m/s, ~2 mph), after `floaterSink` s the foam gives way at `floaterSinkSpeed` m/s, and it ends once
-    // you're `floaterDrop` (fraction of the wave height) below where you got on. Airs landing in the whitewater get
+    // (rider.js floaterGain), and it ends once you're `floaterDrop` (fraction of the wave height) below where you got on. Airs landing in the whitewater get
     // `airLandFoamGrace` s before the foam can slow or catch you.
-    floaterSteer: true, floaterSink: 0.6, floaterSinkSpeed: 1.2, floaterDrop: 0.15, airLandFoamGrace: 1.5,
+    floaterSteer: true, floaterDrop: 0.15, airLandFoamGrace: 1.5,
     airLandSpin: 1.1, // airs land up to ~63 deg off a whole half-turn (rider default 0.9, ~52 deg; the user, 2026-11-18: slightly easier to land)
     airs: true, floaters: true, rebounds: true, airSpeed: 9.39, airSpeedCurl: 8.49, // (airs from 19 mph at the curl's edge, easing up to 21 mph by airCurlZone out; was
     // 24 on the open face and ~13 near the curl. The user, 2026-11-18; see airSpeedAt in rider.js for the physics.)

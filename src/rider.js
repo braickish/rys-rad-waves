@@ -397,6 +397,8 @@ function tByDist(xs, t, d, P, ptl, cap) {
 // behind the curl the flats "knocked you off" out to ~21 m from the wave, the drawn whitewater's toe at ~11 m (the user,
 // 2026-12-09: "tighter tolerance on haleiwa when in flats by whitewater"; Raglan the same, Pipe's and Queens' later in phase).
 const FOAM_TOE = 14;
+// A free floater's turning, x the usual rate (the user, 2026-12-09: "turning dampened a bit while you're in a floater").
+const FLOAT_TURN = 0.7;
 export function foamAt(xs, t) {
   const f = WAVE.foam(phaseAt(xs), t, xs);
   return t > FOAM_TOE ? f * (1 - sstep(FOAM_TOE, FOAM_TOE + 0.4, t)) : f;
@@ -1437,6 +1439,7 @@ function stepSurf(r, input, dt) {
   // In the pocket, tail turns are slower still (Queens `pocketTurn`, the user, 2026-11-18), more so toward the wall
   // (`pocketWallTurn` on top), fading out with the pocket's power toward the shoulder and the whitewater.
   if (swing && T.pocketTurn) rate *= 1 - Math.max(0, -r.foot) * pk * (T.pocketTurn + (r.pivotUp ? T.pocketWallTurn || 0 : 0));
+  if (r.floater && T.floaterSteer) rate *= FLOAT_TURN; // (on the foam the fins hold less: turns a little slower)
   let d = 0;
   if (steer) d = steer * rate * dt;
   else if (input.aim && (input.aim[0] || input.aim[1])) {
@@ -1880,7 +1883,7 @@ function stepSurf(r, input, dt) {
     // (no `postMoveDrop` here: off a move the drop is real gravity, the wave giving it back; the arcade model's "no drop
     // speed off a move until mid-face" held you on the lip after snaps and re-entries, the user, 2026-11-21)
     if (net < 0) gDv = -net * gSlope * dropDrag * dt;
-    else if (!(r.floater && T.floaterSteer)) gDv = -net * gSlope * dt;
+    else gDv = -net * gSlope * dt;
     if (hold < 0) gDv += -hold * gLocal * dropDrag * (r.tube ? 1 : crestFade(r, height)) * dt; // (... and like the pocket's pace it fades over the top of the face: up there the wave stops working for you, crestFade)
   } else if (T.physPocket?.gravity) {
     // (`physPocket.gravity`: real gravity on the slope under the board, both ways: g sin(face angle) x how much you point
@@ -1888,9 +1891,9 @@ function stepSurf(r, input, dt) {
     // off a move the drop still pays only `postMoveDrop` until you're back below mid-face)
     const gSlope = 9.81 * Math.sqrt(Math.max(0, 1 - f.n[1] * f.n[1])); // g sin(theta), theta from the face's normal
     if (sinp < 0) r.speed += -sinp * gSlope * dropDrag * (r.postMove ? T.postMoveDrop ?? 1 : 1) * dt;
-    else if (!(r.floater && T.floaterSteer)) r.speed -= sinp * gSlope * dt;
+    else r.speed -= sinp * gSlope * dt;
   } else if (sinp < 0) r.speed += -sinp * T.drop * dropBoost * dropSteep * dropDrag * (r.postMove ? T.postMoveDrop ?? 1 : 1) * dt;
-  else if (!(r.floater && T.floaterSteer)) r.speed += -sinp * T.climb * steep * dt; // (floating on top of the foam you aren't climbing: no climb drag)
+  else r.speed += -sinp * T.climb * steep * dt;
   // In the barrel, the wave drives you: trimming flat or pointing down the
   // line picks up extra speed (fading out as you point up the face)
   // (it only tops you up to just faster than the wave, not beyond)
@@ -2025,13 +2028,13 @@ function stepSurf(r, input, dt) {
   const downFromLip = (rate, exit = T.lipExit) => (r.rideDir >= 0
     ? { dir: -1, target: -exit, rate }
     : { dir: 1, target: -(Math.PI - exit), rate });
-  const FLOAT_LEVEL = 3;
   if (r.floater && T.floaterSteer) {
-    // Free floater (`floaterSteer`, Raglan; 2026-11-18, the user: the old one grabbed the board and steered it): you
-    // keep steering the whole time and get a little speed (`floaterGain`, eased in), with no foam drag while you
-    // float. You can't climb above where you got on, but steer down and you come down off the foam straight away;
-    // after `floaterSink` s the foam gives way and you sink gently (the board isn't turned for you). It ends once
-    // you're clear of the foam, down off it, or turned back toward it; then the usual rules (a moment's grace).
+    // Free floater (`floaterSteer`; the user, 2026-11-18: the old one grabbed the board and steered it; 2026-12-09: "just have the
+    // floater gain a bit of extra speed, but not do anything in locking the direction or position or in turning the board", the
+    // turning damped a little, FLOAT_TURN): you ride as ever, gravity and all, with a little speed (`floaterGain`, eased in)
+    // and no foam drag while you float. It ends once you're clear of the foam, down off it, or turned back toward it; then
+    // the usual rules (a moment's grace). (It held you at the height you got on, then sank you `floaterSink` s on: from the
+    // flats, pointed up the face, the board sat still.)
     const fl = r.floater;
     fl.time += dt;
     if (fl.bank === undefined) {
@@ -2040,19 +2043,6 @@ function stepSurf(r, input, dt) {
     }
     const add = fl.bank * (1 - Math.exp(-dt / 0.25));
     r.speed += Math.min(add, r.driveCap * dt) * overK; fl.bank -= add; // (within the turn drive's limits: `floaterGain`)
-    // (no higher than where you got onto the foam; pushing up into it, the foam turns your nose along its top, FLOAT_LEVEL rad/s at
-    // full push: the climb goes into sliding along it. The user, 2026-12-09: riding up from the flats into the whitewater the
-    // floater "just pauses the board in a fixed position": held at that height still pointed ~50 deg up the face, only the
-    // little of your speed along the wave moved you, ~1.8 m/s of 3. You still steer; steer down and you come off as before)
-    if (r.t < fl.t) {
-      r.t = fl.t;
-      const sp = Math.sin(r.phi);
-      if (sp > 0) r.phi += clampTurn(wrap((Math.cos(r.phi) >= 0 ? 0 : Math.PI) - r.phi), FLOAT_LEVEL * sstep(0, 0.4, sp) * dt);
-    }
-    if (fl.time > T.floaterSink) {
-      const fs = frameAt(r.xs, r.t);
-      r.t += (T.floaterSinkSpeed * Math.min(1, (fl.time - T.floaterSink) / 0.3) * dt) / Math.max(0.3, Math.hypot(fs.Pt[1], fs.Pt[2]));
-    }
     const cleared = !r.closeout && r.xs > T.curlZone[0] + 0.3 && foamAt(r.xs, top + 0.6) < 0.2;
     const down = waveHeightFrac(frameAt(r.xs, r.t).P[1]) < fl.h0 - T.floaterDrop;
     const back = Math.cos(r.phi) < -0.3;
