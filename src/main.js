@@ -574,6 +574,7 @@ try { best = Number(localStorage.getItem('rys-rad-waves-best')) || 0; } catch {}
 let spitLevel = 0, spitXs = 0; // (the barrel's spit, wave.js spitNow: a blast out of the mouth as a heavy barrel collapses toward it; renderer F.fx)
 let burst = 0, burstAmt = 1, msgTimer = 0, rideTime = 0, lastEndText = '', playT = 0, noticeTimer = 0, secSaid = -Infinity, secAhead = null, secPan = 0; // (playT: s since the ride started, the controls hint shows for HINT_S; noticeTimer: a section notice's time left)
 const CAM_PAN = params.has('campan');
+const CAM_MIN_K = 0.65; // (the riding camera's closest, as on Raglan-sized waves: the surfer's size sets it, not the wave's)
 const HINT_S = 5, NOTICE_S = 2.5, SEC_PAN = 4.5, SEC_PAN_PORTRAIT = 1.5, SEC_SWING = 0.2, SEC_SWING_PORTRAIT = 0.6; // (less of a pan since the user, 2026-11-30: it swung too far to the shoulder (and on a laptop too: SEC_SWING 0.35 -> 0.2, same day); a phone held upright looks only SEC_PAN_PORTRAIT further, its narrow view put the surfer at the edge. With a section coming the camera swings SEC_SWING rad (SEC_SWING_PORTRAIT on a phone held upright, whose narrow view needs to look more along the line to show the shoulder) round behind the surfer and looks SEC_PAN m further down the line)
 // A notice at the bottom (the user, 2026-11-29: what's coming, a section, down where the controls hint was).
 function notice(text, sub = '') { $('notice').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); noticeTimer = NOTICE_S; } // (burstAmt: how big the splash is, 1 = a wipeout's)
@@ -1286,7 +1287,10 @@ function updateCamera(dt) {
     // user: it was 25% closer, and you lost the view of the shoulder).
     const portrait = aspectNow < 1;
     const near = portrait ? 1.3 : 1;
-    const g = WAVE.camK || WAVE.sizeK || 1; // (further out for a bigger wave: ?size) (camK: a built wave's camera as its hand-built one had it: Queens)
+    // (further out for a bigger wave: ?size) (camK: a built wave's camera as its hand-built one had it: Queens) But never closer than
+    // CAM_MIN_K: the surfer doesn't shrink with the wave, and on a small one (Hazards, ~1.4 m breakers, sizeK 0.4: 5.8 m off) the
+    // frame was all surfer (the user, 2026-12-10: "overly zoomed in"). 0.65, ~9.5 m off: the closest any other wave's camera sat.
+    const g = Math.max(CAM_MIN_K, WAVE.camK || WAVE.sizeK || 1);
     // (a section coming up, wave.js sectionAhead: the camera slides down the line and looks further ahead, so you see more
     // of the shoulder it's on; the user, 2026-11-29)
     // It swings round behind the surfer, still out on the flats (the user, 2026-11-29: sliding sideways lost the surfer off
