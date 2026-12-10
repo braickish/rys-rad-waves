@@ -108,7 +108,7 @@ const RIDER_TUNE = {
   // within `overCurlRange` x Raglan's), not a fixed crawl: Raglan ~14 mph, Queens ~11, Pipe ~19 (the user, 2026-11-26:
   // lessen how quickly speed drops off in the whitewater). It only ever slows you (on the flats the cruise is lower and
   // stays). And it pulls more gently than the rest of the wave bleeds: `foamBleedK` x `bleed`. Replaces per-wave `vFoam`.
-  foamOfCurl: 0.55, foamBleedK: 1.0, // (the user, 2026-12-09: "increase drag in whitewater even more": its pace was 0.75 x the curl, its pull half the bleed since 2026-11-26)
+  foamOfCurl: 0.75, foamBleedK: 0.5,
   turnWindow: 0.08, // steering this recently when you reach the lip = a turn off the top; otherwise an air
   lipExit: 1.2, // moves off the lip point you this far below the line (rad, ~70 deg)
   foamExit: 0.6, // ... but out of the whitewater, shallower (down and forward, ~35 deg) // speed gained per radian of carving up near the top of the pocket (m/s)
@@ -1830,14 +1830,12 @@ function stepSurf(r, input, dt) {
   let foamW = 0; // (how much the whitewater has you: its speed, and its gentler pull, `foamBleedK`)
   r.faceLip = 0; // (set below when it's worked out: a rebound or a floater left the last one standing, 35 m behind the curl)
   if (r.boost > 0) { /* just rebounded: the foam can't slow you for a moment */ }
-  else if (r.floater && !T.floaterSteer) target = Math.max(target, r.speed); // floating holds your speed (a free floater: the whitewater's drag as ever, the user, 2026-12-09)
+  else if (r.floater) target = Math.max(target, r.speed); // floating holds your speed
   else {
     // (the whitewater's pace, from the curl's; on a longboard from the middle it pushes you along: `foamPush`, a board's)
     const vF = T.foamOfCurl * clamp(r.curlS ?? PEEL_SPEED, T.overCurlRange[0] * T.curlRef, T.overCurlRange[1] * T.curlRef);
     const vFm = vF + (Math.max(T.foamPush ?? vF, vF) - vF) * mid;
-    // (riding on top of it, a free floater, the whitewater has you fully, however young it is: the user, 2026-12-09; otherwise water that broke
-    // under foamAge[0] s ago moves with the wave and doesn't slow you)
-    foamW = (r.floater && T.floaterSteer ? 1 : foam * sstep(T.foamAge[0], T.foamAge[1], brokeAgo(r.xs))) * (climbingFoam(r) && !r.floater ? T.climbFoamDrag : 1); // climbing up the whitewater drags less (not riding on top of it, a floater)
+    foamW = foam * sstep(T.foamAge[0], T.foamAge[1], brokeAgo(r.xs)) * (climbingFoam(r) ? T.climbFoamDrag : 1); // climbing up the whitewater drags less
     target += (Math.min(vFm, target) - target) * foamW;
     // (a face lip breaking out across the face where you're riding, wave.js faceLipAt: a check, the whitewater's pull for the
     // moment you're in its band (the top `fl` of the face), never one that takes you)
@@ -2033,9 +2031,8 @@ function stepSurf(r, input, dt) {
   if (r.floater && T.floaterSteer) {
     // Free floater (`floaterSteer`; the user, 2026-11-18: the old one grabbed the board and steered it; 2026-12-09: "just have the
     // floater gain a bit of extra speed, but not do anything in locking the direction or position or in turning the board", the
-    // turning damped a little, FLOAT_TURN; then "add some more friction within the whitewater": its drag as ever, and no
-    // grace from it after): you ride as ever, gravity and the whitewater's drag and all, with a little speed (`floaterGain`,
-    // eased in). It ends once you're clear of the foam, down off it, or turned back toward it; then
+    // turning damped a little, FLOAT_TURN): you ride as ever, gravity and all, with a little speed (`floaterGain`, eased in)
+    // and no foam drag while you float. It ends once you're clear of the foam, down off it, or turned back toward it; then
     // the usual rules (a moment's grace). (It held you at the height you got on, then sank you `floaterSink` s on: from the
     // flats, pointed up the face, the board sat still.)
     const fl = r.floater;
@@ -2051,7 +2048,8 @@ function stepSurf(r, input, dt) {
     const back = Math.cos(r.phi) < -0.3;
     if (cleared || down || back || fl.time > T.floaterMax) {
       r.floater = null;
-      r.floatCool = 0.6; // (not straight back onto the foam for a moment; no grace after it from the foam's drag: the user, 2026-12-09)
+      r.floatCool = 0.6; // (not straight back onto the foam for a moment)
+      r.boost = Math.max(r.boost || 0, back ? 0 : 0.8); // the foam can't slow you while you come off it (gone once you're clear)
     }
   } else if (r.floater) {
     r.floater.time += dt;
