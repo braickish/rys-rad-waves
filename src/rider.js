@@ -1402,12 +1402,32 @@ function stepSurf(r, input, dt) {
   // way and it's an ordinary turn again)
   r.carveArc = r.bottomCarve || (!!r.carveArc && wantsTurn && r.turnHeld > 0 && (r.inDir === 2 || r.inDir === r.turnDir));
   const hard = r.bottomCarve ? 1 : r.hard;
+  // One control, from the surfer's point of view: Left (or Up) turns the
+  // board to the surfer's left, Right (or Down) to their right. Riding right
+  // along the wave, the surfer's left is up the face. Nothing depends on
+  // which way you're riding, so it can never flip.
+  const steer = clamp((input.turn || 0) + (input.tilt || 0), -1, 1);
+  if (steer) { r.lastTurnInput = r.time; r.lastTurnInputDir = Math.sign(steer); } // (you asking to turn, whether or not the board can yet: the lip's turn-or-air check, `turnWindow`)
+  // Toward the wall of the wave or away, decided once when a turn starts and kept until you let go (2026-11-18, the
+  // user): toward the wall = the swing's first ~25 deg takes the nose further up the face (from straight down
+  // either way is toward the wall, from straight up either way away). It used to be re-decided every frame from the
+  // nose's heading, so one turn switched halfway. On waves with `wallTurn` a turn from the tail toward the wall is
+  // that much slower, wherever she is on the wave (on top of the pivot settings by direction); from the middle and
+  // the nose turns are the same both ways.
+  const swing = steer ? Math.sign(steer) : input.aim && (input.aim[0] || input.aim[1]) ? Math.sign(wrap(Math.atan2(input.aim[1], input.aim[0]) - r.phi)) : 0;
+  if (!swing) r.pivotDir = 0;
+  else if (swing !== r.pivotDir) { r.pivotDir = swing; r.pivotUp = Math.sin(r.phi + swing * 0.44) > Math.sin(r.phi); }
   // (shortboard feet: back = sharper, forward = more rail to rail)
   const sBack = Math.max(0, -r.shuf), sFwd = Math.max(0, r.shuf);
   const shufR = 1 + (T.backRadius - 1) * sBack + (T.fwdRadius - 1) * sFwd, shufT = 1 + (T.backTurn - 1) * sBack + (T.fwdTurn - 1) * sFwd;
   // (`steepTurn`, the longboard, boards.js: its arc a little wider on a gentler face, tighter on a steeper one, by the same
   // sqrt(sin face / sin steepRef) the turn's drive uses, within 0.85-1.25 of its radius)
   const steepR = T.steepTurn && r.steepS ? clamp(Math.sqrt(Math.sin(T.steepRef * Math.PI / 180) / Math.max(0.05, Math.sin(r.steepS * Math.PI / 180))), 0.85, 1.25) : 1;
+  // (a longboard's tail, turning back toward the face low on it, `tailUpDrive` (the user, 2026-12-10: a bottom turn off the tail
+  // back toward the face should build a bit more speed, a sharper arc): weighting the fins, its rail share drives more, and it
+  // isn't slowed as the tail's turns toward the wall are (wallTurn, pocketWallTurn, which still hold higher up the face): its
+  // pivot share swings it round tighter than a carve from the middle. By how far back you stand and how low on the face you are)
+  const tailUp = T.tailUpDrive && swing && r.pivotUp ? Math.max(0, -r.foot) * low : 0;
   const radius = (T.rTop + (T.rBottom - T.rTop) * low) * (r.carveArc ? T.bottomCarveRadius : 1 - (1 - T.hardRadius) * hard) * shufR * steepR;
   const rateCap = T.turn * (1 + (T.hardRate - 1) * hard) * shufT;
   let rate = tubeTurnK(r, T) * (1 - (T.noseTurnDamp || 0) * r.nose) * clamp(r.speed / radius, T.minTurn, rateCap); // (damped in the barrel: subtler turns the deeper you are)
@@ -1431,25 +1451,11 @@ function stepSurf(r, input, dt) {
   // direction while the nose is near vertical (e.g. coming off a snap).
   if (Math.cos(r.phi) > 0.3) r.rideDir = 1;
   else if (Math.cos(r.phi) < -0.3) r.rideDir = -1;
-  // One control, from the surfer's point of view: Left (or Up) turns the
-  // board to the surfer's left, Right (or Down) to their right. Riding right
-  // along the wave, the surfer's left is up the face. Nothing depends on
-  // which way you're riding, so it can never flip.
-  const steer = clamp((input.turn || 0) + (input.tilt || 0), -1, 1);
-  if (steer) { r.lastTurnInput = r.time; r.lastTurnInputDir = Math.sign(steer); } // (you asking to turn, whether or not the board can yet: the lip's turn-or-air check, `turnWindow`)
-  // Toward the wall of the wave or away, decided once when a turn starts and kept until you let go (2026-11-18, the
-  // user): toward the wall = the swing's first ~25 deg takes the nose further up the face (from straight down
-  // either way is toward the wall, from straight up either way away). It used to be re-decided every frame from the
-  // nose's heading, so one turn switched halfway. On waves with `wallTurn` a turn from the tail toward the wall is
-  // that much slower, wherever she is on the wave (on top of the pivot settings by direction); from the middle and
-  // the nose turns are the same both ways.
-  const swing = steer ? Math.sign(steer) : input.aim && (input.aim[0] || input.aim[1]) ? Math.sign(wrap(Math.atan2(input.aim[1], input.aim[0]) - r.phi)) : 0;
-  if (!swing) r.pivotDir = 0;
-  else if (swing !== r.pivotDir) { r.pivotDir = swing; r.pivotUp = Math.sin(r.phi + swing * 0.44) > Math.sin(r.phi); }
-  if (swing && r.pivotUp && T.wallTurn) rate *= 1 - (1 - T.wallTurn) * Math.max(0, -r.foot); // (tail turns only)
+  const wallK = Math.max(0, -r.foot) * (T.tailUpDrive ? 1 - low : 1); // (tail turns only; low on the face a tail turn toward it is `tailUpDrive`'s instead)
+  if (swing && r.pivotUp && T.wallTurn) rate *= 1 - (1 - T.wallTurn) * wallK;
   // In the pocket, tail turns are slower still (Queens `pocketTurn`, the user, 2026-11-18), more so toward the wall
   // (`pocketWallTurn` on top), fading out with the pocket's power toward the shoulder and the whitewater.
-  if (swing && T.pocketTurn) rate *= 1 - Math.max(0, -r.foot) * pk * (T.pocketTurn + (r.pivotUp ? T.pocketWallTurn || 0 : 0));
+  if (swing && T.pocketTurn) rate *= 1 - pk * (Math.max(0, -r.foot) * T.pocketTurn + (r.pivotUp ? wallK * (T.pocketWallTurn || 0) : 0));
   if (r.floater && T.floaterSteer) rate *= FLOAT_TURN; // (on the foam the fins hold less: turns a little slower)
   let d = 0;
   if (steer) d = steer * rate * dt;
@@ -1756,7 +1762,7 @@ function stepSurf(r, input, dt) {
   const driveLow = (1 - sstep(0.35, 0.9, height)) * (1 - sstep(0, 1, r.flatsOut || 0)); // starts higher up the face, and fades out across the flats (none at their edge: no slope to turn into speed)
   const high = sstep(0.55, 0.95, height);
   // (Only your own carving drives you, not the quick assisted pivots.)
-  const pivotK = (1 - (r.pivot || 0) * (1 - ((r.pivotUp ? T.pivotDriveUp : null) ?? T.pivotDriveK ?? 0))) // (a fin pivot isn't on the rail: only `pivotDriveK` of a carve's drive, `pivotDriveUp` turning toward the lip)
+  const pivotK = ((1 - (r.pivot || 0)) * (1 + ((T.tailUpDrive ?? 1) - 1) * tailUp) + (r.pivot || 0) * ((r.pivotUp ? T.pivotDriveUp : null) ?? T.pivotDriveK ?? 0)) // (a fin pivot isn't on the rail: only `pivotDriveK` of a carve's drive, `pivotDriveUp` turning toward the lip; the rail share off the tail low toward the face `tailUpDrive`)
     * (1 - (r.skid || 0) * (1 - (T.skidDriveK ?? 1))); // (energy pocket: a shortboard's skid share, above)
   const carveDrive = (r.bottomCarve ? T.bottomCarveDrive : 1 + 0.35 * hard) * pivotK;
   // Turn drive goes into a buffer that releases smoothly, so speed builds

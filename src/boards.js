@@ -27,7 +27,9 @@ const SPEED_KEYS = ['vPocket', 'vLow', 'softMax', 'maxSpeed', 'minSpeed', 'foamP
 // (the arc: 2.6 m up near the top, 4.6 m low on the face, against the shortboard's 1.3 / 4.8 and the old longboard's 1.0 / 3.0 under
 // a 2.4 rad/s cap; the cap now 2.2 rad/s. The tail's pivot 20% slower with it, 3.2 -> 2.6 rad/s. On Queens against before, held
 // 0.8 s from the middle: up the face 115 -> ~100 deg, down it 115 -> ~82; from the tail ~25% less)
-export const LONGBOARD_TURN = { rTop: 2.6, rBottom: 4.6, turn: 2.2, steepTurn: true, pivotRate: 2.6 };
+// (off the tail low on the face turning back toward it, the bottom turn: not slowed as the tail's turns toward the wall are, and
+// its rail share's drive x `tailUpDrive`; rider.js, the user, 2026-12-10)
+export const LONGBOARD_TURN = { rTop: 2.6, rBottom: 4.6, turn: 2.2, steepTurn: true, pivotRate: 2.6, tailUpDrive: 1.5 };
 export const LONGBOARD_PROPS = { board: 'longboard', noseride: true, walkKeys: true, dropknee: true, shuffle: false, moveNames: hand.moveNames };
 // (a shortboard on a longboard's wave: Raglan's feet, shuffling back / middle / forward)
 export const SHORTBOARD_PROPS = { noseride: false, walkKeys: true, dropknee: false, shuffle: true, moveNames: undefined };
