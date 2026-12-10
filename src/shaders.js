@@ -215,7 +215,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   // ~30 cm with no white on them, a bump with an edge running out from the curl; on Haleiwa right where a barrel turns into a
   // section, whose lumps start almost at once (the user, 2026-12-01))
   let tcl = f32(max(j, 1u) - 1u) * 15.0 / f32(W.cols - 3u);
-  let apronV = 1.0 - smoothstep(0.8, 1.4, sl.y) * smoothstep(12.3, 14.2, tcl);
+  let apronV = (1.0 - smoothstep(0.8, 1.4, sl.y) * smoothstep(12.3, 14.2, tcl)) * (1.0 - smoothstep(14.2, 14.5, tcl)); // (and none past the toe at any stage: the fragment shader's apron)
   let broken = lumpK * smoothstep(0.3, 0.8, foam) * apronV;
   let sz = select(1.0, sl.w, sl.w > 0.0);
   let lq = vec2f((sl.x + F.flow.x) * 0.35, p.z * 0.45 - F.camPos.w * 0.9);
@@ -411,7 +411,10 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   // (the apron, from the curl on: thinning past the bore's foam apron (t 12.5) to nothing by the toe (t 14.2), not painted
   // on across the open flats in front of the wave: there it ended in a long straight edge right at the curl, jutting out
   // toward the camera when you fell behind; the user, 2026-11-23. Ragged by the foam's own noise.)
-  let apron = 1.0 - smoothstep(0.8, 1.4, phase) * smoothstep(12.3 + 0.6 * fn1, 14.2, tcol);
+  // (and past the toe (t 14.2) none at any stage, as the physics' foam (rider.js FOAM_TOE): just ahead of the curl (phase under 1.4)
+  // the table's foam ran on out across the flats; there only for a moment as the curl passed, but where it stops at the end of a
+  // ride (Pipe's closeout) a white strip lay out across the flats toward the beach, lumped up off them; the user, 2026-12-09)
+  let apron = (1.0 - smoothstep(0.8, 1.4, phase) * smoothstep(12.3 + 0.6 * fn1, 14.2, tcol)) * (1.0 - smoothstep(14.2, 14.5, tcol));
   let fA = foamAmt * apron;
   // (opaque white while it's young, like real whitewater (the user, 2026-11-30: the broken part was see-through, the water's blue
   // showing through 30% wherever the noise ran low); holes and streaks open up only as it ages, and even the oldest stays mostly
