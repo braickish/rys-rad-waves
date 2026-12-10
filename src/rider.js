@@ -2047,7 +2047,10 @@ function stepSurf(r, input, dt) {
     const rb = r.rebound; rb.time += dt;
     const phi0 = wrap(r.phi - playerD); // (your line before your steering this step: the push and the steering, below, have it)
     let va = r.speed * Math.cos(phi0), vu = r.speed * Math.sin(phi0);
-    if (playerD) vu += (Math.sign(playerD) === rb.turn ? 1 : -1) * rb.vert * Math.abs(playerD) * Math.max(Math.hypot(va, vu), T.reboundBack * rb.s0);
+    // (your turn as you hit it carries on through the rebound if you let go, at the rate you were turning: the user, 2026-12-09,
+    // turning down into it and letting go, the push alone took you back up the face; turning the other way counts against it)
+    const dEff = playerD || rb.turn * rb.rate * dt;
+    vu += (Math.sign(dEff) === rb.turn ? 1 : -1) * rb.vert * Math.abs(dEff) * Math.max(Math.hypot(va, vu), T.reboundBack * rb.s0);
     if (va < rb.to) va = Math.min(rb.to, va + rb.push * dt);
     // ... and the board turns no tighter than the tightest carve (`rTop`; the user, 2026-12-09: straight at it, the board
     // flipped round as your speed passed through nothing), at the rebound's own pace at least (`reboundBack` of what you hit
@@ -2056,7 +2059,13 @@ function stepSurf(r, input, dt) {
     r.speed = Math.min(Math.hypot(va, vu), Math.max(r.speed, rb.s0)); // (the rebound itself never adds speed)
     if (r.speed > 1e-3) r.phi = Math.atan2(vu, va);
     const turnMax = Math.max(r.speed, T.reboundBack * rb.s0) / T.rTop * dt;
-    rb.nose = wrap(nose + clamp(wrap(r.phi - nose), -turnMax, turnMax));
+    // (the board comes round the way you're turning, rb.turn, not the shorter way, until it has caught your line: from up toward
+    // the whitewater, turning down, the shorter way to your new line swung the nose up over the top first; once it has caught
+    // it, it follows it the short way)
+    let dn = wrap(r.phi - nose);
+    if (Math.abs(dn) > 0.35) rb.apart = true; else if (rb.apart && Math.abs(dn) < 0.05) rb.met = true;
+    if (!rb.met && Math.sign(dn) !== rb.turn) dn += 2 * Math.PI * rb.turn;
+    rb.nose = wrap(nose + clamp(dn, -turnMax, turnMax));
     r.slip = wrap(r.phi - rb.nose);
     if ((va >= rb.to - 1e-6 && Math.abs(r.slip) < 0.05) || rb.time > 1.5) r.rebound = null;
   }
@@ -2349,7 +2358,7 @@ function stepSurf(r, input, dt) {
     const left = r.turnDir > 0 || hNow < T.rebound180MinHeight;
     const va0 = Math.min(0, r.speed * cosp); // (your speed along the wave, toward the whitewater: < 0)
     if (left) r.rebound = { time: 0, to: -va0 * T.reboundBack, push: -va0 * (1 + T.reboundBack) / T.reboundTime, s0: r.speed,
-      turn: r.turnDir, vert: r.turnDir * cosp < 0 ? -1 : 1 }; // (turning nose-down, vert -1, or nose-up)
+      turn: r.turnDir, vert: r.turnDir * cosp < 0 ? -1 : 1, rate: Math.max(r.turnRate || 0, T.minTurn) }; // (turning nose-down, vert -1, or nose-up)
     else { r.assist = { dir: -1, target: -0.6, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop }; lockInput(r); }
     r.boost = 1.0; // the foam can't slow you until you've cleared it (up to 1s); no speed kick
     r.foamTime = 0;
