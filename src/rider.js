@@ -108,7 +108,7 @@ const RIDER_TUNE = {
   // within `overCurlRange` x Raglan's), not a fixed crawl: Raglan ~14 mph, Queens ~11, Pipe ~19 (the user, 2026-11-26:
   // lessen how quickly speed drops off in the whitewater). It only ever slows you (on the flats the cruise is lower and
   // stays). And it pulls more gently than the rest of the wave bleeds: `foamBleedK` x `bleed`. Replaces per-wave `vFoam`.
-  foamOfCurl: 0.75, foamBleedK: 0.5,
+  foamOfCurl: 0.55, foamBleedK: 1.0, // (the user, 2026-12-09: "increase drag in whitewater even more": its pace was 0.75 x the curl, its pull half the bleed since 2026-11-26)
   turnWindow: 0.08, // steering this recently when you reach the lip = a turn off the top; otherwise an air
   lipExit: 1.2, // moves off the lip point you this far below the line (rad, ~70 deg)
   foamExit: 0.6, // ... but out of the whitewater, shallower (down and forward, ~35 deg) // speed gained per radian of carving up near the top of the pocket (m/s)
@@ -1835,7 +1835,9 @@ function stepSurf(r, input, dt) {
     // (the whitewater's pace, from the curl's; on a longboard from the middle it pushes you along: `foamPush`, a board's)
     const vF = T.foamOfCurl * clamp(r.curlS ?? PEEL_SPEED, T.overCurlRange[0] * T.curlRef, T.overCurlRange[1] * T.curlRef);
     const vFm = vF + (Math.max(T.foamPush ?? vF, vF) - vF) * mid;
-    foamW = foam * sstep(T.foamAge[0], T.foamAge[1], brokeAgo(r.xs)) * (climbingFoam(r) ? T.climbFoamDrag : 1); // climbing up the whitewater drags less
+    // (riding on top of it, a free floater, the whitewater has you fully, however young it is: the user, 2026-12-09; otherwise water that broke
+    // under foamAge[0] s ago moves with the wave and doesn't slow you)
+    foamW = (r.floater && T.floaterSteer ? 1 : foam * sstep(T.foamAge[0], T.foamAge[1], brokeAgo(r.xs))) * (climbingFoam(r) && !r.floater ? T.climbFoamDrag : 1); // climbing up the whitewater drags less (not riding on top of it, a floater)
     target += (Math.min(vFm, target) - target) * foamW;
     // (a face lip breaking out across the face where you're riding, wave.js faceLipAt: a check, the whitewater's pull for the
     // moment you're in its band (the top `fl` of the face), never one that takes you)
