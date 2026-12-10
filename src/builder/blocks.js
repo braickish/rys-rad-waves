@@ -286,6 +286,33 @@ export const QUEENS = {
   peak: { x: 910, y: 600, depth: 0.8, slope: '1:10', right: { angle: 60, length: 280, slope: '1:18' }, left: { angle: 60, length: 100, slope: '1:10' } },
   extra: [{ type: 'pinnacle', x: 1010, y: 420, depth: 0.6 }], // (a bommie on the inside reef, toward the wall)
 };
+// Tunas (the user, 2026-12-10: a South Shore of Oahu break off Hawaii Kai, a bit toward Diamond Head; "a really heavy ledge wave
+// ... from deep up onto a shallow reef shelf with a really big, heavy barrel initially that runs for a while and then backs off into
+// still a barrel, but a slower shoulder barrel where you can do snaps ..., then ends up tapering off into a shoulder" that closes out
+// in a section; ~150 m; "breaks really far offshore ... a big shallow lagoon area inside"; a right, ~6 ft). Not in the surf guides,
+// so laid out from the 2013 USACE lidar of Maunalua Bay (research/tunas: tiles 4QFJ2549-3253; frame x' = 1250 - metres offshore,
+// y' = 520 + metres along the shore, + toward Diamond Head (W), a right peeling toward Hawaii Kai (E)): a reef flat ~0.5-1 m deep
+// out to 550-750 m, its edge falling ~1:30 to 10 m 850-1000 m out. Smoothed, the lidar's edge is no ledge (as at Pipeline, the
+// ledge isn't in it), so blocks on its layout, tuned by a search (research/tunas search.mjs) for the user's description: the coast
+// a lagoon (its face only 1.2 m deep, out to 650 m, then deep water off it, reef.js coastDepth's faceDepth); a peak 150 m past the
+// lagoon's edge, 800 m out (a 1:1 ledge of a peak); a Ledge off it to the right, 45 deg, 1.5x (the heavy barrel: deep water up onto
+// the shelf); an Arm on from the ledge's end, 60 deg, 150 m, 1:18 (the slower barrel and the shoulder). On 1.5 m 15 s from the S
+// (10 deg toward the SW): a ~150 m right, barrelling hard (~19 mph) for ~70 m, a slower barrel (~16 mph) to ~110 m, then the
+// shoulder tapering into a closing section; ~2.3 m breakers; a short (~20 m) left. Holds at 1.3-1.8 m, 14-16 s, 0-20 deg.
+export const TUNAS = {
+  coast: { face: 650 / 1.2, faceDepth: 1.2, deep: true },
+  swell: { H: 1.5, T: 15, dir: 10 },
+  peak: { x: 450, y: 620, depth: 1, slope: '1:1' },
+  ledge: { angle: 45, depth: 0.5, size: 1.5 },
+  arm: { angle: 60, length: 150, slope: '1:18', depth: 1.4 },
+};
+export function tunasPreset(P = TUNAS) {
+  const k = P.peak, L = P.ledge, r = L.angle * Math.PI / 180, len = 100 * L.size; // (the arm starts where the ledge ends: blockLength)
+  return [Object.assign(newBlock('peak', k.x, k.y), { depth: k.depth, slope: k.slope, angleR: L.angle, angleL: 60 }),
+    Object.assign(newBlock('ledge', k.x, k.y), { side: -1, angle: L.angle, depth: L.depth, size: L.size }),
+    Object.assign(newBlock('arm', k.x + Math.sin(r) * len, k.y - Math.cos(r) * len), { side: -1, ...P.arm })];
+}
+
 export function queensPreset(P = QUEENS) {
   const k = P.peak, common = { depth: k.depth };
   const pk = Object.assign(newBlock('peak', k.x, k.y), common, { slope: k.slope, angleR: k.right.angle, angleL: k.left.angle });

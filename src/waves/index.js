@@ -10,12 +10,14 @@ import queensHand from './queens.js';
 import trestles from './trestles.js';
 import dynamic from './dynamic.js';
 import haleiwa from './haleiwa.js';
+import tunas from './tunas.js';
 
 // Every wave is its own design (no mirrored copies: a left is its own wave definition, `dir` says which way it
 // peels in the world, and goofy/regular is the surfer's `stance`).
 // On the list for now (the user, 2026-11-26): Raglan and Queens free, Pipe with the Wave Pass; Haleiwa listed 2026-12-01 (the
 // user: "ready to be included in the list of breaks"), with the Wave Pass as Pipe (account.js FREE_WAVES).
-export const WAVES = [point, queens, reef, haleiwa];
+// Tunas listed 2026-12-10 (the user: "available to everyone, but behind the paywall"), with the Wave Pass.
+export const WAVES = [point, queens, reef, haleiwa, tunas];
 // (hidden waves: not on the title screen's list, still reachable by ?wave=: `built` is the wave builder's DROP IN;
 // Raglan+, Trestles and Dynamic are off the list for now, still in work)
 // (raglanClassic: the hand-built Raglan, point.js, as it was on the list until 2026-12-01: kept by ?wave=raglanClassic to compare,

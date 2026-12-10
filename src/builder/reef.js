@@ -192,11 +192,14 @@ export function extendCoast(coast, bay = BAY) {
 // (deep offshore water: past the beach face the bottom drops away 1:25 instead of 1:66.7, deep water close in, as at
 // Pipeline, where the reef rises out of ~15-20 m a couple of hundred metres out; on the gentle slope a big swell broke all
 // the way across the bay on the straight contours)
-function coastDepth(n, face, offshore) {
+// (`faceDepth`: how deep the beach face runs before the offshore slope, COAST.faceDepth unless the coast sets its own (the user,
+// 2026-12-10, Tunas: a big shallow lagoon inside a reef far out, Maunalua Bay's reef flat ~1 m deep for ~700 m; a gentle face
+// down to ~1 m, then the offshore slope: a fringing reef's flat and its drop-off))
+function coastDepth(n, face, offshore, faceDepth = COAST.faceDepth) {
   const outer = offshore === 'deep' ? 25 : offshore === 'mid' ? 40 : COAST.outer; // (OFFSHORE)
   if (n <= 0) return Math.max(-COAST.dune, n / COAST.outer); // (up the beach)
-  const nf = COAST.faceDepth * face;
-  return n <= nf ? n / face : COAST.faceDepth + (n - nf) / outer;
+  const nf = faceDepth * face;
+  return n <= nf ? n / face : faceDepth + (n - nf) / outer;
 }
 // Signed distance from the coastline: + offshore (smaller x' than the line at that y'), - on the beach. The line runs on
 // straight past its end points.
@@ -245,7 +248,7 @@ export function buildDepth(components, grid = makeGrid(), coast = null) {
   const { M, N, dx, x0, y0, offDepth, flatTo, shoreX } = grid;
   const baseSlope = offDepth / (shoreX - flatTo);
   const cd = coast && smoothCoastDist(coast.pts, grid), fgrid = coast ? { ...grid, coastFloor: true } : grid;
-  const baseAt = coast ? (x, y, n) => Math.min(offDepth, coastDepth(n, coast.face, offshoreOf(coast))) : (x) => offDepth - baseSlope * Math.max(0, x - flatTo);
+  const baseAt = coast ? (x, y, n) => Math.min(offDepth, coastDepth(n, coast.face, offshoreOf(coast), coast.faceDepth)) : (x) => offDepth - baseSlope * Math.max(0, x - flatTo);
   const baseGrid = new Float32Array(M * N), floorGrid = new Float32Array(M * N);
   let depth = new Float32Array(M * N);
   const shallow = components.filter((c) => c.type !== 'channel'), chans = components.filter((c) => c.type === 'channel');

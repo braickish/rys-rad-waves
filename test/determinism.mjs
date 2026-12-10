@@ -50,7 +50,7 @@ const same = (a, b) => a.steps === b.steps && a.trace === b.trace && a.score ===
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 
-const waves = ['point', 'reef', 'queens', 'haleiwa'];
+const waves = ['point', 'reef', 'queens', 'haleiwa', 'tunas'];
 for (const id of waves) {
   const SEED = 7, N = 3;
   // A: ride waves 0 .. N-1 for different lengths first, then wave N.

@@ -12,7 +12,7 @@ import { encodeBuilt, BUILT_KEY, outfitFor } from '../waves/built.js';
 import { funPayload } from './fun.js';
 import { startMyBreaks } from './my-breaks.js';
 let breaks = null;
-import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, queensPreset, QUEENS, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
+import { BLOCKS, SNAP, ARM_LENGTHS, ARM_SLOPES, BAR_CRESTS, DEPTHS, DEPTH_RANGE, SHOWN_DEPTH, depthMin, depthForSize, SIZES, BACKS, FRONTS, slopeName, blockLength, reefComponents, newBlock, dynamicPreset, beachPreset, stackedPreset, pipelinePreset, PIPELINE, haleiwaPreset, HALEIWA, raglanPreset, RAGLAN, queensPreset, QUEENS, tunasPreset, TUNAS, armRot, nearestArm, peakAngle, linkAngles } from './blocks.js';
 
 const canvas = document.getElementById('map'), ctx = canvas.getContext('2d');
 // Heights and lengths are shown in feet (the user, 2026-11-22); the model works in metres underneath.
@@ -768,7 +768,7 @@ const BEACH = [[6, 'Very steep 1:6'], [9, 'Steeper 1:9'], [12, 'Steep 1:12'], [2
 function showCoast() {
   const el = $('coast'); el.innerHTML = '';
   const row = document.createElement('div'); row.className = 'row';
-  for (const [f, label] of BEACH) { const b = document.createElement('button'); b.textContent = label; if (Math.abs(state.coast.face - f) < 0.1) b.className = 'on'; b.onclick = () => { state.coast.face = f; state.dirty = true; showCoast(); schedule(); }; row.appendChild(b); }
+  for (const [f, label] of BEACH) { const b = document.createElement('button'); b.textContent = label; if (Math.abs(state.coast.face - f) < 0.1) b.className = 'on'; b.onclick = () => { state.coast.face = f; delete state.coast.faceDepth; state.dirty = true; showCoast(); schedule(); }; // (a beach again: a lagoon's shallow face, Tunas', goes) row.appendChild(b); }
   el.appendChild(row);
   const off = document.createElement('div'); off.className = 'row'; off.style.marginTop = '6px';
   const lab = document.createElement('span'); lab.textContent = 'Offshore'; lab.style.cssText = 'font-size:13px;color:var(--dim);width:70px;align-self:center'; off.appendChild(lab);
@@ -820,10 +820,17 @@ const startQueens = () => {
   Object.assign(state.swell, QUEENS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
 $('queens').onclick = () => { startQueens(); syncSwell(); showCoast(); showSel(); schedule(); };
+// Tunas (blocks.js TUNAS: a ledge on the edge of Maunalua Bay's reef flat, the lagoon inside; the game's Tunas is its right,
+// test/tunas.mjs). Warm water.
+const startTunas = () => {
+  state.coast = Object.assign(defaultCoast(), structuredClone(TUNAS.coast)); state.blocks = tunasPreset(); state.sel = null; state.water = 78;
+  Object.assign(state.swell, TUNAS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
+};
+$('tunas').onclick = () => { startTunas(); syncSwell(); showCoast(); showSel(); schedule(); };
 $('reset').onclick = () => { state.coast = reefCoast(); showCoast(); state.blocks = dynamicPreset(); state.sel = null; state.dirty = true; showSel(); schedule(); };
 $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = true; showSel(); schedule(); };
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
-$('reset-coast').onclick = () => { const face = state.coast.face, deep = state.coast.deep, mid = state.coast.mid; state.coast = defaultCoast(); state.coast.face = face; state.coast.deep = deep; if (mid) state.coast.mid = true; state.dirty = true; showCoast(); schedule(); };
+$('reset-coast').onclick = () => { const face = state.coast.face, deep = state.coast.deep, mid = state.coast.mid; state.coast = defaultCoast(); const fd = state.coast.faceDepth; state.coast.face = face; state.coast.deep = deep; if (mid) state.coast.mid = true; if (fd != null) state.coast.faceDepth = fd; state.dirty = true; showCoast(); schedule(); };
 window.addEventListener('resize', () => { layout(); draw(); });
 
 // View only (the user, 2026-12-01: "View reef and swell settings" on the game's end card for a wave made in the builder, index.html):
@@ -833,6 +840,7 @@ const VIEWS = {
   raglan: { name: 'Raglan', start: () => startRaglan() },
   queens: { name: 'Queens', start: () => startQueens() },
   haleiwa: { name: 'Haleiwa', start: () => startHaleiwa(), scale: 1.085 }, // (the game's Haleiwa, a foot bigger than the reef's ride: waves/haleiwa.js HALEIWA_SCALE)
+  tunas: { name: 'Tunas', start: () => startTunas(), scale: 0.85 }, // (the game's Tunas, ~2 m: waves/tunas.js TUNAS_SCALE)
   pipeline: { name: 'Pipe', start: () => startPipeline(), scale: 2.4 }, // (the game's Pipe, x2.6 the reef's ride: waves/pipe-reef.js PIPE_SCALE)
 };
 const viewing = VIEWS[new URLSearchParams(location.search).get('view')] || null;
@@ -861,6 +869,7 @@ if (new URLSearchParams(location.search).get('preset') === 'pipeline') startPipe
 if (new URLSearchParams(location.search).get('preset') === 'haleiwa') startHaleiwa(); // (?preset=haleiwa)
 if (new URLSearchParams(location.search).get('preset') === 'raglan') startRaglan(); // (?preset=raglan)
 if (new URLSearchParams(location.search).get('preset') === 'queens') startQueens(); // (?preset=queens)
+if (new URLSearchParams(location.search).get('preset') === 'tunas') startTunas(); // (?preset=tunas)
 if (new URLSearchParams(location.search).get('preset') === 'beach') { state.coast = defaultCoast(); state.coast.face = 20; state.blocks = beachPreset(); state.swell.T = 12; syncSwell(); } // (?preset=beach: testing)
 { const q = new URLSearchParams(location.search).get('loop'); if (q) { state.loop.on = true; state.loop.side = q === 'left' ? 'left' : 'right'; } } // (?loop=right|left: start looped, for testing)
 syncSwell();

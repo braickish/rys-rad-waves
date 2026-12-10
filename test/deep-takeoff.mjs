@@ -12,7 +12,10 @@ import * as S from '../src/sea.js';
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 const dt = 1 / 120, wave = process.argv[2] || 'reef';
-const d = () => W.waveDir(); // (main.js hands the keys over turned by the wave's direction)
+// (the plays are the rider's own turns, as stepRider takes them: + up the face whichever way the wave peels (main.js turns the keys
+// by the wave's direction, so on a right that's the surfer's Right). Was waveDir(), the surfer's Left: on a right (Tunas, 2026-12-10)
+// every play turned down the face instead and wiped out)
+const d = () => 1;
 const lead = W.TAKEOFF_LEAD.deep;
 const plays = {
   'no input': () => ({}),
@@ -48,7 +51,8 @@ for (const [name, play] of Object.entries(plays)) {
     + ` -> ${o.wipe ? 'WIPE ' + o.wipe : `${o.end.mode}${o.end.tube ? ' (in the tube)' : ''} at ${o.end.xs.toFixed(1)} m, ${o.end.speed.toFixed(0)} mph`}`);
   check(o.flips < 0.05 && o.spins < 0.05, '  no flips or spins');
 }
-if (wave === 'reef') {
+R.useWave(wave);
+if (R.TUNE.takeoff === 'deep') { // (Pipe's checks, for every wave taking off deep: Tunas too)
   const s = res['no input'].start;
   check(s.time <= -0.5, `the ride starts before the peak breaks (${s.time.toFixed(2)} s)`);
   check(s.phase <= -0.5, `... on a face still standing up, not about to throw (stage ${s.phase.toFixed(2)})`);
