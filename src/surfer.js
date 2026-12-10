@@ -340,6 +340,9 @@ export function surferObjects(pose, rider, info, dt) {
   const vUp = v3.dot(rider.vel, info.e2);
   let kneeT = 0.25 + 0.45 * turnAmt + 0.15 * clamp(vUp / 3, 0, 1) + 0.2 * (rider.hard || 0);
   if (info.pump) kneeT = vUp > 0.3 ? 0.75 : 0.05; // compress going up, extend driving down
+  // (up near the top of the face the knees bend a little more, extending again on the way down: the pump's compress at the
+  // top, the user, 2026-12-09; top third of the wave, rider.js height)
+  if (rider.mode === 'surf' && !rider.tube && !(rider.paddle > 0)) kneeT += 0.18 * sstepS(0.55, 0.9, rider.height || 0);
   if (rider.crouch && !rider.tube) kneeT = 0.85;
   const tailStall = rider.mode === 'surf' ? (rider.stallK || 0) * (1 - (rider.handDrag || 0)) : 0; // (not in the air: the stall's weight holds still there, rider.js, the user, 2026-11-30) // (by a steep face the stall is a hand in it, below, not sitting back)
   if (tailStall > 0.01) kneeT = Math.max(kneeT, 0.35 + 0.35 * tailStall); // (the stall: knees bent, sitting back on the tail)
