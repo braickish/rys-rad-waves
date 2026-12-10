@@ -407,6 +407,8 @@ const FOAM_TOE = 14;
 const FLOAT_TURN = 0.7;
 // A free floater takes your speed up the face down to none over this long (s), linearly (the user, 2026-12-09).
 const FLOAT_UP = 0.5;
+// A rebound (or the 180, or hitting the whitewater straight on) only meeting it from unbroken water: clear of it this recently (s).
+const FOAM_FRESH = 0.25;
 export function foamAt(xs, t) {
   const f = WAVE.foam(phaseAt(xs), t, xs);
   return t > FOAM_TOE ? f * (1 - sstep(FOAM_TOE, FOAM_TOE + 0.4, t)) : f;
@@ -653,7 +655,7 @@ export function createRider() {
     airSpin: 0, airTime: 0, spinArmed: false,
     moveCooldown: 0, lastBottomTurn: -9, bottomArmed: false,
     tube: null, fakie: null, driveBank: 0, lastTurnTime: -9, lastTurnDir: 0, lastTurnInput: -9, lastTurnInputDir: 0, overTheBack: false,
-    standUp: false, paddle: 0, padV: null, padU: null, padZ: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, slip: 0, rebound: null, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
+    standUp: false, paddle: 0, padV: null, padU: null, padZ: null, paddling: false, planeAge: null, rideDir: 1, lock: null, inDir: 0, lipSnap: null, snapGrip: false, gripVertical: false, vSnap: null, airGrace: null, drop: false, dropPend: 0, takeoff: false, dropAgo: 9, climbPeak: -1, climbPeakT: -9, roundhouse: null, crouchDepth: 0, barrelCrouch: 0, frontLean: 0, tubeDamp: 0, pivot: 0, foot: 0, footGoal: 0, shuf: 0, shufGoal: 0, walkDir: 1, pivotHeld: false, pivotUp: false, pivotDir: 0, nose: 0, noseTime: 0, noseRisk: 0, onNose: false, ten: 0, tenGoal: 0, tenWait: 0, tenTime: 0, tenDone: false, slash: null, laybackT: null, slide: 0, slip: 0, rebound: null, clearAt: -9, rightHeld: 0, turnDir: 0, turnDirAge: 9, turnHeld: 0, hard: 0, assist: null, bottomCarve: false, carveArc: false, floater: null,
     closeout: null, // (getting through a closing section: in its barrel or floating over it, checkHazards)
     wipeReason: '', wipeTimer: 0, wipeAge: 0, washing: false, falls: null, fallsBoard: null, stepOff: null,
     events: [],
@@ -2323,7 +2325,11 @@ function stepSurf(r, input, dt) {
   // turning Right spins you 180 around through the top (top third; lower, a
   // plain rebound). Not turning, and it buries you.
   // Inside the gap after another move the whitewater just slows you down.
-  if (ready && !r.assist && !r.lipSnap && !r.floater && cosp < -0.15 && foamAt(r.xs, r.t) > T.foamContact) {
+  // Only coming into it from unbroken water (the user, 2026-12-09: they went off sitting inside the whitewater): you were
+  // clear of it no more than FOAM_FRESH s ago; already in it, turning back the whitewater just slows you as ever.
+  const foamHere = foamAt(r.xs, r.t);
+  if (foamHere <= T.foamContact) r.clearAt = r.time;
+  if (ready && !r.assist && !r.lipSnap && !r.floater && cosp < -0.15 && foamHere > T.foamContact && r.time - (r.clearAt ?? -9) <= FOAM_FRESH) {
     const hNow = waveHeightFrac(r.pos[1]);
     // (a section's whitewater (Trestles, wave.js sectionGrace): any turn rebounds off it at any height, and hitting
     // it straight on you ride through it, slowed by the foam, instead of being buried)
