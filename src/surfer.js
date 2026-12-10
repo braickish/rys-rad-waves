@@ -775,7 +775,7 @@ export function surferObjects(pose, rider, info, dt) {
 
   // Paddling in and the pop-up (a deep takeoff, rider.js stepPaddle; the user, 2026-12-09). Lying on the board: the hips just behind
   // its middle, the legs straight back to the tail, the chest lifted and the head up looking ahead; the arms stroking in turn, each
-  // pulling back through the water beside the rail and swinging forward over it, PADDLE_STROKE s a stroke. The pop-up: the hands
+  // reaching deep into the water out to the side and pulling back, elbows out and level with the water, then swinging forward low over it, PADDLE_STROKE s a stroke. The pop-up: the hands
   // to the deck beside the chest pushing it up (POP[0] s), then the feet come through under you to the stance (to POP[1] s),
   // eased from the lying joints to the standing ones. Drawing only.
   if (prone > 0.001) {
@@ -790,8 +790,8 @@ export function surferObjects(pose, rider, info, dt) {
     const sideF = ss > 0 ? -1 : 1;
     const stroke = (ph) => { // (0 -> PULL: in the water, reaching forward to back by the hips; then out and forward over it)
       const PULL = 0.55;
-      if (ph < PULL) { const k = ph / PULL; return [0.75 - 0.95 * k, -0.16 - 0.06 * Math.sin(Math.PI * k), 0.34]; }
-      const k = (ph - PULL) / (1 - PULL); return [-0.2 + 0.95 * k, 0.05 + 0.3 * Math.sin(Math.PI * k), 0.4];
+      if (ph < PULL) { const k = ph / PULL; return [0.75 - 0.75 * k, -0.05 - 0.2 * Math.sin(Math.PI * k), 0.38]; } // (deep: near an arm's length under the deck at its middle)
+      const k = (ph - PULL) / (1 - PULL); return [0.75 * k, -0.05 + 0.17 * Math.sin(Math.PI * k), 0.38 + 0.14 * Math.sin(Math.PI * k)]; // (low and wide over the water, the elbow not lifted)
     };
     const handAt = (side, ph) => {
       const sp = stroke(ph - Math.floor(ph)), pushAt = [0.22, 0.02, 0.24];
@@ -801,8 +801,8 @@ export function surferObjects(pose, rider, info, dt) {
     const ph = (pose.padT || 0) / PADDLE_STROKE;
     const pHandF = handAt(sideF, ph), pHandB = handAt(-sideF, ph + 0.5);
     const pShF = add(pNeck, v3.mul(Lb, 0.19 * sideF)), pShB = add(pNeck, v3.mul(Lb, -0.19 * sideF));
-    const elbowUp = v3.norm(add(v3.mul(ub, 1), v3.mul(bf, -0.3)));
-    const pArmF = ik(pShF, pHandF, UPPER, FORE, add(elbowUp, v3.mul(Lb, 0.5 * sideF))), pArmB = ik(pShB, pHandB, UPPER, FORE, add(elbowUp, v3.mul(Lb, -0.5 * sideF)));
+    const elbowOutP = (side) => add(v3.mul(Lb, side), v3.mul(ub, 0.25)); // (the elbows out to the side, level with the water, not raised)
+    const pArmF = ik(pShF, pHandF, UPPER, FORE, elbowOutP(sideF)), pArmB = ik(pShB, pHandB, UPPER, FORE, elbowOutP(-sideF));
     const foot = (side) => at(-1.08, 0.05, 0.1 * side);
     const pFootF = foot(sideF), pFootB = foot(-sideF);
     const leg = (root, ft) => ({ root, end: ft, joint: add(lerp3(root, ft, 0.5), v3.mul(ub, -0.06)) }); // (knees down to the deck)
@@ -815,7 +815,7 @@ export function surferObjects(pose, rider, info, dt) {
       hip: m3(J.hip, pHip), headDir: d3(J.headDir, pHead), hChest: d3(J.hChest, bf),
       legF: legM(J.legF, pLegF), legB: legM(J.legB, pLegB), frontFoot: m3(J.frontFoot, pFootF), backFoot: m3(J.backFoot, pFootB),
       armF: armM(J.armF, pArmF), armB: armM(J.armB, pArmB), shFront: m3(J.shFront, pShF), shBack: m3(J.shBack, pShB),
-      poleF: d3(J.poleF, add(elbowUp, v3.mul(Lb, sideF))), poleB: d3(J.poleB, add(elbowUp, v3.mul(Lb, -sideF))), prone: w });
+      poleF: d3(J.poleF, elbowOutP(sideF)), poleB: d3(J.poleB, elbowOutP(-sideF)), prone: w });
   }
 
   // --- meshes ---
