@@ -277,12 +277,12 @@ export const raglanPreset = () => []; // (no blocks: the coast's boulder bank is
 // down the line; best on a S-SW swell, waist to head high. The raw lidar breaks in scattered pieces in this model (as Haleiwa's),
 // so it's blocks fitted to it, tuned by a search (research/queens search.mjs, scored across the swell's direction 10 deg either
 // way): a peak on the patch (1:10, its top ~2.4 m down) with a long, gentle (1:18) 60 deg right arm and a short left, the beach
-// traced from the photo, a flat (1:67) shore. On 1 m 15 s straight in (SW): a ~200 m right from a bowly takeoff (~7 mph) over a
-// soft wall at 10-12 mph to a fast, crumbly inside (~17 mph), breakers ~1.5 m shrinking to ~0.7, and a ~60 m left; smaller waves
+// traced from the photo, a flat (1:67) shore. On 1.15 m 15 s straight in (SW): a ~190 m right from a bowly takeoff (~7 mph) over a
+// soft wall at 10-12 mph to a fast, crumbly inside (~16 mph), breakers ~1.6 m shrinking to ~0.8, and a ~60 m left; smaller waves
 // reform on the inside reef by the wall (test/queens-reef.mjs).
 export const QUEENS = {
   coast: { face: 67, pts: [[1050, -90], [1070, 40], [1110, 184], [1170, 368], [1210, 552], [1210, 736], [1200, 856], [1180, 1000], [1160, 1130]] },
-  swell: { H: 1, T: 15, dir: 0 },
+  swell: { H: 1.15, T: 15, dir: 0 }, // (2026-12-10, the user: 15% bigger, was 1 m; at 1.2 m and up the wall breaks in sections)
   peak: { x: 910, y: 600, depth: 0.8, slope: '1:10', right: { angle: 60, length: 280, slope: '1:18' }, left: { angle: 60, length: 100, slope: '1:10' } },
   extra: [{ type: 'pinnacle', x: 1010, y: 420, depth: 0.6 }], // (a bommie on the inside reef, toward the wall)
 };
