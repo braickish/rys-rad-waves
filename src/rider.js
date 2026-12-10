@@ -1830,7 +1830,7 @@ function stepSurf(r, input, dt) {
   let foamW = 0; // (how much the whitewater has you: its speed, and its gentler pull, `foamBleedK`)
   r.faceLip = 0; // (set below when it's worked out: a rebound or a floater left the last one standing, 35 m behind the curl)
   if (r.boost > 0) { /* just rebounded: the foam can't slow you for a moment */ }
-  else if (r.floater) target = Math.max(target, r.speed); // floating holds your speed
+  else if (r.floater && !T.floaterSteer) target = Math.max(target, r.speed); // floating holds your speed (a free floater: the whitewater's drag as ever, the user, 2026-12-09)
   else {
     // (the whitewater's pace, from the curl's; on a longboard from the middle it pushes you along: `foamPush`, a board's)
     const vF = T.foamOfCurl * clamp(r.curlS ?? PEEL_SPEED, T.overCurlRange[0] * T.curlRef, T.overCurlRange[1] * T.curlRef);
@@ -2031,8 +2031,9 @@ function stepSurf(r, input, dt) {
   if (r.floater && T.floaterSteer) {
     // Free floater (`floaterSteer`; the user, 2026-11-18: the old one grabbed the board and steered it; 2026-12-09: "just have the
     // floater gain a bit of extra speed, but not do anything in locking the direction or position or in turning the board", the
-    // turning damped a little, FLOAT_TURN): you ride as ever, gravity and all, with a little speed (`floaterGain`, eased in)
-    // and no foam drag while you float. It ends once you're clear of the foam, down off it, or turned back toward it; then
+    // turning damped a little, FLOAT_TURN; then "add some more friction within the whitewater": its drag as ever, and no
+    // grace from it after): you ride as ever, gravity and the whitewater's drag and all, with a little speed (`floaterGain`,
+    // eased in). It ends once you're clear of the foam, down off it, or turned back toward it; then
     // the usual rules (a moment's grace). (It held you at the height you got on, then sank you `floaterSink` s on: from the
     // flats, pointed up the face, the board sat still.)
     const fl = r.floater;
@@ -2048,8 +2049,7 @@ function stepSurf(r, input, dt) {
     const back = Math.cos(r.phi) < -0.3;
     if (cleared || down || back || fl.time > T.floaterMax) {
       r.floater = null;
-      r.floatCool = 0.6; // (not straight back onto the foam for a moment)
-      r.boost = Math.max(r.boost || 0, back ? 0 : 0.8); // the foam can't slow you while you come off it (gone once you're clear)
+      r.floatCool = 0.6; // (not straight back onto the foam for a moment; no grace after it from the foam's drag: the user, 2026-12-09)
     }
   } else if (r.floater) {
     r.floater.time += dt;
