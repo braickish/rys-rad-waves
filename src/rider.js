@@ -2051,9 +2051,16 @@ function stepSurf(r, input, dt) {
     let va = r.speed * Math.cos(phi0), vu = r.speed * Math.sin(phi0);
     if (playerD) vu += (Math.sign(playerD) === rb.turn ? 1 : -1) * rb.vert * Math.abs(playerD) * Math.max(Math.hypot(va, vu), T.reboundBack * rb.s0);
     if (va < rb.to) va = Math.min(rb.to, va + rb.push * dt);
-    if (va >= rb.to || rb.time > 2 * T.reboundTime) r.rebound = null;
+    // ... and the board turns no tighter than the tightest carve (`rTop`; the user, 2026-12-09: straight at it, the board
+    // flipped round as your speed passed through nothing), at the rebound's own pace at least (`reboundBack` of what you hit
+    // it with): your line is the push's, and the board skids round after it (r.slip, drawn in syncPose)
+    const nose = rb.nose ?? wrap(phi0 - (r.slip || 0));
     r.speed = Math.min(Math.hypot(va, vu), Math.max(r.speed, rb.s0)); // (the rebound itself never adds speed)
     if (r.speed > 1e-3) r.phi = Math.atan2(vu, va);
+    const turnMax = Math.max(r.speed, T.reboundBack * rb.s0) / T.rTop * dt;
+    rb.nose = wrap(nose + clamp(wrap(r.phi - nose), -turnMax, turnMax));
+    r.slip = wrap(r.phi - rb.nose);
+    if ((va >= rb.to - 1e-6 && Math.abs(r.slip) < 0.05) || rb.time > 1.5) r.rebound = null;
   }
   if (r.assist && r.assist.slip) {
     // (a rebound 180, the fins released: your way into the whitewater goes, `spinStop`, as the nose spins round; barely
@@ -2094,7 +2101,7 @@ function stepSurf(r, input, dt) {
       r.floatCool = 0.6; // (not straight back onto the foam for a moment)
       r.boost = Math.max(r.boost || 0, back ? 0 : 0.8); // the foam can't slow you while you come off it (gone once you're clear)
     }
-  } else if (r.slip && !(r.assist && r.assist.slip)) {
+  } else if (r.slip && !(r.assist && r.assist.slip) && !r.rebound) {
     // (off the foam, or a rebound 180 spun round, the fins grip: your line swings round to where the board points, as after a slash)
     const c = Math.min(Math.abs(r.slip), T.slashGrip * dt) * Math.sign(r.slip);
     r.phi -= c; r.slip -= c;
@@ -2360,7 +2367,7 @@ function stepSurf(r, input, dt) {
   // were going laid onto the surface where you are now: on Haleiwa, dropping in without turning swung the board 59 -> 78 -> 37
   // -> 62 deg in the world on the way down, 21 deg in a third of a second at the bottom and stopping dead on the flats; the
   // user, 2026-12-09: "the board jerks to the side when you hit the flats")
-  if (r.headCarry && Math.abs(r.time - r.headCarry.time - dt) < 1e-6 && !r.assist && !r.lipSnap && !r.snapGrip) { // (a move turning the board sets its heading itself)
+  if (r.headCarry && Math.abs(r.time - r.headCarry.time - dt) < 1e-6 && !r.assist && !r.lipSnap && !r.snapGrip && !r.rebound) { // (a move turning the board sets its heading itself)
     const c = r.headCarry.travel, ph = Math.atan2(v3.dot(c, f.e2), v3.dot(c, f.e1));
     if (Math.hypot(v3.dot(c, f.e1), v3.dot(c, f.e2)) > 0.5) r.phi += wrap(ph - r.headCarry.phi);
   }
