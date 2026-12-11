@@ -800,17 +800,22 @@ export function surferObjects(pose, rider, info, dt) {
     const pShF = add(pNeck, v3.mul(Lb, 0.19 * sideF)), pShB = add(pNeck, v3.mul(Lb, -0.19 * sideF));
     // (PULL: half the stroke pulling, half coming forward, so with the arms half a stroke apart one is all the way back just as the
     // other is all the way forward, and the other way round: the user, 2026-12-11; at 0.55 they were ~5% of a stroke off)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5;
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL), e = 0.5 - 0.5 * Math.cos(Math.PI * k);
       const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
       const down = pulling ? DEEP + 0.12 * Math.sin(Math.PI * k) : DEEP - 0.3 * Math.sin(Math.PI * k); // (below the shoulder: in the water, then just over it)
-      const out = pulling ? 0.17 : 0.2; // (out past the shoulder, clear of the rail: in the water beside it, not on the deck)
+      const out = pulling ? 0.22 : 0.26; // (out past the shoulder, clear of the rail: in the water beside it, not on the deck)
       const hand = add(sh, v3.mul(bf, x), v3.mul(Lb, out * side), v3.mul(ub, -down));
-      const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.6)) : add(v3.mul(ub, 1), v3.mul(Lb, 0.4 * side)); // (the elbow out and up pulling, up high coming forward)
+      const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.5)) : add(v3.mul(ub, 1), v3.mul(Lb, 0.9 * side)); // (the elbow out and up pulling, up and out coming forward)
       const a = ik(sh, hand, UPPER, FORE, bend);
-      const up = v3.norm(v3.sub(a.joint, sh)), fore = v3.norm(v3.sub(a.end, a.joint));
+      // (the upper arm always angled out from the body, at least ARM_OUT, all through the stroke: the user, 2026-12-11, the arms
+      // looked too narrow. The elbow swung out to it, the forearm on to the hand from there)
+      let up = v3.norm(v3.sub(a.joint, sh));
+      const lat = v3.dot(up, Lb) * side;
+      if (lat < ARM_OUT) up = v3.norm(add(v3.rej(up, Lb), v3.mul(Lb, side * ARM_OUT * v3.len(v3.rej(up, Lb)) / Math.sqrt(1 - ARM_OUT * ARM_OUT))));
+      const fore = v3.norm(v3.sub(a.end, add(sh, v3.mul(up, UPPER))));
       const pushHand = at(0.22, 0.02, 0.24 * side);
       const pu = ik(sh, pushHand, UPPER, FORE, elbowOutP(side)); // (pushing up: the hands on the deck beside the chest)
       return { hand: lerp3(a.end, pushHand, push), pole: v3.norm(lerp3(bend, elbowOutP(side), push)),
