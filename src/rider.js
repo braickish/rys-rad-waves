@@ -38,7 +38,8 @@ const RIDER_TUNE = {
   pump: 4, // m/s^2 while pumping on the face (full on the drop, less otherwise)
   turn: 5.2, // fastest turn rate (rad/s)
   // Shuffling the feet on a shortboard (waves with `shuffle`, 2026-11-18, the user's design): Up/Down move the
-  // feet one spot between back (-1), the middle (0, the normal stance) and forward (1), subtly, in `shuffleTime`.
+  // feet one spot between the middle (0, the normal stance) and forward (1), subtly, in `shuffleTime`. (There was a back spot,
+  // -1; dropped 2026-12-11, the user: back from the middle is the stall, one press.)
   // Back: sharper turns (radius x`backRadius`, turn limit x`backTurn`), slightly more pivot (`backPivot` of the
   // turn rate stops depending on speed, and turning scrubs `backScrub` of your speed per radian), slightly slower
   // (cruising x`backSpeed`). Forward: helps you accelerate (picks up speed x`fwdFeed`, acceleration cap x`fwdAccel`,
@@ -1625,7 +1626,8 @@ function stepSurf(r, input, dt) {
   // pushes hard on the tail: for `stallTime` s (held, as long as you hold it) it scrubs `stallScrub` m/s^2 off your speed and
   // the pocket stops topping you up (`stallHold` of its pull), and in the barrel its carry eases off: you sink deeper or let
   // the curl catch up. You keep steering. Moving the feet off the back ends it.
-  const atBack = WAVE.noseride ? r.footGoal <= -1 && r.foot <= -0.95 : WAVE.shuffle ? r.shufGoal <= -1 && r.shuf <= -0.95 : false;
+  // (the shortboard has no back spot (the user, 2026-12-11): from the middle, its normal stance, back once is the stall)
+  const atBack = WAVE.noseride ? r.footGoal <= -1 && r.foot <= -0.95 : WAVE.shuffle ? r.shufGoal <= 0 && r.shuf <= 0.05 : false;
   if (r.mode === 'surf' && atBack && input.walk && input.walk !== 'cycle' && input.walk < 0) {
     if (!(r.stall > 0)) r.events.push({ type: 'stall' });
     r.stall = T.stallTime;
@@ -1664,7 +1666,7 @@ function stepSurf(r, input, dt) {
   r.handDrag = (r.handDrag || 0) + (drag - (r.handDrag || 0)) * (1 - Math.exp(-dt * 12));
   if (WAVE.shuffle && !WAVE.noseride) {
     // shortboard: shuffle the feet back / middle / forward (see `shuffleTime` in RIDER_TUNE)
-    if (input.walk && input.walk !== 'cycle') r.shufGoal = clamp(r.shufGoal + Math.sign(input.walk), -1, 1);
+    if (input.walk && input.walk !== 'cycle') r.shufGoal = clamp(r.shufGoal + Math.sign(input.walk), 0, 1); // (middle / forward: no back spot, 2026-12-11)
     const st = dt / T.shuffleTime;
     r.shuf = r.shuf < r.shufGoal ? Math.min(r.shufGoal, r.shuf + st) : Math.max(r.shufGoal, r.shuf - st);
   }
