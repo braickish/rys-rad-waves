@@ -892,14 +892,14 @@ export function stepRide(dt) {
 //  - a bar wave whose inside closes out (Trestles): the curl meets the inside where it closes out, at the time that spot
 //    breaks, and the whitewater reaches you ~1.3 units of phase later (rider.js checkHazards);
 //  - a bar map whose right just stops breaking (the Peak, `end`): the curl gets there, then `fadeEnd` s;
-//  - a built full ride: the curl gets to the end of the stretch, then 3 s (a closeout: as it gets there, when it all breaks).
+//  - a built full ride: the curl gets to the end of the stretch, then 3 s (a closeout's countdown to when it all breaks, `breaks`).
 // At `at` the ride ends however you're riding (rider.js endChoice: dive under, jump off, or step off).
 export const BUILT_END_AFTER = 3; // (s after the curl reaches the end of a built full ride)
 // Is the end of the wave's countdown showing (main.js)? A backed-off shoulder's from the barrel's spit (waveEnd `from`), else
 // the last 3.5 s. Going over the back while it shows is jumping off the back, not a wipeout (rider.js; the user, 2026-12-09).
 export function endCountdown() {
   const end = waveEnd(), left = end ? end.at - RIDE.time : 0;
-  return !!end && left > 0 && (end.from != null ? RIDE.time >= end.from : left <= 3.5);
+  return !!end && left > 0 && (end.from != null ? RIDE.time >= end.from : end.breaks != null ? RIDE.time >= end.breaks - 3.5 : left <= 3.5);
 }
 export function waveEnd() {
   if (WAVE.bar && RIDE.map) {
@@ -913,10 +913,11 @@ export function waveEnd() {
     const B = WAVE.built, shoulder = B?.end !== 'closeout', endX = B?.rideEnd ?? B?.closeAt ?? WAVE.ridges.length; // (closeAt: Fun's closeout, all of it breaking as the curl gets there, fun.js)
     // (`from`: when the countdown shows, if not its last 3.5 s: a backed-off shoulder's from the barrel's end spitting, RIDE.endBall,
     // never before (the user, 2026-12-08: "needs to start sooner (but not before barrel spit)"; it came ~1.4 s after on Pipe))
-    // (a closeout's countdown ends as it breaks: the curl at closeAt, where the rest of the wave goes at once; the user, 2026-12-10:
-    // the warning came too late, its whitewater breaking with ~2.5 s still to count)
-    const backed = shoulder && B?.rideEnd != null;
-    return { kind: shoulder ? 'shoulder' : 'closeout', at: (RIDE.done ? RIDE.done.time : curlTime(endX)) + (shoulder ? BUILT_END_AFTER : 0) + (backed ? BARREL_END.delay : 0),
+    // (`breaks`: a closeout's countdown ends as it breaks, the curl at the end, where the rest of the wave goes at once; the ride
+    // goes on BUILT_END_AFTER s for a hit into it. The user, 2026-12-10: the warning came too late, the whitewater breaking with
+    // ~2.5 s still to count; "you need time to do a hit into the closeout")
+    const backed = shoulder && B?.rideEnd != null, t0 = RIDE.done ? RIDE.done.time : curlTime(endX);
+    return { kind: shoulder ? 'shoulder' : 'closeout', at: t0 + BUILT_END_AFTER + (backed ? BARREL_END.delay : 0), ...(shoulder ? {} : { breaks: t0 }),
       ...(backed ? { from: RIDE.endBall ? RIDE.endBall.time : Infinity } : {}) };
   }
   return null;

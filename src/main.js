@@ -1796,8 +1796,11 @@ async function main() {
     const end = state === 'play' && rider.mode !== 'wipe' ? waveEnd() : null, left = end ? end.at - RIDE.time : 0;
     // (a backed-off shoulder's shows from the barrel's spit, wave.js waveEnd `from`, counting down from there)
     const showEnd = end && endCountdown();
-    const endText = showEnd ? `${end.kind === 'closeout' ? 'CLOSEOUT' : 'SHOULDER BACKING OFF'} ${end.from != null ? Math.ceil(left) : Math.min(3, Math.ceil(left))}<small>${end.kind === 'closeout'
-      ? 'turn toward the wave to dive under · away to jump off' : 'go up and over the top to kick out'}</small>` : '';
+    // (a closeout counts down to when it breaks, wave.js `breaks`; then, while the ride lasts, it's there to hit)
+    const toBreak = end && end.breaks != null ? end.breaks - RIDE.time : null;
+    const endText = !showEnd ? '' : toBreak != null && toBreak <= 0 ? 'CLOSEOUT!<small>hit it · then toward it to dive under · away to jump off</small>'
+      : `${end.kind === 'closeout' ? 'CLOSEOUT' : 'SHOULDER BACKING OFF'} ${end.from != null ? Math.ceil(left) : Math.min(3, Math.ceil(toBreak ?? left))}<small>${end.kind === 'closeout'
+      ? 'turn toward the wave to dive under · away to jump off' : 'go up and over the top to kick out'}</small>`;
     if (endText !== lastEndText) { $('ending').innerHTML = endText; $('ending').classList.toggle('on', !!endText); lastEndText = endText; }
     $('hint').hidden = state !== 'play' || !!player; // (not during a replay)
     // (the controls hint for the ride's first HINT_S s, then it fades and the bottom is for notices: a section ahead, the
