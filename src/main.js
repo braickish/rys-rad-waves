@@ -1156,6 +1156,41 @@ function tubeCenter(xs, nearY) {
   return best;
 }
 
+// The middle of the tube at xs (the user, 2026-12-10: the barrel view centred in the circle / oval of the barrel as it collapses,
+// keeping the lip out of the way): the point of air under the lip (water below, the lip's underside above) furthest from any
+// water: the centre of the oval, however small it has got. Found column by column across where the tube is, then refined; null
+// once it has closed (no air under a roof, or less than minRoom).
+function tubeMiddle(xs, minRoom = 0.15) {
+  const sl = slice(xs, 6);
+  let zMin = Infinity, zMax = -Infinity;
+  for (let i = 0; i < sl.count; i++) if (sl.y[i] >= -4) { zMin = Math.min(zMin, sl.z[i]); zMax = Math.max(zMax, sl.z[i]); }
+  if (!(zMax > zMin)) return null;
+  const gaps = (z) => { // (the air under a roof in the column at z: [low, high])
+    const h = verticalHits(sl, z).sort((a, b) => a.y - b.y), out = [];
+    for (let k = 0; k < h.length - 1; k++) if (h[k].ny > 0 && h[k + 1].ny < 0) out.push([h[k].y, h[k + 1].y]);
+    return out;
+  };
+  let tz0 = Infinity, tz1 = -Infinity; // (where across the wave the tube is)
+  const NZ = 240;
+  for (let a = 0; a <= NZ; a++) { const z = zMin + ((zMax - zMin) * a) / NZ; if (gaps(z).length) { tz0 = Math.min(tz0, z); tz1 = Math.max(tz1, z); } }
+  if (!(tz1 >= tz0)) return null;
+  const dz = (zMax - zMin) / NZ; tz0 -= dz; tz1 += dz;
+  let best = null;
+  // (air by the count of surfaces above it too, airWithRoof: once the lip has landed the outline crosses itself, and a gap between
+  // a surface facing up and one facing down can be inside the water)
+  const look = (z, y) => { if (!airWithRoof(sl, z, y)) return; const room = distToSlice(sl, z, y); if (!best || room > best.room) best = { z, y, room }; };
+  for (let a = 0; a <= 32; a++) {
+    const z = tz0 + ((tz1 - tz0) * a) / 32;
+    for (const [lo, hi] of gaps(z)) for (let b = 1; b < 10; b++) look(z, lo + ((hi - lo) * b) / 10);
+  }
+  if (!best) return null;
+  for (let r = 0; r < 2; r++) { // (refined round the best)
+    const sz = ((tz1 - tz0) / 32) / (r + 1), sy = best.room / (2 * (r + 1)), c = best;
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) look(c.z + (sz * a) / 3, c.y + (sy * b) / 3);
+  }
+  return best.room >= minRoom ? best : null;
+}
+
 let lastShot = '';
 // Barrel view: on when you're in the barrel and off when you come out of it, at
 // the same point (2026-11-17, the user; it used to stay on until you were
@@ -1171,6 +1206,8 @@ let lastShot = '';
 const VIEW_HOLD = 2.0, VIEW_IN = 0.3, VIEW_OUT = 0.6; // (s)
 let viewHold = 0, viewDwell = 0;
 const TUBE_CAM_BACK = 5.5, TUBE_CAM_UP = 1.5; // barrel view: this far behind and above the surfer (m)
+// ... and never closer behind them than this (the user, 2026-12-10: it could end up right in their back)
+const TUBE_CAM_MIN_BACK = 2.5;
 let camSnaps = 0; // (tests: how often the barrel view's last check had to move it, __dbg.cs)
 const TUBE_EASE = 5; // (/s: the barrel view's spot around you)
 let tubeView = false, tubeBlend = 0, camBack = TUBE_CAM_BACK, camBackWant = TUBE_CAM_BACK, lastTubeSpot = null;
@@ -1251,11 +1288,13 @@ function updateCamera(dt) {
       // pinched shut), or no clear view: then it looks closer and closer
       // along the inside of the tube, and if there's still nowhere it holds
       // its last spot inside the tube rather than popping out the back.
+      // (2026-12-10, the user: centred in the barrel's circle / oval as it collapses, tubeMiddle: as far back as there's still a
+      // tube open to you, in toward you only as it closes, never nearer than TUBE_CAM_MIN_BACK; not moved in or out of the tube
+      // otherwise)
       let spot = null;
-      for (let back = camBackWant; back >= 1.5 && !spot; back -= 0.5) {
-        const c = tubeCenter(p[0] - back, p[1] + TUBE_CAM_UP);
-        const s = c && [p[0] - back, c.y, c.z];
-        if (s && clearView(s, eye)) { spot = s; camBackWant = back; }
+      for (let back = camBackWant; back >= TUBE_CAM_MIN_BACK && !spot; back -= 0.5) {
+        const c = tubeMiddle(p[0] - back), s = c && [p[0] - back, c.y, c.z];
+        if (s && clearView(s, eye)) { spot = s; camBackWant = back; } // (and you in view from it: behind a pinch, the next one in)
       }
       camBackWant = spot ? Math.min(TUBE_CAM_BACK, camBackWant + dt * 1.5) : camBackWant;
       if (spot) {
@@ -1263,7 +1302,12 @@ function updateCamera(dt) {
         lastTubeSpot = [spot[0] - p[0], spot[1] - p[1], spot[2] - p[2]];
         spot[0] = p[0] - camBack;
       } else if (lastTubeSpot) spot = [p[0] + lastTubeSpot[0], p[1] + lastTubeSpot[1], p[2] + lastTubeSpot[2]];
-      if (spot) w = [spot[0], w[1] + (spot[1] - w[1]) * tubeBlend, w[2] + (spot[2] - w[2]) * tubeBlend];
+      if (spot) {
+        // (easing up into the tube or back down out of it, part way between there and the middle can be in the lip: then it keeps
+        // to the middle until the way is clear, 2026-12-10)
+        const mid = [spot[0], w[1] + (spot[1] - w[1]) * tubeBlend, w[2] + (spot[2] - w[2]) * tubeBlend];
+        w = tubeCamOK(mid, eye) ? mid : spot;
+      }
     } else {
       camBack = camBackWant = TUBE_CAM_BACK; lastTubeSpot = null;
       for (let i = 0; i < 10 && (insideWaterAt(w) || !clearView(w, eye)); i++) {
@@ -1336,7 +1380,7 @@ function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * (rider.falls ? 4 : rider.mode === 'wipe' ? 1.5 : 5));
   // (and it heads for a spot that's fine: easing up into the tube, the spot part way between behind you and the middle of
   // the tube could be in the lip or behind it, and the check below then snapped the camera; now the nearest good spot)
-  if (shot === 'tube' && !tubeCamOK(want, [p[0], p[1] + 0.9, p[2]])) want = safeTubeSpot(p, Math.min(TUBE_CAM_BACK, Math.max(0.5, p[0] - want[0])));
+  // (the barrel view keeps to the middle of the tube, tubeMiddle: no moving it to another spot here)
   if (shot === 'tube') {
     // The barrel view rides along with you and eases only its spot around you (2026-11-28, the user: it glitched): it used
     // to ease toward its spot in the wave's frame, fast (9/s) to keep up, so it both lagged ~1 m behind a fast surfer, into
@@ -1355,17 +1399,14 @@ function updateCamera(dt) {
   // (behind a closed barrel the water is in the way). If not, it comes in toward you along the tube to the first spot that
   // is, and failing that sits just behind your head. (Out of an open-ended section the open air with a clear view counts.)
   if (shot === 'tube') {
+    // (2026-12-10: no longer snapped toward you or out through the lip: it keeps to the middle of the tube, tubeMiddle. Easing there
+    // it can still cut through the lip, on the way out of the barrel view above all: then it slides on toward the middle quickly,
+    // TUBE_SLIDE, to the first point on the way that's clear)
     const eye = [p[0], p[1] + 0.9, p[2]];
-    if (!tubeCamOK(camPos, eye)) {
-      // (in the water or too near it, it jumps out; in the air with the lip only between you and it, it slides there quickly
-      // (2026-11-28: the jumps were the glitches) and you're hidden a frame or two)
-      const safe = safeTubeSpot(p, Math.min(TUBE_CAM_BACK, Math.max(0.5, p[0] - camPos[0])));
-      const gap = Math.hypot(safe[0] - camPos[0], safe[1] - camPos[1], safe[2] - camPos[2]), f = Math.min(TUBE_SLIDE, TUBE_SLIDE_MAX / (gap || 1));
-      // (out of the water it goes only as far toward the spot as it must, the first point on the way that's clear: the
-      // smallest jump; the next frames slide it on)
-      const toward = (t) => camPos.map((c, i) => c + (safe[i] - c) * t), clear = (q) => tubeCamAir(q);
-      let q = toward(f);
-      if (!clear(q)) { q = safe; for (let t = 0.1; t < 1; t += 0.1) { const r = toward(t); if (clear(r)) { q = r; break; } } }
+    if (!tubeCamOK(camPos, eye) && tubeCamOK(want, eye)) {
+      const toward = (t) => camPos.map((c, i) => c + (want[i] - c) * t);
+      let q = want;
+      for (let t = TUBE_SLIDE; t < 1; t += 0.1) { const r = toward(t); if (tubeCamOK(r, eye)) { q = r; break; } }
       camPos = q;
       camSnaps++;
     }
@@ -1717,7 +1758,7 @@ async function main() {
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
 
     frameMs = frameMs * 0.95 + (dt * 1000) * 0.05; // smoothed frame time
-    window.__dbg = { cs: camSnaps, shot: lastShot, cm: camMode, falls: !!rider.falls, so: rider.stepOff ? rider.stepOff.phase || 1 : 0, sp: +secPan.toFixed(2), ct: camTarget.map((x) => +x.toFixed(2)), asp: +aspectNow.toFixed(3), hd: +(rider.handDrag || 0).toFixed(2), stall: +(rider.stallK || 0).toFixed(2), view: tubeView, cam: camPos.map((x) => +x.toFixed(2)), pos: rider.pos.map((x) => +x.toFixed(2)), rt: +rider.t.toFixed(2), tube: !!rider.tube, wave: WAVE.id, wind: +(pose.windup || 0).toFixed(2), unl: +(pose.unload || 0).toFixed(2), ms: +frameMs.toFixed(1), phi: +(rider.phi * 57.3).toFixed(0), turn: touch.turn, tilt: touch.tilt, depth: rider.tube ? +tubeDepth(rider).toFixed(2) : null, state, mode: rider.mode, xs: +rider.xs.toFixed(1), y: +rider.pos[1].toFixed(1), score: Math.round(score), reason: rider.wipeReason, slash: !!rider.slash, slide: +(rider.slide * 57.3).toFixed(0), shuf: +(rider.shuf || 0).toFixed(2), pivot: +(rider.pivot || 0).toFixed(2), pivotUp: !!rider.pivotUp, foot: rider.foot, h: +(rider.height || 0).toFixed(2), ten: +(rider.ten || 0).toFixed(2), pk: +(rider.pocket || 0).toFixed(2) };
+    window.__dbg = { cs: camSnaps, shot: lastShot, back: +(rider.pos[0] - camPos[0]).toFixed(2), see: clearView(camPos, [rider.pos[0], rider.pos[1] + 0.9, rider.pos[2]]), wet: insideWaterAt(camPos), cm: camMode, falls: !!rider.falls, so: rider.stepOff ? rider.stepOff.phase || 1 : 0, sp: +secPan.toFixed(2), ct: camTarget.map((x) => +x.toFixed(2)), asp: +aspectNow.toFixed(3), hd: +(rider.handDrag || 0).toFixed(2), stall: +(rider.stallK || 0).toFixed(2), view: tubeView, cam: camPos.map((x) => +x.toFixed(2)), pos: rider.pos.map((x) => +x.toFixed(2)), rt: +rider.t.toFixed(2), tube: !!rider.tube, wave: WAVE.id, wind: +(pose.windup || 0).toFixed(2), unl: +(pose.unload || 0).toFixed(2), ms: +frameMs.toFixed(1), phi: +(rider.phi * 57.3).toFixed(0), turn: touch.turn, tilt: touch.tilt, depth: rider.tube ? +tubeDepth(rider).toFixed(2) : null, state, mode: rider.mode, xs: +rider.xs.toFixed(1), y: +rider.pos[1].toFixed(1), score: Math.round(score), reason: rider.wipeReason, slash: !!rider.slash, slide: +(rider.slide * 57.3).toFixed(0), shuf: +(rider.shuf || 0).toFixed(2), pivot: +(rider.pivot || 0).toFixed(2), pivotUp: !!rider.pivotUp, foot: rider.foot, h: +(rider.height || 0).toFixed(2), ten: +(rider.ten || 0).toFixed(2), pk: +(rider.pocket || 0).toFixed(2) };
     // HUD.
     msgTimer -= dt;
     if (msgTimer <= 0) $('msg').classList.remove('pop');
