@@ -2559,13 +2559,27 @@ function headCrouch(r) {
   const under = lipTipZ(r.xs) - r.pos[2], stalling = r.stall > 0 || turnAgo(r) > HEAD_STRAIGHT;
   if (under > HEAD_AT || under < -(stalling ? HEAD_STALL : HEAD_AT) || !(tubeHeight(WAVE.tubeScale ? r.xs : undefined) < HEAD_SMALL)) return 0;
   const tuck = stalling ? 0.3 + 0.7 * sstep(-HEAD_STALL, 0, under) : 0;
-  const T = TUNE, n = frameAt(r.xs, r.t).n, sg = n[1] < 0 ? -1 : 1, q = r.pos;
-  const up = v3.norm([0.5 * sg * n[0], 0.5 * sg * n[1] + 0.5, 0.5 * sg * n[2]]), L = T.standH + HEAD_GAP, a0 = 0.3;
+  // (the body axis as surfer.js stands it: half the face's outward normal, half up. No flipping the normal by its height: on a
+  // face leaning over, the normal points a little down and the flip turned the axis into the back of the wave, 2026-12-11)
+  const T = TUNE, n = frameAt(r.xs, r.t).n, q = r.pos;
+  const up = v3.norm([0.5 * n[0], 0.5 * n[1] + 0.5, 0.5 * n[2]]), L = T.standH + HEAD_GAP, a0 = 0.3;
   const hit = segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
   if (!hit) return tuck;
   const u = clamp((L - (a0 + hit.a * (L - a0))) / (T.standH - T.crouchH), 0, 1);
   return Math.max(tuck, u > 0 ? 0.3 + 0.7 * (0.5 - Math.sin(Math.asin(1 - 2 * u) / 3)) : 0); // (smoothstep turned back)
 }
+
+// Has your head gone up into the lip? (the user, 2026-12-11: knocked off the board.) Only a lip lower than you can crouch under:
+// the head at the full barrel stance (crouchH) along the body axis (headCrouch's), into the water more than HEAD_INTO m.
+// (Judged on the crouch you were in, the takeoff under a pitching lip and a rider just back under a small barrel's lip, not yet in
+// the tube where the barrel stance comes, were knocked off by a lip a crouch would have cleared.)
+function headInLip(r) {
+  if (r.mode !== 'surf' || !WAVE.tube || r.air || r.stepOff) return false;
+  const n = frameAt(r.xs, r.t).n, q = r.pos, a0 = 0.3, L = TUNE.crouchH - HEAD_INTO;
+  const up = v3.norm([0.5 * n[0], 0.5 * n[1] + 0.5, 0.5 * n[2]]); // (headCrouch's axis)
+  return !!segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
+}
+const HEAD_INTO = 0.1;
 
 // Is there water overhead? (barrel wave) The roof is the lip's underside:
 // an earlier part of the curve than the face you're riding that overhangs.
@@ -2608,6 +2622,7 @@ function checkHazards(r, dt) {
   // (no knock-off for riding into the whitewater down on the flats: the user, 2026-12-09, take it out. Sitting in it, foamLimit,
   // and falling behindLimit back still take you)
   if (!r.closeout && r.xs < -TUNE.behindLimit * (WAVE.section ? secFoam : 1)) return wipe(r, 'Caught by the whitewater!'); // (a section the curl ran through leaves you further back for a moment: built waves, 2026-11-23; Trestles as it was)
+  if (headInLip(r)) return wipe(r, 'Hit by the lip! (head up into it)');
   if (!WAVE.tube) { r.inBarrel = false; return; }
   // (a built wave's barrel sections, plan step 7: the tube rules only where the shape under you has a tube; ride out of a
   // barrel section and the tube just ends, as coming out of the barrel)
