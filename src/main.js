@@ -1106,6 +1106,16 @@ function handleEvents() {
 
 // ---------- camera ----------
 let camPos = [-6, 4, 12], camTarget = [0, 1, 0], aspectNow = 1.6, camPeel = PEEL_SPEED, camSeq = -1; // (camPeel: the smoothed peel speed the camera eases in)
+// ... and keeping at least `room` from the water all the way (the barrel view's spot: it comes in toward you as the curving tube's
+// wall closes across its view of you, before it's across it; the user, 2026-12-10: deep in Pipe it trailed behind the wall)
+function clearViewRoom(a, b, room = 0.25) {
+  if (!clearView(a, b)) return false;
+  for (let k = 1; k < 12; k++) {
+    const f = k / 12, q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    if (distToSlice(slice(q[0], 6), q[2], q[1]) < room) return false;
+  }
+  return true;
+}
 // Is there open air all the way from a to b? (no water surface crossed)
 function clearView(a, b) {
   for (let k = 1; k < 16; k++) {
@@ -1177,8 +1187,9 @@ function tubeMiddle(xs, minRoom = 0.15) {
   const dz = (zMax - zMin) / NZ; tz0 -= dz; tz1 += dz;
   let best = null;
   // (air by the count of surfaces above it too, airWithRoof: once the lip has landed the outline crosses itself, and a gap between
-  // a surface facing up and one facing down can be inside the water)
-  const look = (z, y) => { if (!airWithRoof(sl, z, y)) return; const room = distToSlice(sl, z, y); if (!best || room > best.room) best = { z, y, room }; };
+  // a surface facing up and one facing down can be inside the water) (all kept, `pts`: the next most central, tubeMiddle's alt)
+  const pts = [];
+  const look = (z, y) => { if (!airWithRoof(sl, z, y)) return; const room = distToSlice(sl, z, y); pts.push({ z, y, room }); if (!best || room > best.room) best = { z, y, room }; };
   for (let a = 0; a <= 32; a++) {
     const z = tz0 + ((tz1 - tz0) * a) / 32;
     for (const [lo, hi] of gaps(z)) for (let b = 1; b < 10; b++) look(z, lo + ((hi - lo) * b) / 10);
@@ -1188,7 +1199,10 @@ function tubeMiddle(xs, minRoom = 0.15) {
     const sz = ((tz1 - tz0) / 32) / (r + 1), sy = best.room / (2 * (r + 1)), c = best;
     for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) look(c.z + (sz * a) / 3, c.y + (sy * b) / 3);
   }
-  return best.room >= minRoom ? best : null;
+  if (best.room < minRoom) return null;
+  // (and the others, most central first, for when the very middle can't see you: the barrel view, deep in a curving tube)
+  best.alt = () => pts.filter((q) => q.room >= Math.max(minRoom, TUBE_CAM_ROOM)).sort((a, b) => b.room - a.room);
+  return best;
 }
 
 let lastShot = '';
@@ -1293,12 +1307,22 @@ function updateCamera(dt) {
       // otherwise)
       let spot = null;
       for (let back = camBackWant; back >= TUBE_CAM_MIN_BACK && !spot; back -= 0.5) {
-        const c = tubeMiddle(p[0] - back), s = c && [p[0] - back, c.y, c.z];
-        if (s && clearView(s, eye)) { spot = s; camBackWant = back; } // (and you in view from it: behind a pinch, the next one in)
+        const c = tubeMiddle(p[0] - back);
+        let s = c && [p[0] - back, c.y, c.z];
+        // (and you in view from it, with room; deep in a tube curving round you, the most central spot that has: the user,
+        // 2026-12-10; only at the nearest it may come, before that the next one in)
+        if (s && !clearViewRoom(s, eye)) {
+          s = null;
+          if (back - 0.5 < TUBE_CAM_MIN_BACK) for (const q of c.alt().slice(0, 40)) { const t = [p[0] - back, q.y, q.z]; if (clearViewRoom(t, eye)) { s = t; break; } }
+        }
+        if (s) { spot = s; camBackWant = back; }
       }
       camBackWant = spot ? Math.min(TUBE_CAM_BACK, camBackWant + dt * 1.5) : camBackWant;
       if (spot) {
-        camBack += (p[0] - spot[0] - camBack) * (1 - Math.exp(-dt * 6));
+        // (in toward you at once, when further back has lost sight of you: easing in, its spot was the middle of the tube nearer you
+        // but still as far back as before, in the wall, 2026-12-10; back out gently)
+        const bk = p[0] - spot[0];
+        camBack = bk < camBack ? bk : camBack + (bk - camBack) * (1 - Math.exp(-dt * 6));
         lastTubeSpot = [spot[0] - p[0], spot[1] - p[1], spot[2] - p[2]];
         spot[0] = p[0] - camBack;
       } else if (lastTubeSpot) spot = [p[0] + lastTubeSpot[0], p[1] + lastTubeSpot[1], p[2] + lastTubeSpot[2]];
