@@ -2371,7 +2371,8 @@ function stepSurf(r, input, dt) {
   // Only coming into it from unbroken water (the user, 2026-12-09: they went off sitting inside the whitewater): you were
   // clear of it no more than FOAM_FRESH s ago; already in it, turning back the whitewater just slows you as ever.
   const foamHere = foamAt(r.xs, r.t);
-  if (foamHere <= T.foamContact) r.clearAt = r.time;
+  // (clean water on the face, not the flats (the user, 2026-12-11): from the flats into the whitewater it just slows you)
+  if (foamHere <= T.foamContact && r.t <= T.tBottom) r.clearAt = r.time;
   if (ready && !r.assist && !r.lipSnap && !r.floater && cosp < -0.15 && foamHere > T.foamContact && r.time - (r.clearAt ?? -9) <= FOAM_FRESH) {
     const hNow = waveHeightFrac(r.pos[1]);
     // (a section's whitewater (Trestles, wave.js sectionGrace): any turn rebounds off it at any height, and hitting
@@ -2550,7 +2551,7 @@ function airTouch(r, prev, input, dt) {
 // head comes down mostly in the deeper part of the crouch (surfer.js: from 0.3 on, smoothly), so that's what's turned back
 // here. Only right at the lip (within HEAD_AT m of its tip, under it or in front) and only in a small barrel (a tube under
 // HEAD_SMALL m, where the stance tightens too: `tight`): the user, 2026-12-10, it crouched too early and too often. 0 otherwise.
-const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.0, HEAD_STRAIGHT = 0.25;
+const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.5, HEAD_STRAIGHT = 0.25;
 function headCrouch(r) {
   if (r.mode !== 'surf' || !WAVE.tube || r.air) return 0;
   // (stalling, from HEAD_STALL m in front of the lip's tip: tucking down as it comes over you, the full barrel stance by the tip; the
