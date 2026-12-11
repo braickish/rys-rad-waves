@@ -2338,6 +2338,10 @@ function stepSurf(r, input, dt) {
         // (out from the face at 1.2 m/s, in proportion to the wave below Raglan's size (a built wave's sizeK): on Haleiwa's 2.5 m
         // face the same drift carried airs to its foot, out on the flats; the user, 2026-11-30)
         r.vel = [r.speed * cosp - PEEL_SPEED, up, 1.2 * Math.min(1, WAVE.sizeK || 1)];
+        // (the shoulder backing off, its countdown showing: an air goes up and over, landing behind the wave, how you kick out
+        // (the landing over the back steps you off, stepAir); the user, 2026-12-11)
+        const endNow = endCountdown() && waveEnd()?.kind === 'shoulder';
+        if (endNow) { r.vel[2] = -2.5; r.overTheBack = true; }
         r.events.push({ type: 'launch', big, vy: r.vy, since: r.time - (r.lastBusy ?? -9) }); // (vy, since: how fast you were rising, time since the last move)
         r.bigAir = big;
         r.airGrace = { until: r.time + AIR_GRACE, phi: r.phi, speed: r.speed, cool: r.moveCooldown, t: r.t }; // (a turn straight after: the lip's turn after all, stepAir)
