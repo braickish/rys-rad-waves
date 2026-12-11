@@ -39,7 +39,7 @@ function ik(root, target, l1, l2, pole) {
 }
 
 const J_LEG = 0.92; // (surfer.js THIGH + SHIN)
-const CLAV_REACH = 25 * Math.PI / 180; // (paddling: how far the collarbone turns as the arm reaches forward)
+const CLAV_REACH = 0; // (paddling: how far the collarbone turns as the arm reaches forward; 0, the shoulder held still, the user 2026-12-11 (was 25 deg))
 
 export function createBody(model) {
   const R0 = model.rest, H = (n) => R0[n].head;
