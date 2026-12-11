@@ -803,13 +803,15 @@ export function surferObjects(pose, rider, info, dt) {
     // (2026-12-11, the user: the shoulder reaching forward with the arm (EXT m at full reach; body.js turns the collarbone);
     // the hand on one straight line along the board all the way round, OUT past the shoulder, within the arm's reach (it was
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
-    // slow at the catch in front and the finish at the hip (PULL_EASE; coming forward as before). Half and half still, so one
+    // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, PULL_EASE = 2.4, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
-      const e = pulling ? k ** PULL_EASE / (k ** PULL_EASE + (1 - k) ** PULL_EASE) : 0.5 - 0.5 * Math.cos(Math.PI * k);
+      // (a pendulum's timing, the user 2026-12-11: both ways, hanging at each end and swinging through the middle, SWING x the
+      // average pace there)
+      const e = k ** SWING / (k ** SWING + (1 - k) ** SWING);
       const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
       const ext = sstepS(REACH - EXT_FROM, REACH, x); // (the shoulder reaches only right at the front, the last EXT_FROM m, and is even the rest of the stroke; the user, 2026-12-11)
       const sh = add(sh0, v3.mul(bf, EXT * ext));
