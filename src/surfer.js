@@ -847,7 +847,7 @@ export function surferObjects(pose, rider, info, dt) {
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
     // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.15, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, OUT_SWEEP = 0.2, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.15, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, OUT_SWEEP = 0.2, REC_UP = 8 * Math.PI / 180, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
@@ -877,6 +877,13 @@ export function surferObjects(pose, rider, info, dt) {
       let up = v3.norm(v3.sub(a.joint, sh));
       const lat = v3.dot(up, Lb) * side;
       if (lat < ARM_OUT) up = v3.norm(add(v3.rej(up, Lb), v3.mul(Lb, side * ARM_OUT * v3.len(v3.rej(up, Lb)) / Math.sqrt(1 - ARM_OUT * ARM_OUT))));
+      // (coming forward the upper arm stays level, REC_UP over the deck, so the shoulder doesn't turn down and up with it: with the
+      // elbow bent out to the side it rose to ~20 deg and dipped ~10 below, the shoulder dropping; the user, 2026-12-11. Eased in
+      // and out over the first and last quarter, where it joins the pull)
+      if (!pulling) {
+        const flat = v3.rej(up, ub), lvl = v3.norm(add(flat, v3.mul(ub, Math.tan(REC_UP) * v3.len(flat))));
+        up = v3.norm(lerp3(up, lvl, sstepS(0, 0.25, k) * (1 - sstepS(0.75, 1, k))));
+      }
       const fore = v3.norm(v3.sub(a.end, add(sh, v3.mul(up, UPPER))));
       const pushHand = at(0.22, 0.02, 0.24 * side);
       const pu = ik(sh0, pushHand, UPPER, FORE, elbowOutP(side)); // (pushing up: the hands on the deck beside the chest)
