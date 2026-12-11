@@ -583,10 +583,10 @@ var<private> seed: u32;
 fn rnd() -> f32 { seed = pcg(seed); return f32(seed) / 4294967295.0; }
 fn rs() -> f32 { return rnd() * 2.0 - 1.0; }
 
-fn lipAt(xs: f32) -> array<vec4f, 3> {
+fn lipAt(xs: f32) -> array<vec4f, 4> {
   let n = i32(F.params.z);
   let k = clamp(i32((xs - F.params.x) / F.params.y), 0, n - 1);
-  return array<vec4f, 3>(lip[k * 3], lip[k * 3 + 1], lip[k * 3 + 2]);
+  return array<vec4f, 4>(lip[k * 4], lip[k * 4 + 1], lip[k * 4 + 2], lip[k * 4 + 3]);
 }
 
 fn respawn(id: u32) -> P {
@@ -609,10 +609,11 @@ fn respawn(id: u32) -> P {
   if (r0 >= 0.37 && r0 < 0.43) {
     // Where the lip lands: whitewater bursting up off the water in front of
     // the tube and blowing out toward shore (away from the tube).
-    let xs = mix(-22.0, 0.0, rnd());
+    // (from where the curtain meets the water, L[3], and along a stretch in proportion to the wave, F.fx.y)
+    let xs = mix(-22.0, 0.0, rnd()) * F.fx.y;
     let L = lipAt(xs);
-    if (rnd() > L[2].w || L[0].x > 1.2) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
-    let pos = vec3f(xs + rs() * 0.3, max(L[0].x, -0.4) + rnd() * 0.3, L[0].y + 0.2 + rnd() * 0.6);
+    if (rnd() > L[2].w || L[3].x > 1.2) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
+    let pos = vec3f(xs + rs() * 0.3, max(L[3].x, -0.4) + rnd() * 0.3, L[3].y + 0.2 + rnd() * 0.6);
     let v = vec3f(-peel * (0.3 + rnd() * 0.3) + rs() * 1.0, 2.0 + rnd() * 5.0, 1.0 + rnd() * 3.5);
     p.pos = vec4f(pos, 0.8 + rnd() * 0.9);
     p.vel = vec4f(v, 1.0);

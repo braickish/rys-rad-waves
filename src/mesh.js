@@ -84,14 +84,17 @@ export function slicePhases(out = new Float32Array(WATER_XS.length * SLICE_STRID
   return out;
 }
 
-// Lip table for particle emitters: per xs, three vec4s:
+// Lip table for particle emitters: per xs, four vec4s:
 //   [tipY, tipZ, dirY, dirZ], [tubeCenterY, tubeCenterZ, phase, white],
 //   [crestY, crestZ, plume, impact] (plume: spray blowing back off the crest;
-//   impact: whitewater bursting up where the lip lands)
+//   impact: whitewater bursting up where the lip lands), [landY, landZ, 0, 0]
+//   (where the lip's curtain meets the water: its lowest point past the tip, the
+//   impact's spot; a built wave's lipT is up at the crest, so the tip stayed 2-3 m
+//   up when the lip had landed and the impact never showed, the user, 2026-12-10)
 export const LIP = { x0: -45, step: 0.5, count: 121 }; // (every 0.5 m, was 0.25: a cross-section each costs, ~2.3 ms a frame on a built wave's
 // barrels (Pipe, Haleiwa) at 0.25, half that now; the particles only spawn from it, and nearest-neighbour at 0.5 m doesn't show. The
 // user, 2026-12-01: Pipe at 25 fps. The shader reads x0/step/count from the frame, renderer.js)
-export function buildLipTable(data = new Float32Array(LIP.count * 12)) {
+export function buildLipTable(data = new Float32Array(LIP.count * 16)) {
   // (each cross-section's shape is worked out once and every point read off it: the same numbers as
   // calling surface() for each point, which redid the wave shape 18 times per xs, every frame)
   const cp = new Float64Array(NP * 2), o = [0, 0];
@@ -114,7 +117,10 @@ export function buildLipTable(data = new Float32Array(LIP.count * 12)) {
     for (let t = 3.0; t <= 6.5; t += 0.25) { at(t, b); if (b[1] > best) { best = b[1]; d[1] = b[1]; d[2] = b[2]; } }
     const plume = WAVE.plume ? WAVE.plume(s, xs) : 0; // (xs: a built wave's by its shape there)
     const impact = WAVE.lipImpact ? WAVE.lipImpact(s, xs) : 0; // (xs: a built wave's by its shape there)
-    data.set([a[1], a[2], dy / l, dz / l, (a[1] + c[1]) * 0.5, (a[2] + c[2]) * 0.5, s, white, d[1], d[2], plume, impact], i * 12);
+    let landY = 1e9, landZ = 0;
+    if (impact > 0) for (let t = tipT + 0.25; t <= 11; t += 0.25) { at(t, b); if (b[1] < landY) { landY = b[1]; landZ = b[2]; } }
+    if (landY > 1e8) { landY = a[1]; landZ = a[2]; }
+    data.set([a[1], a[2], dy / l, dz / l, (a[1] + c[1]) * 0.5, (a[2] + c[2]) * 0.5, s, white, d[1], d[2], plume, impact, landY, landZ, 0, 0], i * 16);
   }
   return data;
 }
