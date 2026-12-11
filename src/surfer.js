@@ -798,7 +798,9 @@ export function surferObjects(pose, rider, info, dt) {
     // from the shoulder, along the board (bf), out past the rail (Lb) and down (ub); the elbow by the arm's own lengths, bent out
     // and up pulling, straight up coming forward)
     const pShF = add(pNeck, v3.mul(Lb, 0.19 * sideF)), pShB = add(pNeck, v3.mul(Lb, -0.19 * sideF));
-    const PULL = 0.55, REACH = 0.5, BACK = -0.35, DEEP = 0.5;
+    // (PULL: half the stroke pulling, half coming forward, so with the arms half a stroke apart one is all the way back just as the
+    // other is all the way forward, and the other way round: the user, 2026-12-11; at 0.55 they were ~5% of a stroke off)
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5;
     const armAt = (sh, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL), e = 0.5 - 0.5 * Math.cos(Math.PI * k);
