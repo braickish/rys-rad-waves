@@ -2540,16 +2540,20 @@ function airTouch(r, prev, input, dt) {
 // head comes down mostly in the deeper part of the crouch (surfer.js: from 0.3 on, smoothly), so that's what's turned back
 // here. Only right at the lip (within HEAD_AT m of its tip, under it or in front) and only in a small barrel (a tube under
 // HEAD_SMALL m, where the stance tightens too: `tight`): the user, 2026-12-10, it crouched too early and too often. 0 otherwise.
-const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15;
+const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.0;
 function headCrouch(r) {
   if (r.mode !== 'surf' || !WAVE.tube || r.air) return 0;
-  if (Math.abs(lipTipZ(r.xs) - r.pos[2]) > HEAD_AT || !(tubeHeight(WAVE.tubeScale ? r.xs : undefined) < HEAD_SMALL)) return 0;
+  // (stalling, from HEAD_STALL m in front of the lip's tip: tucking down as it comes over you, the full barrel stance by the tip; the
+  // user, 2026-12-11)
+  const under = lipTipZ(r.xs) - r.pos[2], stalling = r.stall > 0;
+  if (under > HEAD_AT || under < -(stalling ? HEAD_STALL : HEAD_AT) || !(tubeHeight(WAVE.tubeScale ? r.xs : undefined) < HEAD_SMALL)) return 0;
+  const tuck = stalling ? 0.3 + 0.7 * sstep(-HEAD_STALL, 0, under) : 0;
   const T = TUNE, n = frameAt(r.xs, r.t).n, sg = n[1] < 0 ? -1 : 1, q = r.pos;
   const up = v3.norm([0.5 * sg * n[0], 0.5 * sg * n[1] + 0.5, 0.5 * sg * n[2]]), L = T.standH + HEAD_GAP, a0 = 0.3;
   const hit = segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
-  if (!hit) return 0;
+  if (!hit) return tuck;
   const u = clamp((L - (a0 + hit.a * (L - a0))) / (T.standH - T.crouchH), 0, 1);
-  return u > 0 ? 0.3 + 0.7 * (0.5 - Math.sin(Math.asin(1 - 2 * u) / 3)) : 0; // (smoothstep turned back)
+  return Math.max(tuck, u > 0 ? 0.3 + 0.7 * (0.5 - Math.sin(Math.asin(1 - 2 * u) / 3)) : 0); // (smoothstep turned back)
 }
 
 // Is there water overhead? (barrel wave) The roof is the lip's underside:
