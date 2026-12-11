@@ -108,12 +108,13 @@ export function createBody(model) {
     for (const [side, arm, poleW, key] of [[front, J.armF, J.poleF, 'f'], [back, J.armB, J.poleB, 'b']]) {
       let shP = at('spine_03', H('upperarm_' + side));
       const pad = J.prone && (key === 'f' ? J.padArmF : J.padArmB);
-      // (paddling, the shoulder reaching forward with the arm, pad.ext: the collarbone turned toward the head about its root, up to
-      // CLAV_REACH, carrying the shoulder ~6 cm forward; the user, 2026-12-11)
+      // (paddling, the shoulder reaching forward with the arm, pad.ext: the collarbone turned toward the nose about its root, up to
+      // CLAV_REACH, carrying the shoulder ~6 cm forward; the user, 2026-12-11. Turned about the board's up (J.ub), so the shoulder
+      // keeps its height over the deck: about the line to the head it rose and fell with each stroke)
       if (pad && pad.ext > 0.001) {
-        const c = at('spine_03', H('clavicle_' + side)), v = sub(shP, c), ax = cross(v, J.torsoDir);
-        if (len(ax) > 1e-6) {
-          const A = norm(ax), th = CLAV_REACH * pad.ext * J.prone, cs = Math.cos(th), sn = Math.sin(th);
+        const c = at('spine_03', H('clavicle_' + side)), v = sub(shP, c), fwd = norm(rej(J.torsoDir, J.ub)), sg = dot(cross(J.ub, v), fwd);
+        if (Math.abs(sg) > 1e-6) {
+          const A = mul(norm(J.ub), Math.sign(sg)), th = CLAV_REACH * pad.ext * J.prone, cs = Math.cos(th), sn = Math.sin(th);
           const rot = (u) => add(add(mul(u, cs), mul(cross(A, u), sn)), mul(A, dot(A, u) * (1 - cs))); // (Rodrigues)
           put('clavicle_' + side, mulRT(bodyFrame(rot(J.torsoDir), rot(J.chest)), REST), c);
           shP = at('clavicle_' + side, H('upperarm_' + side));
@@ -136,8 +137,11 @@ export function createBody(model) {
       // arm out to the side, the forearm down into the water. Our pose's arm is longer, so its hands were out of this one's
       // reach and the arm went straight, a stick to the hand; the twist through the whole arm from the bend, as ever)
       if (pad) {
-        // (the hand on the stroke's line at this body's reach, pad.rel in arm lengths from the shoulder; the elbow out by pad.up)
-        const el = add(shP, mul(pad.up, L.upper)), hd = pad.rel ? add(el, mul(norm(sub(add(shP, mul(pad.rel, L.upper + L.fore)), el)), L.fore)) : add(el, mul(pad.fore, L.fore));
+        // (the hand on the stroke's line at this body's reach, pad.rel in arm lengths from the shoulder, the arm solved to it (a pose
+        // an arm can make), its elbow bent out toward pad.up's side)
+        let el, hd;
+        if (pad.rel) { const a = ik(shP, add(shP, mul(pad.rel, L.upper + L.fore)), L.upper, L.fore, pad.up); el = a.joint; hd = a.end; }
+        else { el = add(shP, mul(pad.up, L.upper)); hd = add(el, mul(pad.fore, L.fore)); }
         s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
         const b = rej(sub(s.joint, shP), norm(sub(s.end, shP)));
         if (len(b) > 0.02) { pr = norm(b); lastBend[key] = toB(pr); }
