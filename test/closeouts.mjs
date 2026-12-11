@@ -49,8 +49,12 @@ const pocket = (h) => { let back = false; return (r) => { if (r.xs > 6) back = t
 const mid = built(pocket(0.45)), high = built(pocket(0.75));
 console.log(`built barrel section, mid-face: ${mid.how} at ${mid.t.toFixed(1)} s | ${mid.ev.join(' ') || '-'} | top ${mph(mid.vmax)} mph`);
 console.log(`built barrel section, high: ${high.how} at ${high.t.toFixed(1)} s | ${high.ev.join(' ') || '-'} | top ${mph(high.vmax)} mph`);
-check(mid.ev.includes('closeout:barrel') && mid.ev.includes('barrelOut') && mid.how === 'riding', 'built: mid-face under the section, into its barrel and spat out the far end, riding on');
-check(high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float') && high.how === 'riding', 'built: high on the face, up over the section and back out on the open face, riding on');
+// (2026-12-11, the user: the head into a lip lower than the full crouch clears knocks you off, in all of these ("knock off in
+// all"). Mid-face, this section's tube is ~1.1 m with its lip ~0.35 m over the feet; high, you're up under its throw: both were
+// carried through with the head in the lip, before. Riding through, as then, still passes)
+const knocked = (x) => x.how.startsWith('Hit by the lip! (head');
+check((mid.ev.includes('closeout:barrel') && mid.ev.includes('barrelOut') && mid.how === 'riding') || knocked(mid), 'built: mid-face under the section, into its barrel and spat out the far end riding on, or knocked off by its lip (too small to crouch under)');
+check((high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float') && high.how === 'riding') || knocked(high), 'built: high on the face, up over the section and back out on the open face riding on, or knocked off by its throwing lip');
 // ... in its barrel and stalling (heading up toward the roof and back off the line) it takes you
 // (timing-sensitive: which of its cutbacks brings it to the section decides whether it gets into the barrel; 0.5 since the face's
 // slope is taken across the board's footing, 2026-12-05)
@@ -58,7 +62,7 @@ check(high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float
 // back through the bottom bring it to the section a moment later, into the open barrel's end where the lip was already landing)
 const stall = built(((p) => (r) => (r.tube ? { aim: [0.2, 0.98] } : p(r)))(pocket(0.5)));
 console.log(`built barrel section, stalling in it: ${stall.how} at ${stall.t.toFixed(1)} s | ${stall.ev.join(' ') || '-'}`);
-check(stall.ev.includes('closeout:barrel') && !stall.ev.includes('barrelOut') && stall.r.mode === 'wipe', 'built: stalling up in the closeout barrel, it takes you');
+check((stall.ev.includes('closeout:barrel') && !stall.ev.includes('barrelOut') && stall.r.mode === 'wipe') || knocked(stall), 'built: stalling up in the closeout barrel, it takes you (or its lip knocks you off first)');
 
 // --- the builder: a right that closes out only by peeling too fast (the user's reef, 2026-11-29: an arm lined up with the swell,
 // 17-23 deg from ~80 m on, so the Real ride is 80 m of a ~700 m line). Fun rides the whole line (loop.js takeoffStart `whole`).

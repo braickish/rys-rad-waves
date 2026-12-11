@@ -43,7 +43,8 @@ for (const [lo, hi] of [[0.15, 0.8], [0.3, 0.95], [0.05, 0.6], [0.4, 0.75], [0.2
     // curl swallowed these bots into the takeoff barrel and they pumped up into it)
     const inp = r.tube || (r.xs < 0 && r.height > 0.4) ? { aim: [Math.cos(-0.5), Math.sin(-0.5)] } : Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 };
     R.stepRider(r, inp, dt);
-    if (r.mode === 'wipe') { if (W.barrelEndLeadMax(r.xs) > R.TUNE.barrelEndOut) caught.push(r.wipeReason); break; } // (where it's collapsing: its stages run ahead by more than the tube's spit-out line, rider.js; a lip at the curl just inside the stretch isn't the collapse)
+    // (the head into a lip lower than the full crouch clears: knocked off, the user's rule, 2026-12-11; not the collapse catching you)
+    if (r.mode === 'wipe') { if (W.barrelEndLeadMax(r.xs) > R.TUNE.barrelEndOut && !r.wipeReason.startsWith('Hit by the lip! (head')) caught.push(r.wipeReason); break; } // (where it's collapsing: its stages run ahead by more than the tube's spit-out line, rider.js; a lip at the curl just inside the stretch isn't the collapse)
   }
 }
 check(caught.length === 0, `riders aren't caught by the collapse (${caught.join('; ') || 'none'})`);
