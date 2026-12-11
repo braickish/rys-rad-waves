@@ -1218,7 +1218,8 @@ let lastShot = '';
 // been in the barrel VIEW_IN, and out once you've been out of it VIEW_OUT, so a flick under the lip or a moment out between
 // two sections doesn't cut; and after a switch it holds VIEW_HOLD (was 1 s) before it can switch again.
 const VIEW_HOLD = 2.0, VIEW_IN = 0.3, VIEW_OUT = 0.6; // (s)
-let viewHold = 0, viewDwell = 0;
+let viewHold = 0, viewDwell = 0, lostSight = 0;
+const LOST_SIGHT = 0.05; // (s: a frame or two, not a flicker of the lip)
 const TUBE_CAM_BACK = 5.5, TUBE_CAM_UP = 1.5; // barrel view: this far behind and above the surfer (m)
 // ... and never closer behind them than this (the user, 2026-12-10: it could end up right in their back)
 const TUBE_CAM_MIN_BACK = 2.5;
@@ -1241,6 +1242,10 @@ function updateTubeView(dt) {
   viewHold = Math.max(0, viewHold - dt);
   viewDwell = !!rider.tube !== tubeView ? viewDwell + dt : 0; // (how long the barrel has disagreed with the view)
   if (viewHold === 0 && viewDwell >= (tubeView ? VIEW_OUT : VIEW_IN)) { tubeView = !tubeView; viewHold = VIEW_HOLD; viewDwell = 0; }
+  // (out of the barrel and the barrel view has lost sight of you, LOST_SIGHT: back to the riding view now, not after VIEW_OUT or
+  // a hold: you're out past the lip, and from inside the tube it's between you and the camera; the user, 2026-12-10)
+  lostSight = tubeView && !rider.tube && barrelStart === 0 && !clearView(camPos, [rider.pos[0], rider.pos[1] + 0.9, rider.pos[2]]) ? lostSight + dt : 0;
+  if (lostSight >= LOST_SIGHT) { tubeView = false; viewHold = VIEW_HOLD; viewDwell = 0; lostSight = 0; }
   const inTube = rider.tube ? 1 : 0;
   tubeBlend += (inTube - tubeBlend) * (1 - Math.exp(-dt * 3));
 }
