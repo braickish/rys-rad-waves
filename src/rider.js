@@ -2155,8 +2155,11 @@ function stepSurf(r, input, dt) {
     && !(turningNow && sinp > 0.55)
     && !(T.snapIntoLip > 0 && youngLip(r.xs) && foamAt(r.xs, r.t) <= 0.65) // (on the lip's edge wait for the top: a turn there snaps)
     && !(steepIn(r, sinp) && foamAhead(r.xs, top)); // (steeply up into foam ahead of the curl: on to the top, where it's a lip or a section)
-  if (highOnFoam && !T.floaters && !T.softFoam) return wipe(r, 'Over the falls! (too heavy to float)');
-  if (highOnFoam && T.floaters) { // (softFoam waves without floaters: you just climb the foam, which slows you)
+  // (no floating a barrelling section's whitewater (tubeAt over half, as the hand drag's): the user, 2026-12-11. It's too heavy: as
+  // a wave without floaters, over the falls)
+  const floats = T.floaters && !(WAVE.tube && tubeAt(r.xs) > 0.5);
+  if (highOnFoam && !floats && !T.softFoam) return wipe(r, T.floaters ? 'Over the falls! (no floating a barrel\'s whitewater)' : 'Over the falls! (too heavy to float)');
+  if (highOnFoam && floats) { // (softFoam waves without floaters: you just climb the foam, which slows you)
     r.floater = { time: 0, t: r.t };
     if (ready) {
       r.events.push({ type: 'move', move: 'floater', speed: r.speed, combo: r.time - (r.lastBottomTurn ?? -9) < T.comboWindow, xs: r.xs });
@@ -2233,10 +2236,10 @@ function stepSurf(r, input, dt) {
       && (turning || T.airs && riseOk && sinp > 0.4 // (the air below's own test, so it never sends you over the back instead)
         && (T.airPopPerSpeed > 0 ? r.speed > airSpeedAt(r.xs) : r.speed > T.airSpeed || (r.xs - T.curlZone[0] < T.airCurlZone && r.speed > T.airMinSpeed)))) inWhitewater = false;
     const combo = r.time - (r.lastBottomTurn ?? -9) < T.comboWindow;
-    if (inWhitewater && !T.floaters && !T.softFoam) return wipe(r, 'Over the falls!');
+    if (inWhitewater && !floats && !T.softFoam) return wipe(r, T.floaters ? 'Over the falls! (no floating a barrel\'s whitewater)' : 'Over the falls!');
     // (soft whitewater without floaters, the longboard: turn off it for a re-entry, or it knocks you off)
     if (inWhitewater && !T.floaters && T.softFoam && !turning) return wipe(r, 'Knocked off by the whitewater! (turn off the top of it)');
-    if (inWhitewater && T.floaters && cosp > -0.15 && !(turning && sinp > 0.55) && !(turning && ready && vertSnapOk(r, sinp))) { // (a vertical snap in the curl's young whitewater beats a floater)
+    if (inWhitewater && floats && cosp > -0.15 && !(turning && sinp > 0.55) && !(turning && ready && vertSnapOk(r, sinp))) { // (a vertical snap in the curl's young whitewater beats a floater)
       // Into the whitewater heading down the line: ride along the top of it.
       r.floater = { time: 0, t: r.t };
       if (ready) {
@@ -2540,12 +2543,13 @@ function airTouch(r, prev, input, dt) {
 // head comes down mostly in the deeper part of the crouch (surfer.js: from 0.3 on, smoothly), so that's what's turned back
 // here. Only right at the lip (within HEAD_AT m of its tip, under it or in front) and only in a small barrel (a tube under
 // HEAD_SMALL m, where the stance tightens too: `tight`): the user, 2026-12-10, it crouched too early and too often. 0 otherwise.
-const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.0;
+const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.0, HEAD_STRAIGHT = 0.25;
 function headCrouch(r) {
   if (r.mode !== 'surf' || !WAVE.tube || r.air) return 0;
   // (stalling, from HEAD_STALL m in front of the lip's tip: tucking down as it comes over you, the full barrel stance by the tip; the
   // user, 2026-12-11)
-  const under = lipTipZ(r.xs) - r.pos[2], stalling = r.stall > 0;
+  // (and not turning, riding straight in: the user, 2026-12-11; HEAD_STRAIGHT s since you last turned or steered)
+  const under = lipTipZ(r.xs) - r.pos[2], stalling = r.stall > 0 || turnAgo(r) > HEAD_STRAIGHT;
   if (under > HEAD_AT || under < -(stalling ? HEAD_STALL : HEAD_AT) || !(tubeHeight(WAVE.tubeScale ? r.xs : undefined) < HEAD_SMALL)) return 0;
   const tuck = stalling ? 0.3 + 0.7 * sstep(-HEAD_STALL, 0, under) : 0;
   const T = TUNE, n = frameAt(r.xs, r.t).n, sg = n[1] < 0 ? -1 : 1, q = r.pos;
