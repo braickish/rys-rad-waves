@@ -2564,13 +2564,21 @@ function airTouch(r, prev, input, dt) {
 // here. Only right at the lip (within HEAD_AT m of its tip, under it or in front) and only in a small barrel (a tube under
 // HEAD_SMALL m, where the stance tightens too: `tight`): the user, 2026-12-10, it crouched too early and too often. 0 otherwise.
 const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.5, HEAD_STRAIGHT = 0.25;
+// (a barrelling section here, under `small` m tall if given: on a built wave its shape has a tube (tubeAt over half, as the hand
+// drag's), and a real one, taller than nothing. Only `tubeHeight < small` crouched you on waves with no barrel at all: Hazards'
+// tube height is negative (-0.8 m) where there's none, the user, 2026-12-11)
+function barrelHere(xs, small = Infinity) {
+  if (!WAVE.tube || (WAVE.tubeScale && !(tubeAt(xs) > 0.5))) return false;
+  const h = tubeHeight(WAVE.tubeScale ? xs : undefined);
+  return h > 0 && h < small;
+}
 function headCrouch(r) {
   if (r.mode !== 'surf' || !WAVE.tube || r.air) return 0;
   // (stalling, from HEAD_STALL m in front of the lip's tip: tucking down as it comes over you, the full barrel stance by the tip; the
   // user, 2026-12-11)
   // (and not turning, riding straight in: the user, 2026-12-11; HEAD_STRAIGHT s since you last turned or steered)
   const under = lipTipZ(r.xs) - r.pos[2], stalling = r.stall > 0 || turnAgo(r) > HEAD_STRAIGHT;
-  if (under > HEAD_AT || under < -(stalling ? HEAD_STALL : HEAD_AT) || !(tubeHeight(WAVE.tubeScale ? r.xs : undefined) < HEAD_SMALL)) return 0;
+  if (under > HEAD_AT || under < -(stalling ? HEAD_STALL : HEAD_AT) || !barrelHere(r.xs, HEAD_SMALL)) return 0;
   const tuck = stalling ? 0.3 + 0.7 * sstep(-HEAD_STALL, 0, under) : 0;
   // (the body axis as surfer.js stands it: half the face's outward normal, half up. No flipping the normal by its height: on a
   // face leaning over, the normal points a little down and the flip turned the axis into the back of the wave, 2026-12-11)
@@ -2588,7 +2596,7 @@ function headCrouch(r) {
 // the tube where the barrel stance comes, were knocked off by a lip a crouch would have cleared.)
 function headInLip(r) {
   // (none where a barrel's end is collapsing (wave.js barrelEnd): the user, 2026-12-11; the collapse's own rules decide there)
-  if (r.mode !== 'surf' || !WAVE.tube || r.air || r.stepOff || barrelEnd(r.xs) > 0) return false;
+  if (r.mode !== 'surf' || !WAVE.tube || r.air || r.stepOff || barrelEnd(r.xs) > 0 || !barrelHere(r.xs)) return false; // (only a barrelling section's lip)
   const n = frameAt(r.xs, r.t).n, q = r.pos, a0 = 0.3, L = TUNE.crouchH - HEAD_INTO;
   const up = v3.norm([0.5 * n[0], 0.5 * n[1] + 0.5, 0.5 * n[2]]); // (headCrouch's axis)
   return !!segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
