@@ -35,6 +35,7 @@ export const currentStanceOf = () => stanceWhich || WAVE.stance || 'goofy';
 const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
 // (PADDLE_STROKE: a stroke's time as you start paddling, down to PADDLE_FAST as you keep at it, over PADDLE_BUILD s of holding
 // paddle, then held there; the user, 2026-12-11)
+const STEP_SHORE_TURN = 35 * Math.PI / 180; // (stepping off: the body turned toward the beach this far, at most)
 const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.95, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
@@ -458,6 +459,12 @@ export function surferObjects(pose, rider, info, dt) {
     // and the shoulders swapped, the back hand jumping ~0.7 m forward in a frame as the nose came level)
     if (yaw < CHEST_MIN_BACK || v3.dot(cf, sB) < 0) chest = v3.norm(v3.add(v3.mul(fB, Math.cos(CHEST_MIN_BACK)), v3.mul(sB, Math.sin(CHEST_MIN_BACK))));
   }
+  // (stepping off the side: the body turns toward the beach a little, up to STEP_SHORE_TURN, as you step; the user, 2026-12-11)
+  if (sOff && sOff.kind === 'step' && sOff.t0 != null) {
+    const w = sstepS(0, STEP_OFF.step + 0.15, sOff.time - sOff.t0), cf = v3.norm(v3.rej(chest, bodyUp)), sh = v3.norm(v3.rej([0, 0, 1], bodyUp));
+    const ang = Math.acos(clamp(v3.dot(cf, sh), -1, 1)), sgn = Math.sign(v3.dot(v3.cross(cf, sh), bodyUp)) || 1;
+    chest = v3.norm(rotateAbout(chest, bodyUp, sgn * Math.min(ang, STEP_SHORE_TURN) * w));
+  }
   // (backside the hips turn only `HIP_SHARE_BACK` as far as the shoulders: the shoulders rotate round over still hips, the user,
   // 2026-11-28; body.js turns the spine between them)
   // (... and they sit squarer to the rail than the chest: opened only `HIP_OPEN_BACK` toward the nose, not the chest's `open`;
@@ -543,7 +550,17 @@ export function surferObjects(pose, rider, info, dt) {
     backFoot = lerp3(backFoot, tf(-1), tuck);
     frontFoot = lerp3(frontFoot, tf(1), tuck);
   }
-  if (so >= 0) {
+  if (so >= 0 && sOff.kind === 'step') {
+    // Stepping off the side (the user, 2026-12-11: it jumped up; step to the side and drop off): standing on the board through
+    // the glide; then the beach-side foot reaches out and down off the rail, the other following off the board, together under
+    // the hips for the drop, feet first.
+    const us = sOff.t0 != null ? clamp((sOff.time - sOff.t0) / STEP_OFF.step, 0, 1) : 0, sd = sOff.stepDir ? toWorld(sOff.stepDir) : across;
+    const lead = sstepS(0, 0.6, us), trail = sstepS(0.35, 1, us), dropT = sOff.phase === 'drop' ? sstepS(0, 0.25, sOff.time - sOff.t0 - STEP_OFF.step) : 0;
+    const under = (sgn) => add(hip, v3.mul(bodyUp, -0.86), v3.mul(f, 0.06 * sgn));
+    const stepFoot = (foot, sgn, w) => lerp3(lerp3(foot, add(foot, v3.mul(sd, 0.3), v3.mul(bodyUp, 0.06)), w * (1 - trail * 0.6)), under(sgn), Math.max(trail * 0.7, dropT));
+    frontFoot = stepFoot(frontFoot, 1, lead);
+    backFoot = lerp3(backFoot, under(-1), Math.max(trail, dropT));
+  } else if (so >= 0) {
     // Stepping off: the front foot lifts as you stand tall, then both feet come together under the hips for the drop,
     // feet first (the references: legs straight down, together).
     frontFoot = add(frontFoot, v3.mul(bodyUp, 0.22 * sstepS(0.04, 0.22, so)), v3.mul(f, 0.15 * sstepS(0.04, 0.22, so)));

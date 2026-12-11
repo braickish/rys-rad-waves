@@ -926,7 +926,8 @@ function endChoice(r, kind) {
   const turning = turningTo(r);
   const s = Math.sin(r.phi), closeout = kind === 'closeout';
   if (turning > 0 || (!turning && s > 0.2)) return startStepOff(r, closeout ? 'Dived under the closeout' : 'Dived off at the end of the wave', 'dive');
-  if (turning < 0 || (!turning && s < -0.2)) return startStepOff(r, closeout ? 'Jumped off as the inside closed out' : 'Jumped off at the end of the wave', 'jump');
+  // (a closeout: always the step off the side, never the jump (the user, 2026-12-11: it jumped up; just step to the side and drop off))
+  if (!closeout && (turning < 0 || (!turning && s < -0.2))) return startStepOff(r, 'Jumped off at the end of the wave', 'jump');
   return startStepOff(r, closeout ? 'Stepped off as the inside closed out' : 'You rode it to the end of the wave!');
 }
 const stillWater = () => [-PEEL_SPEED, 0, -WAVE_SPEED];
@@ -1007,9 +1008,11 @@ function stepStepOff(r, dt) {
     const jump = so.kind === 'jump';
     const u = Math.min(1, (so.time - so.t0) / (jump ? STEP_OFF.jump : STEP_OFF.step));
     const carry = v3.mul(v3.add(w, v3.mul(so.dir, so.s * 0.6)), so.time - so.t0);
-    const P = v3.add(so.P0, v3.add(carry, v3.mul(so.stepDir, (jump ? 1.2 : 0.7) * u)));
-    r.pos = [P[0], P[1] + (jump ? 0.5 : 0.22) * Math.sin(Math.PI * u), P[2]];
-    if (u >= 1) { so.phase = 'drop'; so.vy = jump ? -1.5 : -1.2; } // (already coming down off the hop)
+    const P = v3.add(so.P0, v3.add(carry, v3.mul(so.stepDir, (jump ? 1.2 : 0.55) * u)));
+    // (stepping, no hop (the user, 2026-12-11: it jumped up; just step to the side and drop off): out over the rail, sinking as
+    // the weight comes off the board, then the drop)
+    r.pos = [P[0], P[1] + (jump ? 0.5 * Math.sin(Math.PI * u) : -0.25 * u * u), P[2]];
+    if (u >= 1) { so.phase = 'drop'; so.vy = jump ? -1.5 : -1.6; } // (already coming down)
   } else {
     // The drop: feet first, slowing hard once in, on down until you're all the way under (the user, 2026-11-29: head and
     // shoulders stayed above the water, chest deep, until you went from view); then you go along with the water as the
