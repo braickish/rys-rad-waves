@@ -59,8 +59,10 @@ const RIDER_TUNE = {
   fakieSpinRate: 18, // ... then the board spins back round this fast (rad/s)
   // Rebound (the user, 2026-12-09: no taking over the turn; the whitewater kills your speed toward it and pushes you back the
   // other way): your speed along the wave toward the whitewater goes to none and on to `reboundBack` of it the other way, in
-  // `reboundTime` s at a steady push; your speed up or down the face, and your steering, as ever.
-  reboundTime: 0.3, reboundBack: 0.6,
+  // `reboundTime` s at a steady push; your speed up or down the face, and your steering, as ever. (2026-12-10, the user: stop
+  // your way into the whitewater sooner, so you don't fade as far into it, and send you back more: 0.3 s and 0.6 were ~6 m on
+  // into it hitting at 26 mph and 12 mph back out (Raglan); now ~1.5 m and ~20 mph)
+  reboundTime: 0.15, reboundBack: 0.85,
   // Rebound 180, and the 180 off the top (lip180; was its own quick controlled pivot at 14 rad/s, the user, 2026-12-10: match the
   // rebound's): the fins release and the board spins round through the top this fast (rad/s; was 12, the user: slower), its
   // nose turning while your line doesn't; your way into the whitewater goes to none in `spinStop` s; the fins catch at
