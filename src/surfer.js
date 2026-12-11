@@ -36,7 +36,7 @@ const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
 // (PADDLE_STROKE: a stroke's time as you start paddling, down to PADDLE_FAST as you keep at it, over PADDLE_BUILD s of holding
 // paddle, then held there; the user, 2026-12-11)
 const STEP_SHORE_TURN = 35 * Math.PI / 180, STEP_CROUCH = 0.45; // (stepping off: the body turned toward the beach this far, at most)
-const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.95, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
+const PADDLE_STROKE = 1.2, PADDLE_FAST = 1.15, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
@@ -847,12 +847,13 @@ export function surferObjects(pose, rider, info, dt) {
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
     // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.06, OUT = 0.22, EXT = 0, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, OUT_SWEEP = 0.2, REC_UP = 8 * Math.PI / 180, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.06, OUT = 0.22, EXT = 0, EXT_FROM = 0.15, SWING = 2, HANG = 0.08, OUT_SWEEP = 0.2, REC_UP = 8 * Math.PI / 180, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
       // (a pendulum's timing, the user 2026-12-11: both ways, pausing at each end (HANG) and swinging through the middle, SWING x
-      // the average pace there)
+      // the average pace there. Smoother and slower, the water pushing back on the arm: SWING 2 (was 3), HANG 0.08 (was 0.12), a
+      // stroke 1.2 s (was 1.0), its fastest ~half what it was; the user, 2026-12-11)
       const hang = HANG * (1 - 0.5 * (pose.padBuild || 0)), kh = Math.min(1, Math.max(0, (k - hang) / (1 - 2 * hang))); // (held still HANG of each half at each end, the pause)
       const e = kh ** SWING / (kh ** SWING + (1 - kh) ** SWING);
       const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
