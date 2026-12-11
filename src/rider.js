@@ -2171,9 +2171,14 @@ function stepSurf(r, input, dt) {
   // (no floating a barrelling section's whitewater (tubeAt over half, as the hand drag's): the user, 2026-12-11. It's too heavy: as
   // a wave without floaters, over the falls)
   const floats = T.floaters && !(WAVE.tube && tubeAt(r.xs) > 0.5);
+  // (a floater only after you've been on unbroken water since the last one (the user, 2026-12-11): no floater to floater along the
+  // whitewater. r.floatReady: set on clean water, spent by a floater. Not ready, hitting the top's whitewater is no floater: turn
+  // off it, or you go up off the top as from any whitewater; climbing it from below just climbs it)
+  if (!r.floater && foamAt(r.xs, r.t) <= T.foamContact) r.floatReady = true;
+  const canFloat = floats && r.floatReady !== false;
   if (highOnFoam && !floats && !T.softFoam) return wipe(r, T.floaters ? 'Over the falls! (no floating a barrel\'s whitewater)' : 'Over the falls! (too heavy to float)');
-  if (highOnFoam && floats) { // (softFoam waves without floaters: you just climb the foam, which slows you)
-    r.floater = { time: 0, t: r.t };
+  if (highOnFoam && canFloat) { // (softFoam waves without floaters: you just climb the foam, which slows you)
+    r.floater = { time: 0, t: r.t }; r.floatReady = false;
     if (ready) {
       r.events.push({ type: 'move', move: 'floater', speed: r.speed, combo: r.time - (r.lastBottomTurn ?? -9) < T.comboWindow, xs: r.xs });
       r.moveCooldown = T.moveGap;
@@ -2252,9 +2257,9 @@ function stepSurf(r, input, dt) {
     if (inWhitewater && !floats && !T.softFoam) return wipe(r, T.floaters ? 'Over the falls! (no floating a barrel\'s whitewater)' : 'Over the falls!');
     // (soft whitewater without floaters, the longboard: turn off it for a re-entry, or it knocks you off)
     if (inWhitewater && !T.floaters && T.softFoam && !turning) return wipe(r, 'Knocked off by the whitewater! (turn off the top of it)');
-    if (inWhitewater && floats && cosp > -0.15 && !(turning && sinp > 0.55) && !(turning && ready && vertSnapOk(r, sinp))) { // (a vertical snap in the curl's young whitewater beats a floater)
+    if (inWhitewater && canFloat && cosp > -0.15 && !(turning && sinp > 0.55) && !(turning && ready && vertSnapOk(r, sinp))) { // (a vertical snap in the curl's young whitewater beats a floater)
       // Into the whitewater heading down the line: ride along the top of it.
-      r.floater = { time: 0, t: r.t };
+      r.floater = { time: 0, t: r.t }; r.floatReady = false;
       if (ready) {
         r.events.push({ type: 'move', move: 'floater', speed: r.speed, combo, xs: r.xs });
         r.moveCooldown = T.moveGap;
