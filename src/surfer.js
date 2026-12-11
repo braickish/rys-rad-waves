@@ -786,39 +786,42 @@ export function surferObjects(pose, rider, info, dt) {
     const push = sstepS(0, POP[0], pose.popAge); // (0 paddling, 1 pushed up)
     const at = (x, h, side) => add(B, v3.mul(bf, x), v3.mul(ub, h), v3.mul(Lb, side));
     const pHip = at(-0.2, 0.12 + 0.06 * push, 0);
-    const pTorso = v3.norm(add(v3.mul(bf, 1), v3.mul(ub, 0.32 + 0.55 * push))); // (chest up off the deck; arms straight under it, pushed up)
+    const pTorso = v3.norm(add(v3.mul(bf, 1), v3.mul(ub, 0.22 + 0.65 * push))); // (the chest low on the deck, ~12 deg, the references 2026-12-11; was ~18) // (chest up off the deck; arms straight under it, pushed up)
     const pNeck = add(pHip, v3.mul(pTorso, 0.58));
     const pChest = v3.norm(v3.rej(v3.mul(ub, -1), pTorso)); // (facing the deck)
-    const pHead = v3.norm(add(v3.mul(bf, 0.45), v3.mul(ub, 1)));
+    const pHead = v3.norm(add(v3.mul(bf, 0.3), v3.mul(ub, 1))); // (the head up, chin forward, looking ahead)
     // (each side's hand: + the body's left, Lb (body.js: the front arm is the right one goofy, ss > 0))
     const sideF = ss > 0 ? -1 : 1;
-    // (each arm by its elbow: the shoulder stays put, the upper arm out to the side, about level with the water, swinging only
-    // forward and back; the forearm reaches down into the water and pulls back through it, then swings forward low over it)
+    // (each arm by where its hand goes, close along the rail, as a pro paddles (the user's reference stills, 2026-12-11: Slater at
+    // Pipe): reaching right forward, the arm nearly straight, in beside the nose; pulling back down through the water beside the
+    // board to the hip; then out by the hip and forward again just over the water, the elbow up high and bent. The hand's path is
+    // from the shoulder, along the board (bf), out past the rail (Lb) and down (ub); the elbow by the arm's own lengths, bent out
+    // and up pulling, straight up coming forward)
     const pShF = add(pNeck, v3.mul(Lb, 0.19 * sideF)), pShB = add(pNeck, v3.mul(Lb, -0.19 * sideF));
-    const SW = [55 * Math.PI / 180, -25 * Math.PI / 180], PULL = 0.55;
+    const PULL = 0.55, REACH = 0.5, BACK = -0.35, DEEP = 0.5;
     const armAt = (sh, side, ph) => {
       ph -= Math.floor(ph);
-      const k = ph < PULL ? ph / PULL : (ph - PULL) / (1 - PULL), e = 0.5 - 0.5 * Math.cos(Math.PI * k);
-      const sw = ph < PULL ? SW[0] + (SW[1] - SW[0]) * e : SW[1] + (SW[0] - SW[1]) * e; // (the upper arm's swing, + forward)
-      // (how far the upper arm drops below level: 45 deg pulling, the hand deep; lifted out to the side, near level, as it comes forward)
-      const D = (45 - (ph < PULL ? 0 : 35 * Math.sin(Math.PI * k))) * Math.PI / 180;
-      const up = v3.norm(add(v3.mul(Lb, side * Math.cos(sw) * Math.cos(D)), v3.mul(bf, Math.sin(sw) * Math.cos(D)), v3.mul(ub, -Math.sin(D))));
-      const elbow = add(sh, v3.mul(up, UPPER));
-      // (the forearm hangs down from the elbow, angled with the swing: in the water pulling, then just over it coming forward)
-      const fore = v3.norm(add(v3.mul(bf, 0.7 * Math.sin(sw)), v3.mul(ub, -1), v3.mul(Lb, 0.1 * side)));
-      const hand = add(elbow, v3.mul(fore, FORE)), pushHand = at(0.22, 0.02, 0.24 * side);
+      const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL), e = 0.5 - 0.5 * Math.cos(Math.PI * k);
+      const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
+      const down = pulling ? DEEP + 0.12 * Math.sin(Math.PI * k) : DEEP - 0.3 * Math.sin(Math.PI * k); // (below the shoulder: in the water, then just over it)
+      const out = pulling ? 0.17 : 0.2; // (out past the shoulder, clear of the rail: in the water beside it, not on the deck)
+      const hand = add(sh, v3.mul(bf, x), v3.mul(Lb, out * side), v3.mul(ub, -down));
+      const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.6)) : add(v3.mul(ub, 1), v3.mul(Lb, 0.4 * side)); // (the elbow out and up pulling, up high coming forward)
+      const a = ik(sh, hand, UPPER, FORE, bend);
+      const up = v3.norm(v3.sub(a.joint, sh)), fore = v3.norm(v3.sub(a.end, a.joint));
+      const pushHand = at(0.22, 0.02, 0.24 * side);
       const pu = ik(sh, pushHand, UPPER, FORE, elbowOutP(side)); // (pushing up: the hands on the deck beside the chest)
-      return { hand: lerp3(hand, pushHand, push), pole: v3.norm(lerp3(v3.norm(v3.rej(v3.sub(elbow, sh), v3.sub(hand, sh))), elbowOutP(side), push)),
+      return { hand: lerp3(a.end, pushHand, push), pole: v3.norm(lerp3(bend, elbowOutP(side), push)),
         dirs: { up: v3.norm(lerp3(up, v3.norm(v3.sub(pu.joint, sh)), push)), fore: v3.norm(lerp3(fore, v3.norm(v3.sub(pu.end, pu.joint)), push)) } };
     };
     const elbowOutP = (side) => add(v3.mul(Lb, side), v3.mul(ub, 0.25)); // (pushing up: the elbows out to the side)
     const ph = (pose.padT || 0) / PADDLE_STROKE;
     const aF = armAt(pShF, sideF, ph), aB = armAt(pShB, -sideF, ph + 0.5);
     const pArmF = ik(pShF, aF.hand, UPPER, FORE, aF.pole), pArmB = ik(pShB, aB.hand, UPPER, FORE, aB.pole);
-    const foot = (side) => at(-1.08, 0.05, 0.1 * side);
+    const foot = (side) => at(-1.08, 0.07, 0.06 * side); // (the legs together, the feet resting on the tail)
     const pFootF = foot(sideF), pFootB = foot(-sideF);
     const leg = (root, ft) => ({ root, end: ft, joint: add(lerp3(root, ft, 0.5), v3.mul(ub, -0.06)) }); // (knees down to the deck)
-    const pLegF = leg(add(pHip, v3.mul(Lb, 0.1 * sideF)), pFootF), pLegB = leg(add(pHip, v3.mul(Lb, -0.1 * sideF)), pFootB);
+    const pLegF = leg(add(pHip, v3.mul(Lb, 0.08 * sideF)), pFootF), pLegB = leg(add(pHip, v3.mul(Lb, -0.08 * sideF)), pFootB);
     const J = pose.J, w = prone, m3 = (a, b) => lerp3(a, b, w), d3 = (a, b) => v3.norm(lerp3(a, b, w));
     const armM = (a, b) => ({ joint: m3(a.joint, b.joint), end: m3(a.end, b.end) });
     const legM = (a, b) => ({ root: m3(a.root, b.root), joint: m3(a.joint, b.joint), end: m3(a.end, b.end) });
