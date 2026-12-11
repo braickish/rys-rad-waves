@@ -17,6 +17,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const rej = (a, n) => sub(a, mul(n, dot(a, n)));
 const lerp = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+const PAD_ARM_TILT = [-28 * Math.PI / 180, -12 * Math.PI / 180]; // (paddling: the upper arm's angle to the water kept within this, below level)
 // 3x3 rotations as [c0, c1, c2] columns
 const frame = (x, y, z) => [x, y, z];
 const mulRT = (A, B) => { // A * B^T (both orthonormal column frames): maps B's axes onto A's
@@ -147,6 +148,19 @@ export function createBody(model) {
           let tg = add(shP, mul(pad.rel, L.upper + L.fore));
           if (pad.wh != null && J.water) tg = add(tg, mul(J.water.n, pad.wh - dot(sub(tg, J.water.p), J.water.n)));
           const a = ik(shP, tg, L.upper, L.fore, pad.up); el = a.joint; hd = a.end;
+          // (the upper arm kept within PAD_ARM_TILT of the water all through the stroke, the elbow and forearm doing the rest: solved to
+          // the hand it swung from ~40 deg down in the pull to over level coming forward, and the shoulder's skin rose and fell with it
+          // each stroke; the user, 2026-12-11: the shoulder at the same height the whole stroke. One fixed angle left the hand in the
+          // air at the front of the reach: within the band the arm is as solved)
+          if (J.water) {
+            const n = norm(J.water.n), u0 = norm(sub(el, shP)), t0 = Math.asin(Math.max(-1, Math.min(1, dot(u0, n))));
+            const tl = Math.min(PAD_ARM_TILT[1], Math.max(PAD_ARM_TILT[0], t0));
+            if (Math.abs(tl - t0) > 1e-3) {
+              const flat = rej(u0, n), fl = len(flat) > 1e-4 ? norm(flat) : norm(rej(sub(tg, shP), n));
+              const e2 = add(shP, mul(add(mul(fl, Math.cos(tl)), mul(n, Math.sin(tl))), L.upper));
+              el = e2; hd = add(e2, mul(norm(sub(tg, e2)), L.fore));
+            }
+          }
         }
         else { el = add(shP, mul(pad.up, L.upper)); hd = add(el, mul(pad.fore, L.fore)); }
         s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
