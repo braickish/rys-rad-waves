@@ -847,7 +847,7 @@ export function surferObjects(pose, rider, info, dt) {
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
     // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.15, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, OUT_SWEEP = 0.2, REC_UP = 8 * Math.PI / 180, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.06, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, OUT_SWEEP = 0.2, REC_UP = 8 * Math.PI / 180, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
@@ -864,7 +864,10 @@ export function surferObjects(pose, rider, info, dt) {
       // through the pull and out at the hip; coming forward LIFT over it. The shoulder ~0.24 m up: measured from it, the hand
       // was only 0-8 cm under through most of the pull and showed through the surface)
       const shH = v3.dot(v3.sub(sh, p), ub);
-      const want = shH + (pulling ? WET * Math.sin(Math.PI * k) : -LIFT * Math.sin(Math.PI * k));
+      // (coming forward the hand skims low over the water, LIFT at most, rising late out of the pull: the elbow leads out by the hip and
+      // the hand trails out after it, hanging from the forearm; the user, 2026-12-11: the hand lifted too much at the back of the
+      // swing (0.15 m), and it's always below the elbow, body.js PAD_HAND_UNDER)
+      const want = shH + (pulling ? WET * Math.sin(Math.PI * k) : -LIFT * Math.sin(Math.PI * k) * sstepS(0, 0.35, k));
       // (coming forward the hand swings wide, out to the side away from the body, OUT_SWEEP further at the middle of the swing, and
       // the elbow stays low, out to the side rather than up: the user, 2026-12-11)
       const out = OUT + (pulling ? 0 : OUT_SWEEP * Math.sin(Math.PI * k));

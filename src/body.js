@@ -17,6 +17,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const rej = (a, n) => sub(a, mul(n, dot(a, n)));
 const lerp = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+const PAD_HAND_UNDER = 0.05; // (paddling: the hand at least this far below the elbow, m)
 // 3x3 rotations as [c0, c1, c2] columns
 const frame = (x, y, z) => [x, y, z];
 const mulRT = (A, B) => { // A * B^T (both orthonormal column frames): maps B's axes onto A's
@@ -149,6 +150,12 @@ export function createBody(model) {
           const a = ik(shP, tg, L.upper, L.fore, pad.up); el = a.joint; hd = a.end;
         }
         else { el = add(shP, mul(pad.up, L.upper)); hd = add(el, mul(pad.fore, L.fore)); }
+        // (the hand always at least PAD_HAND_UNDER below the elbow, over the water: it can't hang up from the forearm; if it's above,
+        // the hand goes down by the difference and the arm is solved again; the user, 2026-12-11)
+        if (J.water && pad.rel) {
+          const n0 = norm(J.water.n), over = dot(sub(hd, el), n0) + PAD_HAND_UNDER;
+          if (over > 0) { const a = ik(shP, add(hd, mul(n0, -over)), L.upper, L.fore, pad.up); el = a.joint; hd = a.end; }
+        }
         s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
         const b = rej(sub(s.joint, shP), norm(sub(s.end, shP)));
         if (len(b) > 0.02) { pr = norm(b); lastBend[key] = toB(pr); }
