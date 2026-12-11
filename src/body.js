@@ -147,6 +147,9 @@ export function createBody(model) {
           let tg = add(shP, mul(pad.rel, L.upper + L.fore));
           if (pad.wh != null && J.water) tg = add(tg, mul(J.water.n, pad.wh - dot(sub(tg, J.water.p), J.water.n)));
           const a = ik(shP, tg, L.upper, L.fore, pad.up); el = a.joint; hd = a.end;
+          // (coming forward, pad.rec: the upper arm along pad.up itself, level out to the side, the forearm on toward the hand: solved to
+          // the hand, below the shoulder, it still pointed down and turned the shoulder down with it; the user, 2026-12-11)
+          if (pad.rec > 0.001) { const e2 = add(shP, mul(pad.up, L.upper)), h2 = add(e2, mul(norm(sub(tg, e2)), L.fore)); el = lerp(el, e2, pad.rec); hd = lerp(hd, h2, pad.rec); }
         }
         else { el = add(shP, mul(pad.up, L.upper)); hd = add(el, mul(pad.fore, L.fore)); }
         s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
