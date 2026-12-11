@@ -1710,8 +1710,8 @@ function stepSurf(r, input, dt) {
   // `tight` rises to 1: the full barrel stance as soon as you're in, and the hips sink further (surfer.js))
   const tight = r.tube ? sstep(3.0, 1.5, tubeHeight(WAVE.tubeScale ? r.xs : undefined)) : 0;
   r.tubeTight = (r.tubeTight || 0) + (tight - (r.tubeTight || 0)) * (1 - Math.exp(-dt * (tight > (r.tubeTight || 0) ? 3 : 4)));
-  // (and anywhere near the barrel's entry, in it or not yet, low enough to keep your head under the lip: the user, 2026-12-10,
-  // the head went up into it. headCrouch: how far down the lip overhead needs you, where you are and HEAD_LOOK s on)
+  // (and right at a small barrel's lip, in it or not yet, low enough to keep your head under it: the user, 2026-12-10, the head
+  // went up into it; then only right at the lip, and only a small one. headCrouch)
   const duck = headCrouch(r);
   const crouchT = Math.max(r.tube ? Math.max(0.3 + 0.7 * sstep(0.05, 0.55, tdep), 0.3 + 0.7 * tight) : 0, duck);
   r.barrelCrouch += (crouchT - r.barrelCrouch) * (1 - Math.exp(-dt * (crouchT > r.barrelCrouch ? (duck >= crouchT ? 8 : 2.5) : 4)));
@@ -2532,21 +2532,19 @@ function airTouch(r, prev, input, dt) {
 
 // How far into the barrel crouch (barrelCrouch, 0 standing .. 1 the full stance) the lip overhead needs you, so your head stays
 // HEAD_GAP clear of it: the first water along the body's axis up from the board (as the surfer is drawn, surfer.js: halfway
-// between the board's normal and straight up), where you are now and on along your line for HEAD_LOOK s (the curl coming
-// over, or you going in), against the head's reach standing (standH) and fully crouched (crouchH). The head comes down mostly
-// in the deeper part of the crouch (surfer.js: from 0.3 on, smoothly), so that's what's turned back here. 0 with no lip near.
-const HEAD_LOOK = 0.35, HEAD_GAP = 0.15;
+// between the board's normal and straight up), against the head's reach standing (standH) and fully crouched (crouchH). The
+// head comes down mostly in the deeper part of the crouch (surfer.js: from 0.3 on, smoothly), so that's what's turned back
+// here. Only right at the lip (within HEAD_AT m of its tip, under it or in front) and only in a small barrel (a tube under
+// HEAD_SMALL m, where the stance tightens too: `tight`): the user, 2026-12-10, it crouched too early and too often. 0 otherwise.
+const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15;
 function headCrouch(r) {
-  if (r.mode !== 'surf' || !WAVE.tube || r.air || !r.vel) return 0;
-  const T = TUNE, n = frameAt(r.xs, r.t).n, sg = n[1] < 0 ? -1 : 1;
+  if (r.mode !== 'surf' || !WAVE.tube || r.air) return 0;
+  if (Math.abs(lipTipZ(r.xs) - r.pos[2]) > HEAD_AT || !(tubeHeight(WAVE.tubeScale ? r.xs : undefined) < HEAD_SMALL)) return 0;
+  const T = TUNE, n = frameAt(r.xs, r.t).n, sg = n[1] < 0 ? -1 : 1, q = r.pos;
   const up = v3.norm([0.5 * sg * n[0], 0.5 * sg * n[1] + 0.5, 0.5 * sg * n[2]]), L = T.standH + HEAD_GAP, a0 = 0.3;
-  let room = Infinity;
-  for (const f of [0, 0.5, 1]) {
-    const q = [r.pos[0] + r.vel[0] * HEAD_LOOK * f, r.pos[1] + r.vel[1] * HEAD_LOOK * f, r.pos[2] + r.vel[2] * HEAD_LOOK * f];
-    const hit = segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
-    if (hit) room = Math.min(room, a0 + hit.a * (L - a0));
-  }
-  const u = clamp((L - room) / (T.standH - T.crouchH), 0, 1);
+  const hit = segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
+  if (!hit) return 0;
+  const u = clamp((L - (a0 + hit.a * (L - a0))) / (T.standH - T.crouchH), 0, 1);
   return u > 0 ? 0.3 + 0.7 * (0.5 - Math.sin(Math.asin(1 - 2 * u) / 3)) : 0; // (smoothstep turned back)
 }
 
