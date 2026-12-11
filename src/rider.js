@@ -225,6 +225,10 @@ const RIDER_TUNE = {
   roundhouseRamp: 0.2, // ... then it eases up to the full rate over this long (s) ...
   roundhouseDeep: 1.25, // deep into it (full depth) the arc tightens this much ...
   roundhouseMaxRate: 5.0, // ... but never faster than this: a sweeping arc, even high on the face where turns are snappy (rad/s)
+  // A power roundhouse (the user, 2026-12-11): begun in the top third of the face out on the shoulder and held hard (at the
+  // turn's full rate) for `after` s, it tightens further over `ramp` s, `tighter` x the roundhouse's rate, up to `maxRate`;
+  // the surfer leans further and lower with it (surfer.js: frontside crouched holding the rail, backside a hand by the water)
+  roundhousePower: { top: 0.67, after: 0.15, ramp: 0.3, tighter: 1.35, maxRate: 6.5 },
   roundhouseScore: 1.8, // turned at least this far (rad, ~100 deg) and heading back toward the whitewater
   // (the head's reach from the board along the body, the drawn surfer, measured 2026-12-10: standing, and in the full barrel
   // stance; headCrouch)
@@ -1595,7 +1599,7 @@ function stepSurf(r, input, dt) {
   const bottomTurning = Math.sin(r.phi) < -0.3 && Math.sign(d) === (r.rideDir >= 0 ? 1 : -1);
   if (!r.roundhouse && d && r.turnHeld <= 0.1 && !bottomTurning && !r.assist && !r.lipSnap && !r.snapGrip && !r.slash && !r.floater && !r.tube
     && r.xs > T.roundhouseZone && pk < T.roundhousePocket && Math.cos(r.phi) > 0.2 && !(r.foot < -0.5)) { // (from the tail a cutback is a fin pivot, not a dropknee turn)
-    r.roundhouse = { dir: Math.sign(d), turned: 0, depth: 0, scored: false, time: 0 };
+    r.roundhouse = { dir: Math.sign(d), turned: 0, depth: 0, scored: false, time: 0, high: height >= T.roundhousePower.top, held: 0, power: 0 };
   }
   if (r.roundhouse) {
     const rh = r.roundhouse;
@@ -1603,10 +1607,15 @@ function stepSurf(r, input, dt) {
     else {
       // A slow, wide start: hold it and it eases into the full turn.
       rh.time += dt;
+      // (power: held at the turn's full rate, begun high up; easing off the turn lets it go again)
+      const RP = T.roundhousePower, full = Math.abs(d) >= 0.9 * rate * dt;
+      rh.held = full ? rh.held + dt : 0;
+      rh.power = rh.high && rh.held > RP.after ? Math.min(1, rh.power + dt / RP.ramp) : Math.max(0, rh.power - dt / 0.3);
       d *= T.roundhouseStart + (1 - T.roundhouseStart) * sstep(T.roundhouseHold, T.roundhouseHold + T.roundhouseRamp, rh.time);
       d *= 1 + (T.roundhouseDeep - 1) * rh.depth; // deeper in, it comes round faster
       d *= T.roundhouseRate || 1; // (a longboard's dropknee turn comes round faster than its normal turns)
-      d = clampTurn(d, T.roundhouseMaxRate * dt);
+      d *= 1 + (RP.tighter - 1) * rh.power; // (power: tighter still)
+      d = clampTurn(d, (T.roundhouseMaxRate + (RP.maxRate - T.roundhouseMaxRate) * rh.power) * dt);
       rh.turned += Math.abs(d);
       rh.depth = sstep(T.roundhouseDepth[0], T.roundhouseDepth[1], rh.turned);
       if (!rh.scored && rh.turned > T.roundhouseScore && Math.cos(r.phi + d) < -0.3) {
@@ -1619,6 +1628,7 @@ function stepSurf(r, input, dt) {
   // (for the surfer's pose: crouch lower and lean deeper as the roundhouse comes round)
   r.crouchDepth += ((r.roundhouse ? r.roundhouse.depth : 0) - r.crouchDepth) * (1 - Math.exp(-dt * (r.roundhouse ? 10 : 4)));
   if (r.roundhouse) r.hard = Math.max(r.hard, r.roundhouse.depth);
+  r.rhPower = r.roundhouse ? r.roundhouse.power : 0; // (the surfer's pose: further over, lower)
   // --- walking the board and noseriding (waves with `noseride`: the longboard) ---
   // Three spots along the board (r.foot): -1 the tail (fin pivots, slower), 0 the middle
   // (rail turns, the fastest trim), 1 the nose (hang five). Walk up / walk back (buttons,

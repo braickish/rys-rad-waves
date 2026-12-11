@@ -51,6 +51,7 @@ const BACK_HAND_TRAIL = 0.5; // (backside bottom turn: m the back hand trails be
 const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the shoulders turn round: it comes forward with them, the user, 2026-11-28)
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
+const RH_POWER_LEAN = [1.0, 1.3], RH_POWER_ROLL = 0.3; // (a power roundhouse, frontside / backside: body lean (rad, ~57 / 74 deg; frontside crouched lower with it, the hand on the inside rail: laid right over toward the heels it only reaches toward it) and the rail's extra roll)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
@@ -269,6 +270,11 @@ export function surferObjects(pose, rider, info, dt) {
   // started pointing down) always gets well up on the rail.
   const committed = Math.max(rider.hard || 0, rider.bottomCarve ? 1 : 0);
   const rh = rider.mode === 'surf' ? rider.crouchDepth || 0 : 0; // roundhouse depth
+  // A power roundhouse (rider.js roundhousePower, the user, 2026-12-11): further over and lower still. Frontside (a heel-side
+  // turn) crouched right down, the back hand holding the toe rail between the feet; backside (toe side) laid out over the
+  // water, the inside hand by the surface.
+  pose.rhp = (pose.rhp || 0) + ((rider.mode === 'surf' && !WAVE.dropknee ? rider.rhPower || 0 : 0) - (pose.rhp || 0)) * (1 - Math.exp(-dt * 8));
+  const rp = sstepS(0, 1, pose.rhp);
   // In the barrel (rider.js): bc builds from a compact crouch going in to the
   // full barrel stance deep in (`deep`, like the barrel-stance reference: back
   // knee down toward the deck, chest over the front thigh, hands low by the
@@ -301,7 +307,7 @@ export function surferObjects(pose, rider, info, dt) {
     rollT = Math.sign(rollT) * Math.max(Math.abs(rollT), ((rider.bottomCarve ? 0.85 : 0.7) + 0.3 * fast) * committed);
   }
   // Roundhouse: up on the rail more and more as it comes round (past the usual limit).
-  if (rh > 0.01 && Math.abs(info.turn) > 0.2) rollT = Math.sign(rollT || info.turn) * Math.max(Math.abs(rollT), 0.7 + 0.5 * rh);
+  if (rh > 0.01 && Math.abs(info.turn) > 0.2) rollT = Math.sign(rollT || info.turn) * Math.max(Math.abs(rollT), 0.7 + 0.5 * rh + RH_POWER_ROLL * rp);
   rollT *= 1 - 0.55 * pv; // (pivoting on the fin, not up on the rail)
   rollT *= 1 - 0.5 * ten; // (hang ten: both feet on the nose, the board stays flatter)
   rollT *= boardShape().rollK ?? 1; // (a wide longboard barely goes up on its rail)
@@ -409,7 +415,9 @@ export function surferObjects(pose, rider, info, dt) {
   if (rh > 0.01 && Math.abs(info.turn) > 0.3) leanT = Math.sign(leanT) * Math.max(Math.abs(leanT), 0.5 + 0.35 * rh); // deeper into the roundhouse
   leanT *= 1 - 0.5 * pv; // (pivoting: standing over the tail, not laid over on a rail)
   leanT *= 1 - 0.6 * ten; // (hang ten: feet side by side, she stays upright over them rather than leaning out)
-  if (fs < 0 && rider.mode === 'surf') leanT *= BACK_LEAN_K; // (backside: the body leans into the turn a little less, the shoulders rotating round instead; the user, 2026-11-28)
+  if (fs < 0 && rider.mode === 'surf') leanT *= BACK_LEAN_K;
+  // (power roundhouse: further over than the usual limit, the board itself further up on its rail too, RH_POWER_ROLL)
+  if (rp > 0.01 && Math.abs(info.turn) > 0.3) leanT = Math.sign(leanT) * Math.max(Math.abs(leanT), Math.abs(leanT) + ((fs > 0 ? RH_POWER_LEAN[0] : RH_POWER_LEAN[1]) - Math.abs(leanT)) * rp); // (backside: the body leans into the turn a little less, the shoulders rotating round instead; the user, 2026-11-28)
   if (lb > 0.01) leanT += (-ss * LAYBACK_LEAN - leanT) * lb; // (layback: laid right back onto the heel side, past maxLean)
   if (so >= 0) leanT = 0;
   pose.lean += (leanT - pose.lean) * (1 - Math.exp(-dt * 8));
@@ -535,7 +543,7 @@ export function surferObjects(pose, rider, info, dt) {
   const mid = (st[0] + st[1]) / 2;
   // Hips drop and slide back over the heels as the knees bend.
   // (deep in the barrel the hips sink further, and leaning onto the front foot moves them forward)
-  const hipH = (0.92 - 0.44 * knee - 0.1 * deep - 0.08 * tt - 0.12 * dk - 0.15 * hdB - 0.1 * lb) * (1 - 0.4 * tuck) * (1 - 0.22 * aTuck) * (1 - 0.25 * aGrab); // (a flip's grab: right down over the board) // (an air's tuck: knees up toward the chest; a backside hand-drag stall squats lower)
+  const hipH = (0.92 - 0.44 * knee - 0.1 * deep - 0.08 * tt - 0.12 * dk - 0.15 * hdB - 0.1 * lb - (fs > 0 ? 0.16 : 0.06) * rp) * (1 - 0.4 * tuck) * (1 - 0.22 * aTuck) * (1 - 0.25 * aGrab); // (a flip's grab: right down over the board) // (an air's tuck: knees up toward the chest; a backside hand-drag stall squats lower)
   // (no backside-only shift of the hips toward the front foot: it leaned the bottom turn forward over a bent front knee, unlike
   // frontside's; taken out 2026-12-01, the user: backside bottom turns should match frontside's)
   const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + 0.4 * lb), v3.mul(bodyUp, hipH), v3.mul(chest, -0.12 * knee - 0.1 * lb)); // (a layback: the hips a little forward and back over the heels, so the back leg reaches out straight to the tail) // (an air's reach: hips back over the tail, the front leg straightens)
@@ -650,14 +658,18 @@ export function surferObjects(pose, rider, info, dt) {
   }
   // Fast and laid right over (the user, 2026-11-25): the inside hand reaches down until it's almost touching the water,
   // just outside the inside rail (on the water's surface, `info.n`, a few cm above it).
-  pose.skim = (pose.skim || 0) + (fast * reach * sstepS(0.3, 0.8, committed) - (pose.skim || 0)) * (1 - Math.exp(-dt * 6)); // (eased: the bottom-turn flag flips at once)
+  pose.skim = (pose.skim || 0) + (Math.max(fast * reach * sstepS(0.3, 0.8, committed), fs < 0 ? rp : 0) - (pose.skim || 0)) * (1 - Math.exp(-dt * 6)); // (eased: the bottom-turn flag flips at once)
   const skim = pose.skim;
   if (skim > 0.01) {
     const inside = v3.norm(v3.rej(v3.mul(L, Math.sign(lean) || 1), info.n)); // (+ lean = toward L)
-    const water = add(p, v3.mul(inside, 0.55), v3.mul(info.n, 0.06));
+    const water = add(p, v3.mul(inside, 0.55), v3.mul(info.n, 0.06 - (fs < 0 ? 0.04 * rp : 0))); // (backside power roundhouse: just above it)
     if (lean * ss > 0) handBack = lerp3(handBack, add(water, v3.mul(f, mid - 0.15)), 0.9 * skim);
     else handFront = lerp3(handFront, add(water, v3.mul(f, mid + 0.15)), 0.9 * skim);
   }
+  // Frontside power roundhouse: crouched low, the back hand holding the inside rail between the feet, the rail the body is laid
+  // over (the toe rail leaning toward the chest, the heel rail leaning back: the other is out of reach) (the front hand still
+  // trailing low on the inside, above)
+  if (rp > 0.01 && fs > 0) handBack = lerp3(handBack, add(B, v3.mul(bf, mid), v3.mul(Tb, (lean * ss > 0 ? 1 : -1) * 0.2), v3.mul(ub, 0.02)), 0.9 * rp);
   // Backside bottom turn (the user, 2026-11-26): both hands stay in their usual spots relative to the shoulders, no reach
   // for the water, no swing back toward the heels; the chest stays open and the knees bend (above). (Not in the barrel.)
   if (fs < 0 && windup > 0.01) {

@@ -54,7 +54,9 @@ console.log(`built barrel section, high: ${high.how} at ${high.t.toFixed(1)} s |
 // carried through with the head in the lip, before. Riding through, as then, still passes)
 const knocked = (x) => x.how.startsWith('Hit by the lip! (head');
 check((mid.ev.includes('closeout:barrel') && mid.ev.includes('barrelOut') && mid.how === 'riding') || knocked(mid), 'built: mid-face under the section, into its barrel and spat out the far end riding on, or knocked off by its lip (too small to crouch under)');
-check((high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float') && high.how === 'riding') || knocked(high), 'built: high on the face, up over the section and back out on the open face riding on, or knocked off by its throwing lip');
+// (2026-12-11: since the power roundhouse the bot's line up there turns tighter on the way in, and it reaches the section inside
+// its barrel, too high: over the falls, as the lip's knock-off took it before. Either is the section taking you)
+check((high.ev.includes('closeout:float') && high.ev.includes('closeoutMade:float') && high.how === 'riding') || knocked(high) || high.how.startsWith('Over the falls! (too high in the barrel)'), 'built: high on the face, up over the section and back out on the open face riding on, or knocked off by its throwing lip (or over the falls, too high in its barrel)');
 // ... in its barrel and stalling (heading up toward the roof and back off the line) it takes you
 // (timing-sensitive: which of its cutbacks brings it to the section decides whether it gets into the barrel; 0.5 since the face's
 // slope is taken across the board's footing, 2026-12-05)
