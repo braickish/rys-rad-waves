@@ -815,10 +815,15 @@ struct VO { @builtin(position) pos: vec4f };
 `;
 
 // The mist layer back over the frame (?mistlayer): a full-screen triangle, the half-resolution layer read with smooth (linear)
-// filtering and laid over the scene as it is (premultiplied).
+// filtering and laid over the scene as it is (premultiplied). Where the layer's four pixels nearest this one don't all agree with
+// its depth (an edge: each layer pixel is tested against the nearest of its block, so one the surfer's edge crosses has no mist
+// behind them), the one that agrees best, as it is (the user, 2026-12-11: the surfer's outline went blocky against the mist).
+// Depths compared as distances: 1 - depth goes as 1 / distance (the scene's projection, far >> near).
 export const mistCompositeWGSL = /* wgsl */ `
 @group(0) @binding(0) var mist: texture_2d<f32>;
 @group(0) @binding(1) var smp: sampler;
+@group(0) @binding(2) var lowDepth: texture_depth_2d;
+@group(0) @binding(3) var sceneDepth: texture_depth_multisampled_2d;
 override DIV: f32 = 2.0;
 struct VO { @builtin(position) pos: vec4f };
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {
@@ -828,7 +833,23 @@ struct VO { @builtin(position) pos: vec4f };
   return o;
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
-  return textureSampleLevel(mist, smp, i.pos.xy / (DIV * vec2f(textureDimensions(mist))), 0.0);
+  let soft = textureSampleLevel(mist, smp, i.pos.xy / (DIV * vec2f(textureDimensions(mist))), 0.0);
+  let here = 1.0 - textureLoad(sceneDepth, vec2i(floor(i.pos.xy)), 0);
+  let dim = vec2i(textureDimensions(mist)) - vec2i(1);
+  let b = vec2i(floor(i.pos.xy / DIV - 0.5));
+  var best = vec2i(0);
+  var bestE = 1e9;
+  var worst = 0.0;
+  for (var y = 0; y < 2; y++) {
+    for (var x = 0; x < 2; x++) {
+      let c = clamp(b + vec2i(x, y), vec2i(0), dim);
+      let e = abs(log(max(1.0 - textureLoad(lowDepth, c, 0), 1e-7) / max(here, 1e-7))); // (how far apart, as a ratio of distances)
+      worst = max(worst, e);
+      if (e < bestE) { bestE = e; best = c; }
+    }
+  }
+  if (worst < 0.1) { return soft; }
+  return textureLoad(mist, best, 0);
 }
 `;
 

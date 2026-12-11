@@ -278,7 +278,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
       mistTex?.destroy(); mistDepth?.destroy();
       const half = [Math.ceil(w / DIV), Math.ceil(h / DIV)];
       mistTex = device.createTexture({ size: half, format: MIST_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-      mistDepth = device.createTexture({ size: half, format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+      mistDepth = device.createTexture({ size: half, format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }); // (read back laying the layer over, the edges)
       mistBG = device.createBindGroup({ layout: mistPipe.getBindGroupLayout(0), entries: [
         { binding: 0, resource: { buffer: frameBuf } },
         { binding: 1, resource: { buffer: partBuf } },
@@ -288,6 +288,8 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
       compBG = device.createBindGroup({ layout: compPipe.getBindGroupLayout(0), entries: [
         { binding: 0, resource: mistTex.createView() },
         { binding: 1, resource: mistSampler },
+        { binding: 2, resource: mistDepth.createView() },
+        { binding: 3, resource: depthTex.createView() },
       ] });
     }
   }
@@ -396,7 +398,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
       dp.end();
       const mp = enc.beginRenderPass({
         colorAttachments: [{ view: mistTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
-        depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'load', depthStoreOp: 'discard', depthReadOnly: false },
+        depthStencilAttachment: { view: mistDepth.createView(), depthLoadOp: 'load', depthStoreOp: 'store', depthReadOnly: false }, // (kept: the composite reads it)
         timestampWrites: tw('mist'),
       });
       mp.setPipeline(mistPipe);
