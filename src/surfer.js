@@ -33,7 +33,9 @@ export const currentStanceOf = () => stanceWhich || WAVE.stance || 'goofy';
 // The surfer's body is the skinned one (body.js), posed from the joints worked out here (pose.J); this file
 // draws only the board. (The parts surfer, made of spheres and cylinders, was dropped 2026-11-18, the user's call.)
 const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
-const PADDLE_STROKE = 1.0, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
+// (PADDLE_STROKE: a stroke's time as you start paddling, down to PADDLE_FAST as you keep at it, over PADDLE_BUILD s of holding
+// paddle, then held there; the user, 2026-12-11)
+const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.6, PADDLE_BUILD = 2, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
@@ -327,7 +329,14 @@ export function surferObjects(pose, rider, info, dt) {
   if (tip > 0) { bf = v3.norm(rotateAbout(bf, Lb, -tip)); ub = v3.norm(rotateAbout(ub, Lb, -tip)); }
   // (paddling in, lying on it: the board floats more level than the face, the tail sunk in the water and the nose up, about
   // the chest, LEVEL_PIVOT ahead of its middle; it was lying flat on the face; the user, 2026-12-09)
-  if (rider.mode === 'surf' && rider.paddle > 0) { pose.popAge = 0; if (rider.paddling || (pose.padT || 0) % PADDLE_STROKE > 0.02) pose.padT = (pose.padT || 0) + dt; } // (not paddling: the arms finish the stroke, then rest)
+  if (rider.mode === 'surf' && rider.paddle > 0) {
+    pose.popAge = 0;
+    // (the stroke's phase, a stroke a turn: quicker the longer you've held paddle; let go, the arms finish the stroke and rest, and
+    // the pace starts over)
+    pose.padHold = rider.paddling ? (pose.padHold || 0) + dt : 0;
+    const period = PADDLE_STROKE + (PADDLE_FAST - PADDLE_STROKE) * sstepS(0, PADDLE_BUILD, pose.padHold);
+    if (rider.paddling || (pose.padPh || 0) % 1 > 0.02) pose.padPh = (pose.padPh || 0) + dt / period;
+  }
   else pose.popAge = (pose.popAge ?? 9) + dt;
   const prone = rider.mode === 'surf' ? 1 - sstepS(POP[0], POP[1], pose.popAge) : 0;
   const lv = prone > 0.001 ? PADDLE_LEVEL * Math.asin(clamp(-bf[1], 0, 1)) * prone : 0;
@@ -805,13 +814,14 @@ export function surferObjects(pose, rider, info, dt) {
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
     // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
-      // (a pendulum's timing, the user 2026-12-11: both ways, hanging at each end and swinging through the middle, SWING x the
-      // average pace there)
-      const e = k ** SWING / (k ** SWING + (1 - k) ** SWING);
+      // (a pendulum's timing, the user 2026-12-11: both ways, pausing at each end (HANG) and swinging through the middle, SWING x
+      // the average pace there)
+      const kh = Math.min(1, Math.max(0, (k - HANG) / (1 - 2 * HANG))); // (held still HANG of each half at each end, the pause)
+      const e = kh ** SWING / (kh ** SWING + (1 - kh) ** SWING);
       const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
       const ext = sstepS(REACH - EXT_FROM, REACH, x); // (the shoulder reaches only right at the front, the last EXT_FROM m, and is even the rest of the stroke; the user, 2026-12-11)
       const sh = add(sh0, v3.mul(bf, EXT * ext));
@@ -834,7 +844,7 @@ export function surferObjects(pose, rider, info, dt) {
           rel: v3.mul(v3.sub(lerp3(a.end, pushHand, push), lerp3(sh, sh0, push)), 1 / (UPPER + FORE)), ext: ext * (1 - push) } };
     };
     const elbowOutP = (side) => add(v3.mul(Lb, side), v3.mul(ub, 0.25)); // (pushing up: the elbows out to the side)
-    const ph = (pose.padT || 0) / PADDLE_STROKE;
+    const ph = pose.padPh || 0;
     const aF = armAt(pShF, sideF, ph), aB = armAt(pShB, -sideF, ph + 0.5);
     const pArmF = ik(aF.sh, aF.hand, UPPER, FORE, aF.pole), pArmB = ik(aB.sh, aB.hand, UPPER, FORE, aB.pole);
     const foot = (side) => at(-1.08, 0.07, 0.06 * side); // (the legs together, the feet resting on the tail)
