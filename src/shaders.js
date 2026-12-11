@@ -606,13 +606,23 @@ fn respawn(id: u32) -> P {
     p.extra = vec4f(p.pos.w, 0.06 + rnd() * 0.07 + b * 0.15, 0.0, 0.0);
     return p;
   }
-  if (r0 >= 0.37 && r0 < 0.43) {
+  if (r0 >= 0.31 && r0 < 0.43) { // (0.31: twice the share it had, the half blown into the tube on top, 2026-12-11)
     // Where the lip lands: whitewater bursting up off the water in front of
     // the tube and blowing out toward shore (away from the tube).
     // (from where the curtain meets the water, L[3], and along a stretch in proportion to the wave, F.fx.y)
     let xs = mix(-22.0, 0.0, rnd()) * F.fx.y;
     let L = lipAt(xs);
     if (rnd() > L[2].w || L[3].x > 1.2) { p.pos = vec4f(0.0, -10.0, 0.0, 0.05 + rnd() * 0.2); return p; }
+    // (half of it blown back in under the lip, a mist hanging in the tube: the user, 2026-12-11, "not seeing much whitewater inside
+    // the barrel ... some spray in there too". From just inside the curtain, back toward the wall and up, light and slow to fall)
+    if (rnd() < 0.5) {
+      let posI = vec3f(xs + rs() * 0.3, max(L[3].x, -0.4) + 0.1 + rnd() * 0.5, L[3].y - 0.2 - rnd() * 0.5);
+      let vI = vec3f(-peel * (0.2 + rnd() * 0.3) + rs() * 0.8, 1.0 + rnd() * 2.5, -(1.0 + rnd() * 3.0));
+      p.pos = vec4f(posI, 0.9 + rnd() * 1.1);
+      p.vel = vec4f(vI, 1.0);
+      p.extra = vec4f(p.pos.w, 0.15 + rnd() * 0.25, 0.0, 0.0);
+      return p;
+    }
     let pos = vec3f(xs + rs() * 0.3, max(L[3].x, -0.4) + rnd() * 0.3, L[3].y + 0.2 + rnd() * 0.6);
     let v = vec3f(-peel * (0.3 + rnd() * 0.3) + rs() * 1.0, 2.0 + rnd() * 5.0, 1.0 + rnd() * 3.5);
     p.pos = vec4f(pos, 0.8 + rnd() * 0.9);
@@ -635,7 +645,7 @@ fn respawn(id: u32) -> P {
     p.extra = vec4f(p.pos.w, 0.12 + rnd() * 0.22, 0.0, 0.0);
     return p;
   }
-  if (r0 < 0.37) {
+  if (r0 < 0.31) {
     // The lip: a light feathering along the tip, heavier where it lands.
     let xs = mix(-14.0, 3.0, rnd());
     let L = lipAt(xs);
