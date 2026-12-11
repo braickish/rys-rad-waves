@@ -23,7 +23,7 @@
 
 import { withBoard } from './boards.js';
 import { waveById } from './waves/index.js';
-import { SIZE, xiAt, setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, endCountdown, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, waveDir, shapeSet, shapeU } from './wave.js';
+import { SIZE, xiAt, setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, endCountdown, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, barrelEnd, waveDir, shapeSet, shapeU } from './wave.js';
 
 export const G = 9.8;
 // The rider's and board's settings. Wave-specific settings (pocket speeds,
@@ -2582,7 +2582,8 @@ function headCrouch(r) {
 // (Judged on the crouch you were in, the takeoff under a pitching lip and a rider just back under a small barrel's lip, not yet in
 // the tube where the barrel stance comes, were knocked off by a lip a crouch would have cleared.)
 function headInLip(r) {
-  if (r.mode !== 'surf' || !WAVE.tube || r.air || r.stepOff) return false;
+  // (none where a barrel's end is collapsing (wave.js barrelEnd): the user, 2026-12-11; the collapse's own rules decide there)
+  if (r.mode !== 'surf' || !WAVE.tube || r.air || r.stepOff || barrelEnd(r.xs) > 0) return false;
   const n = frameAt(r.xs, r.t).n, q = r.pos, a0 = 0.3, L = TUNE.crouchH - HEAD_INTO;
   const up = v3.norm([0.5 * n[0], 0.5 * n[1] + 0.5, 0.5 * n[2]]); // (headCrouch's axis)
   return !!segmentHit(slice(q[0] + up[0] * L, 8), q[2] + up[2] * a0, q[1] + up[1] * a0, q[2] + up[2] * L, q[1] + up[1] * L);
