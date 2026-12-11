@@ -38,6 +38,7 @@ function ik(root, target, l1, l2, pole) {
 }
 
 const J_LEG = 0.92; // (surfer.js THIGH + SHIN)
+const CLAV_REACH = 25 * Math.PI / 180; // (paddling: how far the collarbone turns as the arm reaches forward)
 
 export function createBody(model) {
   const R0 = model.rest, H = (n) => R0[n].head;
@@ -105,7 +106,19 @@ export function createBody(model) {
     }
     // arms: shoulders ride with the chest, IK to our hands, elbows toward our elbows
     for (const [side, arm, poleW, key] of [[front, J.armF, J.poleF, 'f'], [back, J.armB, J.poleB, 'b']]) {
-      const shP = at('spine_03', H('upperarm_' + side));
+      let shP = at('spine_03', H('upperarm_' + side));
+      const pad = J.prone && (key === 'f' ? J.padArmF : J.padArmB);
+      // (paddling, the shoulder reaching forward with the arm, pad.ext: the collarbone turned toward the head about its root, up to
+      // CLAV_REACH, carrying the shoulder ~6 cm forward; the user, 2026-12-11)
+      if (pad && pad.ext > 0.001) {
+        const c = at('spine_03', H('clavicle_' + side)), v = sub(shP, c), ax = cross(v, J.torsoDir);
+        if (len(ax) > 1e-6) {
+          const A = norm(ax), th = CLAV_REACH * pad.ext * J.prone, cs = Math.cos(th), sn = Math.sin(th);
+          const rot = (u) => add(add(mul(u, cs), mul(cross(A, u), sn)), mul(A, dot(A, u) * (1 - cs))); // (Rodrigues)
+          put('clavicle_' + side, mulRT(bodyFrame(rot(J.torsoDir), rot(J.chest)), REST), c);
+          shP = at('clavicle_' + side, H('upperarm_' + side));
+        }
+      }
       // The bend: the elbow goes toward this arm's own pole (back, out to its side, a little down), rejected from
       // the shoulder-to-hand line. If the arm lines up with the pole that side is undefined, so it holds the last
       // good side instead of flipping (elbows used to spin about, the upper arm twisting up to 180 deg a frame).
@@ -122,9 +135,9 @@ export function createBody(model) {
       // (paddling, J.padArmF/B: the arm posed by its directions, at this body's own lengths from its own shoulder: the upper
       // arm out to the side, the forearm down into the water. Our pose's arm is longer, so its hands were out of this one's
       // reach and the arm went straight, a stick to the hand; the twist through the whole arm from the bend, as ever)
-      const pad = J.prone && (key === 'f' ? J.padArmF : J.padArmB);
       if (pad) {
-        const el = add(shP, mul(pad.up, L.upper)), hd = add(el, mul(pad.fore, L.fore));
+        // (the hand on the stroke's line at this body's reach, pad.rel in arm lengths from the shoulder; the elbow out by pad.up)
+        const el = add(shP, mul(pad.up, L.upper)), hd = pad.rel ? add(el, mul(norm(sub(add(shP, mul(pad.rel, L.upper + L.fore)), el)), L.fore)) : add(el, mul(pad.fore, L.fore));
         s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
         const b = rej(sub(s.joint, shP), norm(sub(s.end, shP)));
         if (len(b) > 0.02) { pr = norm(b); lastBend[key] = toB(pr); }

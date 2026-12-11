@@ -800,14 +800,23 @@ export function surferObjects(pose, rider, info, dt) {
     const pShF = add(pNeck, v3.mul(Lb, 0.19 * sideF)), pShB = add(pNeck, v3.mul(Lb, -0.19 * sideF));
     // (PULL: half the stroke pulling, half coming forward, so with the arms half a stroke apart one is all the way back just as the
     // other is all the way forward, and the other way round: the user, 2026-12-11; at 0.55 they were ~5% of a stroke off)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, ARM_OUT = Math.sin(45 * Math.PI / 180);
-    const armAt = (sh, side, ph) => {
+    // (2026-12-11, the user: the shoulder reaching forward with the arm (EXT m at full reach; body.js turns the collarbone);
+    // the hand on one straight line along the board all the way round, OUT past the shoulder, within the arm's reach (it was
+    // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
+    // slow at the catch in front and the finish at the hip (PULL_EASE; coming forward as before). Half and half still, so one
+    // arm is all the way forward just as the other is all the way back)
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, OUT = 0.22, EXT = 0.06, PULL_EASE = 2.4, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
-      const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL), e = 0.5 - 0.5 * Math.cos(Math.PI * k);
+      const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
+      const e = pulling ? k ** PULL_EASE / (k ** PULL_EASE + (1 - k) ** PULL_EASE) : 0.5 - 0.5 * Math.cos(Math.PI * k);
       const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
-      const down = pulling ? DEEP + 0.12 * Math.sin(Math.PI * k) : DEEP - 0.3 * Math.sin(Math.PI * k); // (below the shoulder: in the water, then just over it)
-      const out = pulling ? 0.22 : 0.26; // (out past the shoulder, clear of the rail: in the water beside it, not on the deck)
-      const hand = add(sh, v3.mul(bf, x), v3.mul(Lb, out * side), v3.mul(ub, -down));
+      const ext = sstepS(0.1, REACH, x); // (how far the shoulder reaches forward with it)
+      const sh = add(sh0, v3.mul(bf, EXT * ext));
+      const dx = x - EXT * ext, R = 0.97 * (UPPER + FORE);
+      const want = pulling ? DEEP + 0.12 * Math.sin(Math.PI * k) : DEEP - 0.3 * Math.sin(Math.PI * k); // (below the shoulder: in the water, then just over it)
+      const down = Math.min(want, Math.sqrt(Math.max(0, R * R - dx * dx - OUT * OUT))); // (in reach: shallow at the far reach, the hand going in there)
+      const hand = add(sh, v3.mul(bf, dx), v3.mul(Lb, OUT * side), v3.mul(ub, -down));
       const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.5)) : add(v3.mul(ub, 1), v3.mul(Lb, 0.9 * side)); // (the elbow out and up pulling, up and out coming forward)
       const a = ik(sh, hand, UPPER, FORE, bend);
       // (the upper arm always angled out from the body, at least ARM_OUT, all through the stroke: the user, 2026-12-11, the arms
@@ -817,14 +826,15 @@ export function surferObjects(pose, rider, info, dt) {
       if (lat < ARM_OUT) up = v3.norm(add(v3.rej(up, Lb), v3.mul(Lb, side * ARM_OUT * v3.len(v3.rej(up, Lb)) / Math.sqrt(1 - ARM_OUT * ARM_OUT))));
       const fore = v3.norm(v3.sub(a.end, add(sh, v3.mul(up, UPPER))));
       const pushHand = at(0.22, 0.02, 0.24 * side);
-      const pu = ik(sh, pushHand, UPPER, FORE, elbowOutP(side)); // (pushing up: the hands on the deck beside the chest)
-      return { hand: lerp3(a.end, pushHand, push), pole: v3.norm(lerp3(bend, elbowOutP(side), push)),
-        dirs: { up: v3.norm(lerp3(up, v3.norm(v3.sub(pu.joint, sh)), push)), fore: v3.norm(lerp3(fore, v3.norm(v3.sub(pu.end, pu.joint)), push)) } };
+      const pu = ik(sh0, pushHand, UPPER, FORE, elbowOutP(side)); // (pushing up: the hands on the deck beside the chest)
+      return { hand: lerp3(a.end, pushHand, push), pole: v3.norm(lerp3(bend, elbowOutP(side), push)), sh: lerp3(sh, sh0, push),
+        dirs: { up: v3.norm(lerp3(up, v3.norm(v3.sub(pu.joint, sh0)), push)), fore: v3.norm(lerp3(fore, v3.norm(v3.sub(pu.end, pu.joint)), push)),
+          rel: v3.mul(v3.sub(lerp3(a.end, pushHand, push), lerp3(sh, sh0, push)), 1 / (UPPER + FORE)), ext: ext * (1 - push) } };
     };
     const elbowOutP = (side) => add(v3.mul(Lb, side), v3.mul(ub, 0.25)); // (pushing up: the elbows out to the side)
     const ph = (pose.padT || 0) / PADDLE_STROKE;
     const aF = armAt(pShF, sideF, ph), aB = armAt(pShB, -sideF, ph + 0.5);
-    const pArmF = ik(pShF, aF.hand, UPPER, FORE, aF.pole), pArmB = ik(pShB, aB.hand, UPPER, FORE, aB.pole);
+    const pArmF = ik(aF.sh, aF.hand, UPPER, FORE, aF.pole), pArmB = ik(aB.sh, aB.hand, UPPER, FORE, aB.pole);
     const foot = (side) => at(-1.08, 0.07, 0.06 * side); // (the legs together, the feet resting on the tail)
     const pFootF = foot(sideF), pFootB = foot(-sideF);
     const leg = (root, ft) => ({ root, end: ft, joint: add(lerp3(root, ft, 0.5), v3.mul(ub, -0.06)) }); // (knees down to the deck)
@@ -836,7 +846,7 @@ export function surferObjects(pose, rider, info, dt) {
     Object.assign(J, { bodyUp: d3(J.bodyUp, pTorso), torsoDir: d3(J.torsoDir, pTorso), chest: d3(J.chest, pChest), pelvisChest: J.pelvisChest && d3(J.pelvisChest, pChest),
       hip: m3(J.hip, pHip), headDir: d3(J.headDir, pHead), hChest: d3(J.hChest, bf),
       legF: legM(J.legF, pLegF), legB: legM(J.legB, pLegB), frontFoot: m3(J.frontFoot, pFootF), backFoot: m3(J.backFoot, pFootB),
-      armF: armM(J.armF, pArmF), armB: armM(J.armB, pArmB), shFront: m3(J.shFront, pShF), shBack: m3(J.shBack, pShB),
+      armF: armM(J.armF, pArmF), armB: armM(J.armB, pArmB), shFront: m3(J.shFront, aF.sh), shBack: m3(J.shBack, aB.sh),
       poleF: d3(J.poleF, aF.pole), poleB: d3(J.poleB, aB.pole), padArmF: aF.dirs, padArmB: aB.dirs, prone: w });
   }
 
