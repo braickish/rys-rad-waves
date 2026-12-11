@@ -17,6 +17,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const rej = (a, n) => sub(a, mul(n, dot(a, n)));
 const lerp = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+const UA_UNTWIST = 0.5; // (paddling: how much of the upper arm's roll with the elbow's bend is taken out, 0-1; the rest is the elbow's)
 const PAD_HAND_UNDER = 0.05; // (paddling: the hand at least this far below the elbow, m)
 // 3x3 rotations as [c0, c1, c2] columns
 const frame = (x, y, z) => [x, y, z];
@@ -161,7 +162,19 @@ export function createBody(model) {
         if (len(b) > 0.02) { pr = norm(b); lastBend[key] = toB(pr); }
       }
       const inside = mul(pr, -1); // (the twist follows the bend: rest elbows point back, the inside of the bend forward)
-      put('upperarm_' + side, mulRT(aimFrame(sub(s.joint, shP), inside), aimFrame(sub(H('lowerarm_' + side), H('upperarm_' + side)), [0, 0, 1])), shP);
+      // (paddling: the upper arm rolls about its own length only half as far as the elbow's bend asks (UA_UNTWIST), the rest of it
+      // swing from the shoulder (the chest's least turn from its rest direction): rolled all the way it turned ~+-45 deg each stroke,
+      // and the shoulder's skin turned with it, the arm's root looking out of its socket; the user, 2026-12-11. The rest of the roll
+      // is at the elbow: all of it there pinched the elbow)
+      const d0 = norm(sub(H('lowerarm_' + side), H('upperarm_' + side)));
+      let upRef = inside;
+      if (J.prone > 0.001) {
+        const Rs = S.spine_03.R, dl = norm([dot(Rs[0], sub(s.joint, shP)), dot(Rs[1], sub(s.joint, shP)), dot(Rs[2], sub(s.joint, shP))]);
+        const ax = cross(d0, dl), sa = len(ax), ca = dot(d0, dl), z0 = rej([0, 0, 1], d0);
+        const zs = sa > 1e-6 ? (() => { const A = mul(ax, 1 / sa); return add(add(mul(z0, ca), mul(cross(A, z0), sa)), mul(A, dot(A, z0) * (1 - ca))); })() : z0;
+        upRef = lerp(inside, norm(apply(Rs, zs)), UA_UNTWIST * J.prone);
+      }
+      put('upperarm_' + side, mulRT(aimFrame(sub(s.joint, shP), upRef), aimFrame(d0, [0, 0, 1])), shP);
       put('lowerarm_' + side, mulRT(aimFrame(sub(s.end, s.joint), inside), aimFrame(sub(H('hand_' + side), H('lowerarm_' + side)), [0, 0, 1])), s.joint);
       put('hand_' + side, mulRT(aimFrame(sub(s.end, s.joint), inside), aimFrame(sub(H('middle_01_' + side), H('hand_' + side)), [0, 0, 1])), s.end);
     }

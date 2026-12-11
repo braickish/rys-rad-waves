@@ -858,13 +858,35 @@ struct VO { @builtin(position) pos: vec4f };
 export const skinnedWGSL = common + realShadeWGSL + camGlowWGSL + /* wgsl */ `
 @group(1) @binding(0) var<storage, read> bones: array<mat4x4f>;
 struct VO { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1) n: vec3f, @location(2) col: vec4f };
+// (dual-quaternion skinning: the bones' rigid turns and moves blended as turns, not as matrices; blended as matrices a joint
+// turned far (the shoulder, the arm reaching forward paddling ~100 deg) lost its volume and the skin folded into a flap there, the arm
+// looking out of its socket; the user, 2026-12-11. Each bone's matrix (body.js: a rotation and a move, no scale) as a rotation
+// quaternion and its dual)
+fn matQuat(m: mat3x3f) -> vec4f {
+  let tr = m[0].x + m[1].y + m[2].z;
+  if (tr > 0.0) { let s = sqrt(tr + 1.0) * 2.0; return vec4f((m[1].z - m[2].y) / s, (m[2].x - m[0].z) / s, (m[0].y - m[1].x) / s, 0.25 * s); }
+  if (m[0].x > m[1].y && m[0].x > m[2].z) { let s = sqrt(1.0 + m[0].x - m[1].y - m[2].z) * 2.0; return vec4f(0.25 * s, (m[1].x + m[0].y) / s, (m[2].x + m[0].z) / s, (m[1].z - m[2].y) / s); }
+  if (m[1].y > m[2].z) { let s = sqrt(1.0 + m[1].y - m[0].x - m[2].z) * 2.0; return vec4f((m[1].x + m[0].y) / s, 0.25 * s, (m[2].y + m[1].z) / s, (m[2].x - m[0].z) / s); }
+  let s = sqrt(1.0 + m[2].z - m[0].x - m[1].y) * 2.0; return vec4f((m[2].x + m[0].z) / s, (m[2].y + m[1].z) / s, 0.25 * s, (m[0].y - m[1].x) / s);
+}
+fn qmul(a: vec4f, b: vec4f) -> vec4f { return vec4f(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); }
+struct DQ { r: vec4f, d: vec4f };
+fn boneDQ(i: u32) -> DQ { let m = bones[i]; let r = matQuat(mat3x3f(m[0].xyz, m[1].xyz, m[2].xyz)); return DQ(r, 0.5 * qmul(vec4f(m[3].xyz, 0.0), r)); }
 @vertex fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) j: vec4u, @location(3) w: vec4f, @location(4) c: vec4f) -> VO {
   var o: VO;
-  let m = bones[j.x] * w.x + bones[j.y] * w.y + bones[j.z] * w.z + bones[j.w] * w.w;
-  let wp = m * vec4f(p, 1.0);
+  let q0 = boneDQ(j.x); let q1 = boneDQ(j.y); let q2 = boneDQ(j.z); let q3 = boneDQ(j.w);
+  // (each turned the same way round as the first, the shorter way)
+  let w1 = select(w.y, -w.y, dot(q0.r, q1.r) < 0.0);
+  let w2 = select(w.z, -w.z, dot(q0.r, q2.r) < 0.0);
+  let w3 = select(w.w, -w.w, dot(q0.r, q3.r) < 0.0);
+  var br = q0.r * w.x + q1.r * w1 + q2.r * w2 + q3.r * w3;
+  var bd = q0.d * w.x + q1.d * w1 + q2.d * w2 + q3.d * w3;
+  let k = 1.0 / length(br); br *= k; bd *= k;
+  let wp3 = p + 2.0 * cross(br.xyz, cross(br.xyz, p) + br.w * p) + 2.0 * (br.w * bd.xyz - bd.w * br.xyz + cross(br.xyz, bd.xyz));
+  let wp = vec4f(wp3, 1.0);
   o.pos = F.viewProj * wp;
   o.wpos = wp.xyz;
-  o.n = (m * vec4f(n, 0.0)).xyz;
+  o.n = n + 2.0 * cross(br.xyz, cross(br.xyz, n) + br.w * n);
   o.col = c;
   return o;
 }
