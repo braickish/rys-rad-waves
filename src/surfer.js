@@ -847,7 +847,7 @@ export function surferObjects(pose, rider, info, dt) {
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
     // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.15, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.15, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, OUT_SWEEP = 0.2, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
@@ -865,9 +865,12 @@ export function surferObjects(pose, rider, info, dt) {
       // was only 0-8 cm under through most of the pull and showed through the surface)
       const shH = v3.dot(v3.sub(sh, p), ub);
       const want = shH + (pulling ? WET * Math.sin(Math.PI * k) : -LIFT * Math.sin(Math.PI * k));
-      const down = Math.min(want, Math.sqrt(Math.max(0, R * R - dx * dx - OUT * OUT))); // (in reach: shallow at the far reach, the hand going in there)
-      const hand = add(sh, v3.mul(bf, dx), v3.mul(Lb, OUT * side), v3.mul(ub, -down));
-      const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.5)) : add(v3.mul(ub, 1), v3.mul(Lb, 0.9 * side)); // (the elbow out and up pulling, up and out coming forward)
+      // (coming forward the hand swings wide, out to the side away from the body, OUT_SWEEP further at the middle of the swing, and
+      // the elbow stays low, out to the side rather than up: the user, 2026-12-11)
+      const out = OUT + (pulling ? 0 : OUT_SWEEP * Math.sin(Math.PI * k));
+      const down = Math.min(want, Math.sqrt(Math.max(0, R * R - dx * dx - out * out))); // (in reach: shallow at the far reach, the hand going in there)
+      const hand = add(sh, v3.mul(bf, dx), v3.mul(Lb, out * side), v3.mul(ub, -down));
+      const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.5)) : add(v3.mul(ub, 0.2), v3.mul(Lb, side)); // (the elbow out and up pulling, out to the side and low coming forward)
       const a = ik(sh, hand, UPPER, FORE, bend);
       // (the upper arm always angled out from the body, at least ARM_OUT, all through the stroke: the user, 2026-12-11, the arms
       // looked too narrow. The elbow swung out to it, the forearm on to the hand from there)
