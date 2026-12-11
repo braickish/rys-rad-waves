@@ -35,7 +35,7 @@ export const currentStanceOf = () => stanceWhich || WAVE.stance || 'goofy';
 const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
 // (PADDLE_STROKE: a stroke's time as you start paddling, down to PADDLE_FAST as you keep at it, over PADDLE_BUILD s of holding
 // paddle, then held there; the user, 2026-12-11)
-const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.6, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
+const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.95, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
@@ -333,7 +333,8 @@ export function surferObjects(pose, rider, info, dt) {
     pose.popAge = 0;
     // (the stroke's phase, a stroke a turn: quicker the longer you've held paddle; let go, the arms finish the stroke and rest, and
     // the pace starts over)
-    const period = PADDLE_STROKE + (PADDLE_FAST - PADDLE_STROKE) * sstepS(0, PADDLE_BUILD, rider.paddling ? rider.padHold || 0 : 0); // (the physics' own count, rider.js: the push builds with it)
+    pose.padBuild = sstepS(0, PADDLE_BUILD, rider.paddling ? rider.padHold || 0 : 0); // (0-1: the stroke 5% quicker, its end pauses halved; the user 2026-12-11)
+    const period = PADDLE_STROKE + (PADDLE_FAST - PADDLE_STROKE) * pose.padBuild; // (the physics' own count, rider.js: the push builds with it)
     if (rider.paddling || (pose.padPh || 0) % 1 > 0.02) pose.padPh = (pose.padPh || 0) + dt / period;
   }
   else pose.popAge = (pose.popAge ?? 9) + dt;
@@ -819,7 +820,7 @@ export function surferObjects(pose, rider, info, dt) {
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
       // (a pendulum's timing, the user 2026-12-11: both ways, pausing at each end (HANG) and swinging through the middle, SWING x
       // the average pace there)
-      const kh = Math.min(1, Math.max(0, (k - HANG) / (1 - 2 * HANG))); // (held still HANG of each half at each end, the pause)
+      const hang = HANG * (1 - 0.5 * (pose.padBuild || 0)), kh = Math.min(1, Math.max(0, (k - hang) / (1 - 2 * hang))); // (held still HANG of each half at each end, the pause)
       const e = kh ** SWING / (kh ** SWING + (1 - kh) ** SWING);
       const x = pulling ? REACH + (BACK - REACH) * e : BACK + (REACH - BACK) * e; // (along the board from the shoulder)
       const ext = sstepS(REACH - EXT_FROM, REACH, x); // (the shoulder reaches only right at the front, the last EXT_FROM m, and is even the rest of the stroke; the user, 2026-12-11)

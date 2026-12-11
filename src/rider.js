@@ -1137,8 +1137,8 @@ export const PADDLE_DRAG = 0.4 / (1.8 * 1.8);
 // (a stroke's push per kg: ~30 N on ~80 kg, as measured (20-40 N): a 1.8 m/s top speed on flat water; was 0.8, the user, 2026-12-09:
 // weaker)
 // (and stroking harder the longer you keep paddling, the arms' pace picking up (surfer.js): the push up by PADDLE_RAMP over
-// PADDLE_BUILD s of holding paddle, then held; ~+9% flat-out speed. The user, 2026-12-11: "change paddling speed slightly too")
-export const PADDLE_RAMP = 0.2, PADDLE_BUILD = 2;
+// PADDLE_BUILD s of holding paddle, then held; ~+5% flat-out speed. The user, 2026-12-11: "change paddling speed slightly too")
+export const PADDLE_RAMP = 0.1, PADDLE_BUILD = 2; // (0.1: ~+5% flat-out, the user 2026-12-11; 0.2 was too much)
 export const PADDLE_THRUST = 1.0; // (was 0.4, then 0.55: stronger, the user, 2026-12-09; ~2.8 m/s flat out against PADDLE_DRAG)
 const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the pocket's feed comes in over it, stepSurf)
 // (turning while you paddle, Left / Right (the user, 2026-12-09): the board swings round at PADDLE_TURN, pointed 10-170 deg down from
