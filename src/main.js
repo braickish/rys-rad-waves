@@ -16,7 +16,6 @@ import { createPose, surferObjects, setBoardStyle, setSurferBody, setSurferStanc
 import { PALETTE, cleanStyling, stylingKey, cleanBody, cleanStance } from './styling.js';
 import { loadSkinnedGLB } from './glb.js';
 import { createBody } from './body.js';
-import { BOARDS } from './mesh.js';
 import { startAccountUI } from './account-ui.js';
 import { cachedProfile, onPlan, waveLocked, onAccount, SALES_OPEN, currentUser, initAccount, describeAuthError } from './account.js';
 import { myBreaks } from './breaks.js';
@@ -1244,9 +1243,6 @@ function updateCamera(dt) {
     // slides in closer if water would be in the way. Everything moves
     // smoothly (it used to pick between fixed distances and jump).
     const eye = [p[0], p[1] + 0.9, p[2]];
-    // (the surfer, and where the view looks from a spot w, on down the tube: from up near the roof it tips down toward the surfer
-    // so they sit a little above the middle of the frame, clear of the depth meter)
-    const body = riderBody(), ahead = (w) => tubeLook(p, w);
     let w = [p[0] - TUBE_CAM_BACK, p[1] + TUBE_CAM_UP, p[2] + 0.3];
     if (tubeBlend > 0.01) {
       // Pinned inside the tube TUBE_CAM_BACK behind the surfer, about
@@ -1258,8 +1254,7 @@ function updateCamera(dt) {
       let spot = null;
       for (let back = camBackWant; back >= 1.5 && !spot; back -= 0.5) {
         const c = tubeCenter(p[0] - back, p[1] + TUBE_CAM_UP);
-        let s = c && [p[0] - back, c.y, c.z];
-        if (s && !inRiderBody(s, body)) s = passRider(s, ahead, body); else s = null; // (outside the surfer, looking past them)
+        const s = c && [p[0] - back, c.y, c.z];
         if (s && clearView(s, eye)) { spot = s; camBackWant = back; }
       }
       camBackWant = spot ? Math.min(TUBE_CAM_BACK, camBackWant + dt * 1.5) : camBackWant;
@@ -1275,9 +1270,12 @@ function updateCamera(dt) {
         w = [w[0] + (p[0] - 2.0 - w[0]) * 0.25, w[1] + (p[1] + 1.1 - w[1]) * 0.25, w[2] + (p[2] + 0.2 - w[2]) * 0.25];
       }
     }
-    w = passRider(w, ahead, body) || w; // (whatever the spot, looking past the surfer, if there's air to: passRider)
     want = w;
-    look = ahead(w); // (aimed out along the tube)
+    // (aimed out along the tube; from up near the roof it tips down toward
+    // the surfer so they sit a little above the middle of the frame, clear
+    // of the depth meter)
+    const drop = Math.max(0, w[1] - p[1] - TUBE_CAM_UP);
+    look = [p[0] + 6 - drop * 1.2, p[1] + 0.4 - drop * 0.35, p[2] + (p[2] - w[2]) * 0.4];
     shot = 'tube';
   } else if (camMode === 0) {
     // From the channel, out in front of the surfer: balanced, so you see the
@@ -1323,10 +1321,6 @@ function updateCamera(dt) {
   }
   // Never put the camera inside the water.
   if (shot !== 'tube') for (let i = 0; i < 25 && insideWaterAt(want); i++) want[2] += 0.35;
-  // (and it heads for a spot that's fine: easing up into the tube, the spot part way between behind you and the middle of
-  // the tube could be in the lip or behind it, and the check below then snapped the camera; now the nearest good spot)
-  // (before the cut into the barrel view, so it cuts to a good spot, not into the surfer to slide out of them)
-  if (shot === 'tube' && !tubeCamOK(want, [p[0], p[1] + 0.9, p[2]])) want = safeTubeSpot(p, Math.min(TUBE_CAM_BACK, Math.max(0.5, p[0] - want[0])));
   // Changing shot in or out of the tube is a cut, not a slow pan (a pan
   // would drift through the water).
   if (shot !== lastShot && (shot.startsWith('tube') || lastShot.startsWith('tube'))) {
@@ -1340,6 +1334,9 @@ function updateCamera(dt) {
   camPeel += (PEEL_SPEED - camPeel) * (1 - Math.exp(-dt / 1.5));
   camPos[0] -= (PEEL_SPEED - camPeel) * dt; camTarget[0] -= (PEEL_SPEED - camPeel) * dt;
   const k = 1 - Math.exp(-dt * (rider.falls ? 4 : rider.mode === 'wipe' ? 1.5 : 5));
+  // (and it heads for a spot that's fine: easing up into the tube, the spot part way between behind you and the middle of
+  // the tube could be in the lip or behind it, and the check below then snapped the camera; now the nearest good spot)
+  if (shot === 'tube' && !tubeCamOK(want, [p[0], p[1] + 0.9, p[2]])) want = safeTubeSpot(p, Math.min(TUBE_CAM_BACK, Math.max(0.5, p[0] - want[0])));
   if (shot === 'tube') {
     // The barrel view rides along with you and eases only its spot around you (2026-11-28, the user: it glitched): it used
     // to ease toward its spot in the wave's frame, fast (9/s) to keep up, so it both lagged ~1 m behind a fast surfer, into
@@ -1371,10 +1368,6 @@ function updateCamera(dt) {
       if (!clear(q)) { q = safe; for (let t = 0.1; t < 1; t += 0.1) { const r = toward(t); if (clear(r)) { q = r; break; } } }
       camPos = q;
       camSnaps++;
-    } else {
-      // (easing toward a spot that looks past the surfer, the camera can still cross behind them on the way: slide it off the line)
-      const q = passRider(camPos, () => camTarget);
-      if (q && tubeCamOK(q, eye)) camPos = q;
     }
   } else if (!tubeCamAir(camPos)) {
     // (the other views: the shot's own spot was moved out of the water above, but easing toward it could still carry the
@@ -1382,40 +1375,26 @@ function updateCamera(dt) {
     camPos = nearestAirSpot(p, [p[0], p[1] + 0.9, p[2]], camPos);
   }
 }
-// Where the barrel view looks from a spot w: out along the tube; from up near the roof it tips down toward the surfer so they sit
-// a little above the middle of the frame, clear of the depth meter.
-function tubeLook(p, w) { const drop = Math.max(0, w[1] - p[1] - TUBE_CAM_UP); return [p[0] + 6 - drop * 1.2, p[1] + 0.4 - drop * 0.35, p[2] + (p[2] - w[2]) * 0.4]; }
 // The nearest good spot for the barrel view: the middle of the tube, from `back` m behind you in toward you; failing all, the
-// last resort. Looking past the surfer, not into their back (the user, 2026-12-10; passRider): first a spot in the tube that does,
-// then one near you that does (nearestAirSpot: off to the side), and only then any spot in air.
+// last resort.
 const TUBE_SLIDE = 0.45, TUBE_SLIDE_MAX = 0.3; // (of the way there each frame, at most 0.3 m a frame)
 function safeTubeSpot(p, back) {
-  const eye = [p[0], p[1] + 0.9, p[2]], body = riderBody(), lookOf = (w) => tubeLook(p, w);
-  let anyQ = null;
+  const eye = [p[0], p[1] + 0.9, p[2]];
   for (let b = back; b >= 0.5; b -= 0.5) {
     const c = tubeCenter(p[0] - b, p[1] + TUBE_CAM_UP), q = c && [p[0] - b, c.y, c.z];
-    if (!q || !tubeCamOK(q, eye)) continue;
-    const q2 = passRider(q, lookOf, body);
-    if (q2 && tubeCamOK(q2, eye)) return q2;
-    anyQ = anyQ || q;
+    if (q && tubeCamOK(q, eye)) return q;
   }
-  return nearestAirSpot(p, eye, undefined, lookOf, anyQ);
+  return nearestAirSpot(p, eye);
 }
 // The last resort (the user, 2026-11-24: on Pipe the barrel view could still end up inside the wave): with nowhere in the
 // tube to sit, it used to go just behind your head, unchecked; high in the mouth of Pipe's barrel, under its thick lip,
 // that was 0.7-0.95 m inside the lip. Now the first spot near the head, then out toward the open face, that's in air
 // with room and a view of you; failing all of them, straight out from where it is until it's out of the water.
-// (lookOf: a spot looking past the surfer first (safeTubeSpot); else `orElse`, or the first spot in air)
-function nearestAirSpot(p, eye, from = [p[0] - 0.6, p[1] + 1.0, p[2]], lookOf = null, orElse = null) {
-  const body = lookOf && riderBody();
-  let first = null;
+function nearestAirSpot(p, eye, from = [p[0] - 0.6, p[1] + 1.0, p[2]]) {
   for (const out of [0, 0.6, 1.2, 2, 3, 4.5]) for (const back of [0.6, 1.2, 2]) for (const up of [1.0, 0.6, 0.3]) {
     const q = [p[0] - back, p[1] + up, p[2] + out];
-    if (!tubeCamOK(q, eye)) continue;
-    if (!lookOf || !sightThroughRider(q, lookOf(q), body)) return q;
-    first = first || q;
+    if (tubeCamOK(q, eye)) return q;
   }
-  if (orElse || first) return orElse || first;
   const q = from.slice();
   for (let i = 0; i < 40 && !tubeCamAir(q); i++) q[2] += 0.35;
   return q;
@@ -1425,43 +1404,7 @@ const TUBE_CAM_ROOM = 0.35;
 function tubeCamOK(q, eye) {
   if (insideWaterAt(q)) return false;
   if (distToSlice(slice(q[0], 6), q[2], q[1]) < TUBE_CAM_ROOM) return false;
-  if (inRiderBody(q)) return false; // (and not in the surfer: riderBody)
   return clearView(q, eye);
-}
-// The surfer as the barrel view sees them (the user, 2026-12-10: it got "trapped behind (or inside) the body of the surfer"): the
-// body, from the board up the face's normal to the head (crouched lower in the barrel), and the board along its heading, each a
-// capsule BODY_R thick. Every spot the barrel view takes keeps BODY_ROOM outside them (tubeCamOK), and its view down the tube
-// goes past them, over a shoulder (passRider), not through them.
-const BODY_R = 0.4, BOARD_R = 0.3, BODY_ROOM = 0.35; // (m)
-function riderBody() {
-  const p = rider.pos, up = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : [0, 1, 0];
-  const f = v3.norm(rider.heading), half = (BOARDS[WAVE.board] || BOARDS.fish).half + 0.1;
-  const h = rider.crouch ? TUNE.crouchH + 0.15 : TUNE.standH; // (to the top of the head)
-  return [{ a: p, b: v3.add(p, v3.mul(up, h)), r: BODY_R }, { a: v3.add(p, v3.mul(f, -half)), b: v3.add(p, v3.mul(f, half)), r: BOARD_R }];
-}
-const segPoint = (q, a, b) => { const ab = v3.sub(b, a), t = Math.max(0, Math.min(1, v3.dot(v3.sub(q, a), ab) / (v3.dot(ab, ab) || 1))); return v3.add(a, v3.mul(ab, t)); };
-function inRiderBody(q, body = riderBody()) { return body.some((c) => v3.len(v3.sub(q, segPoint(q, c.a, c.b))) < c.r + BODY_ROOM); }
-// Where the line from q to `look` passes through the surfer, and which way is out (from the body's axis to the line), or null
-function sightThroughRider(q, look, body) {
-  for (let k = 1; k < 20; k++) {
-    const x = v3.add(q, v3.mul(v3.sub(look, q), k / 20));
-    for (const c of body) {
-      const d = v3.sub(x, segPoint(x, c.a, c.b)), l = v3.len(d);
-      if (l < c.r) return { out: l > 1e-3 ? v3.mul(d, 1 / l) : [0, 1, 0], t: k / 20 };
-    }
-  }
-  return null;
-}
-// q moved across the view, a little at a time, until its view (to lookOf(q)) goes past the surfer, staying in air with room; or null
-function passRider(q, lookOf, body = riderBody()) {
-  for (let i = 0; i < 10; i++) {
-    const look = lookOf(q), hit = sightThroughRider(q, look, body);
-    if (!hit) return q;
-    const away = v3.rej(hit.out, v3.norm(v3.sub(look, q))), al = v3.len(away);
-    q = v3.add(q, v3.mul(al > 1e-3 ? v3.mul(away, 1 / al) : [0, 1, 0], 0.2 / Math.max(0.3, 1 - hit.t))); // (the line moves less near `look`)
-    if (!tubeCamAir(q) || inRiderBody(q, body)) return null;
-  }
-  return null;
 }
 
 // The surfer as placed in the world: position, heading and velocity (the rest of the rider is along the wave).
@@ -1774,8 +1717,7 @@ async function main() {
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
 
     frameMs = frameMs * 0.95 + (dt * 1000) * 0.05; // smoothed frame time
-    const bodyNow = lastShot === 'tube' ? riderBody() : null; // (tests: the barrel view in the surfer, or looking through them: test/camera-body.mjs)
-    window.__dbg = { cs: camSnaps, shot: lastShot, inb: bodyNow ? inRiderBody(camPos, bodyNow) : null, thru: bodyNow ? !!sightThroughRider(camPos, camTarget, bodyNow) : null, cm: camMode, falls: !!rider.falls, so: rider.stepOff ? rider.stepOff.phase || 1 : 0, sp: +secPan.toFixed(2), ct: camTarget.map((x) => +x.toFixed(2)), asp: +aspectNow.toFixed(3), hd: +(rider.handDrag || 0).toFixed(2), stall: +(rider.stallK || 0).toFixed(2), view: tubeView, cam: camPos.map((x) => +x.toFixed(2)), pos: rider.pos.map((x) => +x.toFixed(2)), rt: +rider.t.toFixed(2), tube: !!rider.tube, wave: WAVE.id, wind: +(pose.windup || 0).toFixed(2), unl: +(pose.unload || 0).toFixed(2), ms: +frameMs.toFixed(1), phi: +(rider.phi * 57.3).toFixed(0), turn: touch.turn, tilt: touch.tilt, depth: rider.tube ? +tubeDepth(rider).toFixed(2) : null, state, mode: rider.mode, xs: +rider.xs.toFixed(1), y: +rider.pos[1].toFixed(1), score: Math.round(score), reason: rider.wipeReason, slash: !!rider.slash, slide: +(rider.slide * 57.3).toFixed(0), shuf: +(rider.shuf || 0).toFixed(2), pivot: +(rider.pivot || 0).toFixed(2), pivotUp: !!rider.pivotUp, foot: rider.foot, h: +(rider.height || 0).toFixed(2), ten: +(rider.ten || 0).toFixed(2), pk: +(rider.pocket || 0).toFixed(2) };
+    window.__dbg = { cs: camSnaps, shot: lastShot, cm: camMode, falls: !!rider.falls, so: rider.stepOff ? rider.stepOff.phase || 1 : 0, sp: +secPan.toFixed(2), ct: camTarget.map((x) => +x.toFixed(2)), asp: +aspectNow.toFixed(3), hd: +(rider.handDrag || 0).toFixed(2), stall: +(rider.stallK || 0).toFixed(2), view: tubeView, cam: camPos.map((x) => +x.toFixed(2)), pos: rider.pos.map((x) => +x.toFixed(2)), rt: +rider.t.toFixed(2), tube: !!rider.tube, wave: WAVE.id, wind: +(pose.windup || 0).toFixed(2), unl: +(pose.unload || 0).toFixed(2), ms: +frameMs.toFixed(1), phi: +(rider.phi * 57.3).toFixed(0), turn: touch.turn, tilt: touch.tilt, depth: rider.tube ? +tubeDepth(rider).toFixed(2) : null, state, mode: rider.mode, xs: +rider.xs.toFixed(1), y: +rider.pos[1].toFixed(1), score: Math.round(score), reason: rider.wipeReason, slash: !!rider.slash, slide: +(rider.slide * 57.3).toFixed(0), shuf: +(rider.shuf || 0).toFixed(2), pivot: +(rider.pivot || 0).toFixed(2), pivotUp: !!rider.pivotUp, foot: rider.foot, h: +(rider.height || 0).toFixed(2), ten: +(rider.ten || 0).toFixed(2), pk: +(rider.pocket || 0).toFixed(2) };
     // HUD.
     msgTimer -= dt;
     if (msgTimer <= 0) $('msg').classList.remove('pop');
