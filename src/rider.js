@@ -1135,6 +1135,9 @@ export const tubeTurnK = (r, T) => (1 - (T.tubeTurnDamp || 0) * r.tubeDamp) * (1
 export const PADDLE_DRAG = 0.4 / (1.8 * 1.8);
 // (a stroke's push per kg: ~30 N on ~80 kg, as measured (20-40 N): a 1.8 m/s top speed on flat water; was 0.8, the user, 2026-12-09:
 // weaker)
+// (and stroking harder the longer you keep paddling, the arms' pace picking up (surfer.js): the push up by PADDLE_RAMP over
+// PADDLE_BUILD s of holding paddle, then held; ~+9% flat-out speed. The user, 2026-12-11: "change paddling speed slightly too")
+export const PADDLE_RAMP = 0.2, PADDLE_BUILD = 2;
 export const PADDLE_THRUST = 1.0; // (was 0.4, then 0.55: stronger, the user, 2026-12-09; ~2.8 m/s flat out against PADDLE_DRAG)
 const PLANE_IN = 1.0; // (s after popping up for the board to get planing: the pocket's feed comes in over it, stepSurf)
 // (turning while you paddle, Left / Right (the user, 2026-12-09): the board swings round at PADDLE_TURN, pointed 10-170 deg down from
@@ -1154,6 +1157,8 @@ function tAtZ(xs, z, top) { // (the point down the face from its top at z across
   return (a + b) / 2;
 }
 function stepPaddle(r, dt, paddling, turn) {
+  r.padHold = paddling ? (r.padHold || 0) + dt : 0; // (how long you've kept paddling: the push builds, PADDLE_RAMP)
+  const thrust = paddling ? PADDLE_THRUST * (1 + PADDLE_RAMP * sstep(0, PADDLE_BUILD, r.padHold)) : 0;
   if (turn) r.phi = clamp(r.phi + turn * PADDLE_TURN * dt, -170 / 57.3, -10 / 57.3);
   const top = topOfFace(r.xs), yb = surface(r.xs, TUNE.tBottom)[1];
   // (where you are across the wave stays put as its shape changes under you, you move only by your own speed through the water
@@ -1179,7 +1184,7 @@ function stepPaddle(r, dt, paddling, turn) {
   if (r.padU == null) r.padU = 0; // (lying still in the water as it comes)
   r.paddling = paddling; // (Up held or a swipe up, main.js; otherwise lying still, carried)
   const drag = PADDLE_DRAG * r.padU * Math.abs(r.padU);
-  r.padU += (9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) - drag) * dt;
+  r.padU += (9.81 * sinA * down + thrust - drag) * dt;
   r.padV = r.padU * down - q; // (your speed down the face against the wave: - while it's passing under you)
   const P0 = surface(r.xs, r.t), P1 = surface(r.xs, r.t + 0.01), span = Math.max(1e-3, Math.hypot(P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]) / 0.01);
   r.t = clamp(r.t + r.padV * dt / span, top, PAD_T_MAX); // (larger t: down the face, and on out across the flats in front)
@@ -1195,8 +1200,8 @@ function stepPaddle(r, dt, paddling, turn) {
   // going at it: at the speed through the water that takes, q / down, the drag k (q / down)^2. Popping up while it still passed
   // under you, losing 3 m/s to it, the ride started at its pace, ~3 m/s for nothing; the user, 2026-12-09)
   const keep = q / Math.max(0.05, down);
-  const acc = 9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) - drag; // (what gravity and your stroke add down the face, less the drag)
-  if ((r.padV + Math.max(0, acc) * POP_LEAD * down >= 0 && 9.81 * sinA * down + (paddling ? PADDLE_THRUST : 0) >= PADDLE_DRAG * keep * keep) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.hypot(Math.max(0, r.padV), r.padU * along); r.planeAge = 0; } // (your speed against the wave: along it, and down the face)
+  const acc = 9.81 * sinA * down + thrust - drag; // (what gravity and your stroke add down the face, less the drag)
+  if ((r.padV + Math.max(0, acc) * POP_LEAD * down >= 0 && 9.81 * sinA * down + thrust >= PADDLE_DRAG * keep * keep) || RIDE.time >= 0) { r.paddle = 0; r.speed = Math.hypot(Math.max(0, r.padV), r.padU * along); r.planeAge = 0; } // (your speed against the wave: along it, and down the face)
 }
 export function stepRider(r, input, dt) {
   r.events.length = 0;

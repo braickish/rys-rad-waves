@@ -7,7 +7,7 @@
 //   - lean: into the turn, harder the faster you turn; in a big turn the
 //     inside hand drags toward the water
 
-import { v3, frameAt, STEP_OFF } from './rider.js';
+import { v3, frameAt, STEP_OFF, PADDLE_BUILD } from './rider.js';
 import { basis } from './math.js';
 import { WAVE, toWorld } from './wave.js';
 import { BOARDS } from './mesh.js';
@@ -35,7 +35,7 @@ export const currentStanceOf = () => stanceWhich || WAVE.stance || 'goofy';
 const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
 // (PADDLE_STROKE: a stroke's time as you start paddling, down to PADDLE_FAST as you keep at it, over PADDLE_BUILD s of holding
 // paddle, then held there; the user, 2026-12-11)
-const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.6, PADDLE_BUILD = 2, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
+const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.6, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
@@ -333,8 +333,7 @@ export function surferObjects(pose, rider, info, dt) {
     pose.popAge = 0;
     // (the stroke's phase, a stroke a turn: quicker the longer you've held paddle; let go, the arms finish the stroke and rest, and
     // the pace starts over)
-    pose.padHold = rider.paddling ? (pose.padHold || 0) + dt : 0;
-    const period = PADDLE_STROKE + (PADDLE_FAST - PADDLE_STROKE) * sstepS(0, PADDLE_BUILD, pose.padHold);
+    const period = PADDLE_STROKE + (PADDLE_FAST - PADDLE_STROKE) * sstepS(0, PADDLE_BUILD, rider.paddling ? rider.padHold || 0 : 0); // (the physics' own count, rider.js: the push builds with it)
     if (rider.paddling || (pose.padPh || 0) % 1 > 0.02) pose.padPh = (pose.padPh || 0) + dt / period;
   }
   else pose.popAge = (pose.popAge ?? 9) + dt;
