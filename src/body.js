@@ -140,7 +140,14 @@ export function createBody(model) {
         // (the hand on the stroke's line at this body's reach, pad.rel in arm lengths from the shoulder, the arm solved to it (a pose
         // an arm can make), its elbow bent out toward pad.up's side)
         let el, hd;
-        if (pad.rel) { const a = ik(shP, add(shP, mul(pad.rel, L.upper + L.fore)), L.upper, L.fore, pad.up); el = a.joint; hd = a.end; }
+        // (at the stroke's own height over the water, pad.wh, J.water the plane the board floats on: this body's shoulder and arm
+        // aren't the pose's, and scaled from its shoulder the hand came up shallower, showing through the water through the pull;
+        // the user, 2026-12-11)
+        if (pad.rel) {
+          let tg = add(shP, mul(pad.rel, L.upper + L.fore));
+          if (pad.wh != null && J.water) tg = add(tg, mul(J.water.n, pad.wh - dot(sub(tg, J.water.p), J.water.n)));
+          const a = ik(shP, tg, L.upper, L.fore, pad.up); el = a.joint; hd = a.end;
+        }
         else { el = add(shP, mul(pad.up, L.upper)); hd = add(el, mul(pad.fore, L.fore)); }
         s = { joint: lerp(s.joint, el, J.prone), end: lerp(s.end, hd, J.prone) };
         const b = rej(sub(s.joint, shP), norm(sub(s.end, shP)));

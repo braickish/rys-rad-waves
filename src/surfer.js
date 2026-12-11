@@ -835,7 +835,7 @@ export function surferObjects(pose, rider, info, dt) {
     // out of reach in front, and the arm pulled straight to it came in narrow); and a rhythm: the pull sweeping through fast,
     // slow at the catch in front and the finish at the hip (SWING, both ways: a pendulum). Half and half still, so one
     // arm is all the way forward just as the other is all the way back)
-    const PULL = 0.5, REACH = 0.5, BACK = -0.35, DEEP = 0.5, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, ARM_OUT = Math.sin(45 * Math.PI / 180);
+    const PULL = 0.5, REACH = 0.5, BACK = -0.35, WET = 0.32, LIFT = 0.15, OUT = 0.22, EXT = 0.06, EXT_FROM = 0.15, SWING = 3, HANG = 0.12, ARM_OUT = Math.sin(45 * Math.PI / 180);
     const armAt = (sh0, side, ph) => {
       ph -= Math.floor(ph);
       const pulling = ph < PULL, k = pulling ? ph / PULL : (ph - PULL) / (1 - PULL);
@@ -847,7 +847,12 @@ export function surferObjects(pose, rider, info, dt) {
       const ext = sstepS(REACH - EXT_FROM, REACH, x); // (the shoulder reaches only right at the front, the last EXT_FROM m, and is even the rest of the stroke; the user, 2026-12-11)
       const sh = add(sh0, v3.mul(bf, EXT * ext));
       const dx = x - EXT * ext, R = 0.97 * (UPPER + FORE);
-      const want = pulling ? DEEP + 0.12 * Math.sin(Math.PI * k) : DEEP - 0.3 * Math.sin(Math.PI * k); // (below the shoulder: in the water, then just over it)
+      // (the hand's depth by the water, not the shoulder (the user, 2026-12-11: hands and some of the arm hidden under the water
+      // through the pull): the water the plane the board floats on, through p; in at its surface in front, down to WET under it
+      // through the pull and out at the hip; coming forward LIFT over it. The shoulder ~0.24 m up: measured from it, the hand
+      // was only 0-8 cm under through most of the pull and showed through the surface)
+      const shH = v3.dot(v3.sub(sh, p), ub);
+      const want = shH + (pulling ? WET * Math.sin(Math.PI * k) : -LIFT * Math.sin(Math.PI * k));
       const down = Math.min(want, Math.sqrt(Math.max(0, R * R - dx * dx - OUT * OUT))); // (in reach: shallow at the far reach, the hand going in there)
       const hand = add(sh, v3.mul(bf, dx), v3.mul(Lb, OUT * side), v3.mul(ub, -down));
       const bend = pulling ? add(v3.mul(Lb, side), v3.mul(ub, 0.5)) : add(v3.mul(ub, 1), v3.mul(Lb, 0.9 * side)); // (the elbow out and up pulling, up and out coming forward)
@@ -862,7 +867,8 @@ export function surferObjects(pose, rider, info, dt) {
       const pu = ik(sh0, pushHand, UPPER, FORE, elbowOutP(side)); // (pushing up: the hands on the deck beside the chest)
       return { hand: lerp3(a.end, pushHand, push), pole: v3.norm(lerp3(bend, elbowOutP(side), push)), sh: lerp3(sh, sh0, push),
         dirs: { up: v3.norm(lerp3(up, v3.norm(v3.sub(pu.joint, sh0)), push)), fore: v3.norm(lerp3(fore, v3.norm(v3.sub(pu.end, pu.joint)), push)),
-          rel: v3.mul(v3.sub(lerp3(a.end, pushHand, push), lerp3(sh, sh0, push)), 1 / (UPPER + FORE)), ext: ext * (1 - push) } };
+          rel: v3.mul(v3.sub(lerp3(a.end, pushHand, push), lerp3(sh, sh0, push)), 1 / (UPPER + FORE)), ext: ext * (1 - push),
+          wh: v3.dot(v3.sub(lerp3(a.end, pushHand, push), p), ub) } }; // (wh: the hand's height over the water, body.js puts its own hand there)
     };
     const elbowOutP = (side) => add(v3.mul(Lb, side), v3.mul(ub, 0.25)); // (pushing up: the elbows out to the side)
     const ph = pose.padPh || 0;
@@ -880,7 +886,7 @@ export function surferObjects(pose, rider, info, dt) {
       hip: m3(J.hip, pHip), headDir: d3(J.headDir, pHead), hChest: d3(J.hChest, bf),
       legF: legM(J.legF, pLegF), legB: legM(J.legB, pLegB), frontFoot: m3(J.frontFoot, pFootF), backFoot: m3(J.backFoot, pFootB),
       armF: armM(J.armF, pArmF), armB: armM(J.armB, pArmB), shFront: m3(J.shFront, aF.sh), shBack: m3(J.shBack, aB.sh),
-      poleF: d3(J.poleF, aF.pole), poleB: d3(J.poleB, aB.pole), padArmF: aF.dirs, padArmB: aB.dirs, prone: w });
+      poleF: d3(J.poleF, aF.pole), poleB: d3(J.poleB, aB.pole), padArmF: aF.dirs, padArmB: aB.dirs, prone: w, water: { p: p.slice(), n: ub.slice() } });
   }
 
   // --- meshes ---
