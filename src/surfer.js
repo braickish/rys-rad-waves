@@ -35,7 +35,7 @@ export const currentStanceOf = () => stanceWhich || WAVE.stance || 'goofy';
 const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
 // (PADDLE_STROKE: a stroke's time as you start paddling, down to PADDLE_FAST as you keep at it, over PADDLE_BUILD s of holding
 // paddle, then held there; the user, 2026-12-11)
-const STEP_SHORE_TURN = 35 * Math.PI / 180; // (stepping off: the body turned toward the beach this far, at most)
+const STEP_SHORE_TURN = 35 * Math.PI / 180, STEP_CROUCH = 0.45; // (stepping off: the body turned toward the beach this far, at most)
 const PADDLE_STROKE = 1.0, PADDLE_FAST = 0.95, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
@@ -401,7 +401,7 @@ export function surferObjects(pose, rider, info, dt) {
   if (tl > 0.01) kneeT = kneeT * (1 - 0.6 * tl) + 0.3 * 0.6 * tl; // (on the tail: fairly upright, knees softly bent)
   // Stepping off at the end of the wave (closeout-exit-1..4): standing up tall as you glide, knees nearly straight to step.
   const so = rider.stepOff ? rider.stepOff.time : -1;
-  if (so >= 0) kneeT = rider.stepOff.phase === 'glide' ? 0.22 : rider.stepOff.kind === 'dive' ? 0.05 : 0.1;
+  if (so >= 0) kneeT = rider.stepOff.phase === 'glide' ? 0.22 : rider.stepOff.kind === 'dive' ? 0.05 : rider.stepOff.kind === 'step' && rider.stepOff.phase === 'step' ? STEP_CROUCH : 0.1; // (stepping off the side: a slight crouch as you step, the user 2026-12-11)
   pose.knee += (clamp(kneeT, 0, 1) - pose.knee) * (1 - Math.exp(-dt * (flying || aLand > 0.01 ? 16 : 9))); // (quicker through an air and its landing)
   const maxLean = 0.85 + 0.35 * fast; // (~49 deg, up to ~69 deg fast)
   let leanT = clamp(info.turn * 0.2 * clamp(speed / 4, 0.8, 1.25) * (1 + 0.3 * committed) * (1 + 0.45 * fast), -maxLean, maxLean); // + = toward L (the rider's left, whatever the stance)
@@ -460,10 +460,13 @@ export function surferObjects(pose, rider, info, dt) {
     if (yaw < CHEST_MIN_BACK || v3.dot(cf, sB) < 0) chest = v3.norm(v3.add(v3.mul(fB, Math.cos(CHEST_MIN_BACK)), v3.mul(sB, Math.sin(CHEST_MIN_BACK))));
   }
   // (stepping off the side: the body turns toward the beach a little, up to STEP_SHORE_TURN, as you step; the user, 2026-12-11)
+  // (and the hips with it, stepShore: the user, 2026-12-11)
+  let stepShore = 0;
   if (sOff && sOff.kind === 'step' && sOff.t0 != null) {
     const w = sstepS(0, STEP_OFF.step + 0.15, sOff.time - sOff.t0), cf = v3.norm(v3.rej(chest, bodyUp)), sh = v3.norm(v3.rej([0, 0, 1], bodyUp));
     const ang = Math.acos(clamp(v3.dot(cf, sh), -1, 1)), sgn = Math.sign(v3.dot(v3.cross(cf, sh), bodyUp)) || 1;
-    chest = v3.norm(rotateAbout(chest, bodyUp, sgn * Math.min(ang, STEP_SHORE_TURN) * w));
+    stepShore = sgn * Math.min(ang, STEP_SHORE_TURN) * w;
+    chest = v3.norm(rotateAbout(chest, bodyUp, stepShore));
   }
   // (backside the hips turn only `HIP_SHARE_BACK` as far as the shoulders: the shoulders rotate round over still hips, the user,
   // 2026-11-28; body.js turns the spine between them)
@@ -472,7 +475,7 @@ export function surferObjects(pose, rider, info, dt) {
   // (square to the board within the body's own plane: built from the toe side flattened onto the leaning body, the hips
   // swung round toward the nose as the board pitched up the face, ~40 deg climbing out)
   const pelvis0 = fs < 0 ? v3.norm(v3.add(v3.mul(sB, Math.cos(HIP_OPEN_BACK)), v3.mul(fB, Math.sin(HIP_OPEN_BACK)))) : null;
-  const pelvisChest = fs < 0 ? v3.norm(rotateAbout(pelvis0, bodyUp, twist * HIP_SHARE_BACK)) : null;
+  const pelvisChest = fs < 0 ? v3.norm(rotateAbout(pelvis0, bodyUp, twist * HIP_SHARE_BACK + stepShore)) : null;
   const across = v3.mul(v3.norm(v3.cross(chest, bodyUp)), ss); // shoulder line, roughly toward the nose (front shoulder)
 
   // Stance toward the tail: back foot just ahead of the fin, front foot about
@@ -536,7 +539,8 @@ export function surferObjects(pose, rider, info, dt) {
   // (no backside-only shift of the hips toward the front foot: it leaned the bottom turn forward over a bent front knee, unlike
   // frontside's; taken out 2026-12-01, the user: backside bottom turns should match frontside's)
   const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + 0.4 * lb), v3.mul(bodyUp, hipH), v3.mul(chest, -0.12 * knee - 0.1 * lb)); // (a layback: the hips a little forward and back over the heels, so the back leg reaches out straight to the tail) // (an air's reach: hips back over the tail, the front leg straightens)
-  const hipAx = ten > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), ten)) : f; // (hips square to the nose in a hang ten)
+  const hipAx0 = ten > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), ten)) : f; // (hips square to the nose in a hang ten)
+  const hipAx = stepShore ? v3.norm(rotateAbout(hipAx0, bodyUp, stepShore)) : hipAx0; // (stepping off: turned to the beach with the chest)
   const hipBack = add(hip, v3.mul(hipAx, -0.12)), hipFront = add(hip, v3.mul(hipAx, 0.12));
   // (deep in the barrel the back knee drops in toward the deck, pointing at the front foot)
   const kd = Math.max(deep, dk); // (barrel stance or dropknee: the back knee drops toward the deck)

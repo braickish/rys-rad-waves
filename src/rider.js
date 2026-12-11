@@ -943,10 +943,13 @@ function waterNormal(x, z) {
 function startStepOff(r, reason, kind = 'step') {
   const w = stillWater(), rel = [r.vel[0] - w[0], 0, r.vel[2] - w[2]];
   const s = Math.hypot(rel[0], rel[2]);
-  const dir = s > 0.1 ? v3.mul(rel, 1 / s) : v3.norm([r.heading[0], 0, r.heading[2]]);
   const kick = kind === 'kick';
+  // (landing an air over the back: the board glides on the way its nose points, not turned to your line through the water; the
+  // user, 2026-12-11: don't change the board's rotation for the landing)
+  const nose = v3.norm([r.heading[0], 0, r.heading[2]]), fromAir = kick && r.overTheBack;
+  const dir = fromAir || !(s > 0.1) ? nose : v3.mul(rel, 1 / s);
   const glide = kick ? STEP_OFF.kickGlide : kind === 'jump' ? STEP_OFF.jumpGlide : STEP_OFF.glide;
-  r.stepOff = { time: 0, kind, phase: 'glide', glide, kick, s: kick ? Math.min(s, 3) : s, dir, vy: 0, splashT: null, board: null, n: [0, 1, 0] };
+  r.stepOff = { time: 0, kind, phase: 'glide', glide, kick, s: fromAir ? Math.min(Math.max(0, v3.dot(rel, nose)), 3) : kick ? Math.min(s, 3) : s, dir, vy: 0, splashT: null, board: null, n: [0, 1, 0] };
   if (kind === 'dive') {
     // Off toward the wave, up and out, head first; the board's left where you were and the whitewater pushes it to the beach.
     const along = dir[0] >= 0 ? 1 : -1, dd = v3.norm([along * 0.3, 0, -1]);
@@ -2489,7 +2492,8 @@ function airTouch(r, prev, input, dt) {
   // land. The plain pull toward along the line undid part spins before touchdown.)
   if (TUNE.airLandDown) want = v3.norm(rotate(v3.norm([r.airAlong || 1, r.vel[1] < 0 ? -0.35 : 0.25, 0]), r.airAxis || [0, 0, 1], r.airSpin));
   const kh = 1 - Math.exp(-dt * 3);
-  r.heading = v3.norm(v3.add(r.heading, v3.mul(v3.sub(want, r.heading), kh)));
+  // (over the back: no settling for a landing, the board keeps whatever heading it had; the user, 2026-12-11)
+  if (!r.overTheBack) r.heading = v3.norm(v3.add(r.heading, v3.mul(v3.sub(want, r.heading), kh)));
   }
 
   const sl = slice(r.xs, 10);
