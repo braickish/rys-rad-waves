@@ -786,7 +786,7 @@ export function surferObjects(pose, rider, info, dt) {
     const push = sstepS(0, POP[0], pose.popAge); // (0 paddling, 1 pushed up)
     const at = (x, h, side) => add(B, v3.mul(bf, x), v3.mul(ub, h), v3.mul(Lb, side));
     const pHip = at(-0.2, 0.12 + 0.06 * push, 0);
-    const pTorso = v3.norm(add(v3.mul(bf, 1), v3.mul(ub, 0.22 + 0.65 * push))); // (the chest low on the deck, ~12 deg, the references 2026-12-11; was ~18) // (chest up off the deck; arms straight under it, pushed up)
+    const pTorso = v3.norm(add(v3.mul(bf, 1), v3.mul(ub, 0.1 + 0.77 * push))); // (the chest low on the deck, ~6 deg, the references and the user 2026-12-11; was ~12, ~18 before) // (chest up off the deck; arms straight under it, pushed up)
     const pNeck = add(pHip, v3.mul(pTorso, 0.58));
     const pChest = v3.norm(v3.rej(v3.mul(ub, -1), pTorso)); // (facing the deck)
     const pHead = v3.norm(add(v3.mul(bf, 0.3), v3.mul(ub, 1))); // (the head up, chin forward, looking ahead)
