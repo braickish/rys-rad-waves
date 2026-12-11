@@ -9,9 +9,10 @@ import point from './point.js';
 import { RIDE } from './hazards-ride.js';
 
 const wave = createBuiltWave({ id: 'hazards', name: 'Hazards' });
-// (the size: the reef's ride has ~3 m breakers at the peak shrinking to ~1.5 m; x0.7, ~2.1 m to ~1 m, the speeds by sqrt (built.js
+// (the size: the reef's ride has ~3 m breakers at the peak shrinking to ~1.5 m; x0.7 was ~2.1 m to ~1 m (~7 ft to ~3.5 ft); the
+// user, 2026-12-10: bigger, as Tunas (a third up): x0.93, ~2.8 m to ~1.4 m (~9 ft to ~4.5 ft); the speeds by sqrt (built.js
 // applyBuilt))
-export const HAZARDS_SCALE = 0.7;
+export const HAZARDS_SCALE = 0.93;
 wave.applyBuilt({ ...RIDE, scale: HAZARDS_SCALE });
 Object.assign(wave, { green: point.green }); // (cold, green Central Coast water, as Raglan's)
 export default wave;
