@@ -75,6 +75,7 @@ const RIDER_TUNE = {
   bottomDrive: 8.0, // speed gained per radian of bottom turn, nose coming up (m/s)
   bottomCarveRadius: 1.15, // a bottom turn started pointing down: fully committed at once, a slightly wider arc ...
   bottomCarveDrive: 1.6, // ... that builds more speed
+  bottomEase: 0.45, // ... and eases off coming back to the face: its turn rate / (1 + this) by the time the nose is well up or you've climbed (`bottomTurnUp`)
   topDrive: 1.6,
   maxAccel: 10, // speed never builds faster than this when slow (m/s^2, ~22 mph per second) ...
   maxAccelFast: 0.3,
@@ -329,6 +330,10 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clampTurn = (a, max) => Math.sign(a) * Math.min(Math.abs(a), max);
 const sstep = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+// How far a bottom turn has come back to the face, 0 low in its arc to 1: the nose coming up past ~45 deg or a climb of ~0.3 m.
+// The turn eases off by it (`bottomEase`) and the backside legs extend out of the squat by it (surfer.js BS_SQUAT), together
+// (the user, 2026-12-12)
+export const bottomTurnUp = (phi, height) => Math.max(sstep(0.1, 0.75, Math.sin(phi || 0)), sstep(0.1, 0.45, height || 0));
 
 function rotate(a, k, ang) {
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -1476,6 +1481,11 @@ function stepSurf(r, input, dt) {
   // In the pocket, tail turns are slower still (Queens `pocketTurn`, the user, 2026-11-18), more so toward the wall
   // (`pocketWallTurn` on top), fading out with the pocket's power toward the shoulder and the whitewater.
   if (swing && T.pocketTurn) rate *= 1 - pk * (Math.max(0, -r.foot) * T.pocketTurn + (r.pivotUp ? wallK * (T.pocketWallTurn || 0) : 0));
+  // (the held bottom turn eases off as it comes back to the face, as the legs extend: it held its arc, so its rate kept climbing
+  // with the speed it built, 103 -> 141 deg/s, tightest as you came up the face (the user, 2026-12-12). After the minimum rate:
+  // it's the turn letting go, not a wider arc held up by the floor. Held on past vertical it stays eased, no jump back to the full
+  // rate (was ~96 -> 141 deg/s in one step); let go and turn again for a full-rate top turn)
+  if (r.carveArc && T.bottomEase) rate /= 1 + T.bottomEase * bottomTurnUp(r.phi, height);
   if (r.floater && T.floaterSteer) rate *= FLOAT_TURN; // (on the foam the fins hold less: turns a little slower)
   let d = 0;
   if (steer) d = steer * rate * dt;

@@ -7,7 +7,7 @@
 //   - lean: into the turn, harder the faster you turn; in a big turn the
 //     inside hand drags toward the water
 
-import { v3, frameAt, STEP_OFF, PADDLE_BUILD } from './rider.js';
+import { v3, frameAt, STEP_OFF, PADDLE_BUILD, bottomTurnUp } from './rider.js';
 import { basis } from './math.js';
 import { WAVE, toWorld } from './wave.js';
 import { BOARDS } from './mesh.js';
@@ -407,7 +407,7 @@ export function surferObjects(pose, rider, info, dt) {
   // arc, out to BS_SQUAT[1] as the nose comes up or you climb. It took the deepest of this and the turn's own knee bend, which grows
   // with the turn rate and the climb, so it bent deepest going up the face, ~0.96)
   if (fs < 0 && rider.mode === 'surf' && (pose.windup || 0) > 0.01) {
-    const up = Math.max(sstepS(0.1, 0.75, Math.sin(rider.phi || 0)), sstepS(0.1, 0.45, rider.height || 0));
+    const up = bottomTurnUp(rider.phi, rider.height); // (the same easing the turn itself lets go by, rider.js `bottomEase`)
     kneeT += (BS_SQUAT[0] + (BS_SQUAT[1] - BS_SQUAT[0]) * up - kneeT) * pose.windup;
   }
   if (vsLand > 0.01) kneeT = Math.max(kneeT, 0.9 * vsLand); // (compressed coming back down: vertical-snap-5)
