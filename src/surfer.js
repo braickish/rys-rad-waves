@@ -53,6 +53,7 @@ const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the sh
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const RH_POWER_LEAN = [1.0, 1.3], RH_POWER_ROLL = 0.3; // (a power roundhouse, frontside / backside: body lean (rad, ~57 / 74 deg; frontside crouched lower with it, the hand on the inside rail: laid right over toward the heels it only reaches toward it) and the rail's extra roll)
+const CLIMB_TRACK = 0.8; // (climbing the face: how much of the body's forward lean off the board's normal goes, tipping back with the board)
 const BS_SQUAT = [0.85, 0.5]; // (backside bottom turn: knee bend low in the arc, and as you start up the face)
 const BS_RAIL_K = 0.25, BS_RAIL_OVER = 30 / 57.3; // (backside bottom turn: the board's extra roll on its heel rail, through the ankles, and how far past the body's lean it goes at most)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
@@ -449,7 +450,12 @@ export function surferObjects(pose, rider, info, dt) {
   // (flipping: the body stands on the board whichever way up it is: half world up, upside down, cancelled out and laid you flat)
   pose.flipBody = (pose.flipBody || 0) + ((flipA ? 1 : 0) - (pose.flipBody || 0)) * (1 - Math.exp(-dt * 12));
   const up0 = v3.norm(lerp3(add(v3.mul(u, 0.5 * (1 - upK)), [0, 0.5 + 0.5 * upK, 0]), u, pose.flipBody));
-  const bodyUp = v3.norm(rotateAbout(up0, f, -lean));
+  // (climbing, the nose up the face: the body tips back with the board, stacked over it, rather than standing to the world's up:
+  // half world up kept it upright as the board pitched up, ~20 deg forward of the board's normal at a 35-40 deg climb, the shoulders
+  // left behind over the nose; the user, 2026-12-12. CLIMB_TRACK of the forward share taken out as the nose comes up)
+  const climbK = rider.mode === 'surf' ? CLIMB_TRACK * sstepS(0, 0.25, f[1]) : 0;
+  const up0c = climbK > 0 ? v3.norm(v3.sub(up0, v3.mul(f, v3.dot(up0, f) * climbK))) : up0;
+  const bodyUp = v3.norm(rotateAbout(up0c, f, -lean));
   // Facing: toward the wave (toe side), opened up toward the nose a bit, so
   // the surfer looks where they're going.
   // Wind-up and release. A bottom turn winds the shoulders round toward the
