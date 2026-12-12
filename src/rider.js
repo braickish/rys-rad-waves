@@ -1747,7 +1747,9 @@ function stepSurf(r, input, dt) {
   r.tubeTight = (r.tubeTight || 0) + (tight - (r.tubeTight || 0)) * (1 - Math.exp(-dt * (tight > (r.tubeTight || 0) ? 3 : 4)));
   // (and right at a small barrel's lip, in it or not yet, low enough to keep your head under it: the user, 2026-12-10, the head
   // went up into it; then only right at the lip, and only a small one. headCrouch)
-  const duck = headCrouch(r);
+  // (and only in the lower half of the wave, eased across 45-55% up it: you only crouch for a small barrel when you're getting low
+  // to pull into it; high on the face under a lip you aren't trying to fit in, the user, 2026-12-12)
+  const duck = headCrouch(r) * sstep(DUCK_TOP[1], DUCK_TOP[0], r.height || 0);
   const crouchT = Math.max(r.tube ? Math.max(0.3 + 0.7 * sstep(0.05, 0.55, tdep), 0.3 + 0.7 * tight) : 0, duck);
   r.barrelCrouch += (crouchT - r.barrelCrouch) * (1 - Math.exp(-dt * (crouchT > r.barrelCrouch ? (duck >= crouchT ? 8 : 2.5) : 4)));
   const leanFT = r.tube ? sstep(0.4, 0.85, tdep) : 0;
@@ -2603,6 +2605,7 @@ function airTouch(r, prev, input, dt) {
 // head comes down mostly in the deeper part of the crouch (surfer.js: from 0.3 on, smoothly), so that's what's turned back
 // here. Only right at the lip (within HEAD_AT m of its tip, under it or in front) and only in a small barrel (a tube under
 // HEAD_SMALL m, where the stance tightens too: `tight`): the user, 2026-12-10, it crouched too early and too often. 0 otherwise.
+const DUCK_TOP = [0.45, 0.55]; // (headCrouch only below this far up the wave, 0 trough .. 1 crest: full to 45%, none from 55%)
 const HEAD_AT = 0.5, HEAD_SMALL = 3.0, HEAD_GAP = 0.15, HEAD_STALL = 1.5, HEAD_STRAIGHT = 0.25;
 // (a barrelling section here, under `small` m tall if given: on a built wave its shape has a tube (tubeAt over half, as the hand
 // drag's), and a real one, taller than nothing. Only `tubeHeight < small` crouched you on waves with no barrel at all: Hazards'
