@@ -1,5 +1,5 @@
 import { createRenderer } from './renderer.js';
-import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, waterFlowK, setBoards } from './rider.js';
+import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, flatsFlow, waterFlowK, setBoards } from './rider.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, endCountdown, sectionAhead, spitNow, RIDGE } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
@@ -1674,7 +1674,7 @@ async function main() {
     // k x camPeel, smoothly; the PEEL_SPEED part only holds it still in the world)
     const flowK = waterFlowK();
     flow += PEEL_SPEED * dt; flowX += (flowK - 1) * camPeel * dt; // (flowX: the ripples' extra along the wave; foam and whitewater keep to flow)
-    flowIn += (WAVE.waveSpeed || 5) * flowK * dt; // (... and toward the wave and up its face, at the wave's speed: the water in front streams toward a wave
+    flowIn += flatsFlow() * dt; // (rider.js flatsFlow: the same water the physics carries you on) // (... and toward the wave and up its face, at the wave's speed: the water in front streams toward a wave
     // moving in through it, and is drawn up the face; the user, 2026-12-01: it looked as if the wave were moving back out to sea)
     frame++;
 

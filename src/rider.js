@@ -527,8 +527,10 @@ function waveRules(r, dt) {
 // can ride is FLATS_REACH x the face's height at xs, measured across the water from the bottom of the face (it was a fixed place
 // along each shape's curve, tFlats, which came to 1.1-2.9x the face from wave to wave: Trestles 1.2x, Raglan 2.8x), never
 // further than tFlats. Out there the turn's drive fades to none at the edge (no slope to turn into speed), and the water under the
-// trough, which moves back toward the wave, draws you in toward the face: FLATS_PULL x the face's uprush at the edge (faceFlow).
-export const FLATS_REACH = 1.5, FLATS_PULL = 0.5;
+// trough, which moves back toward the wave, carries you in toward the face (flatsFlow, below).
+export const FLATS_REACH = 1.5, FLATS_FLOW_IN = 0.3;
+// (the water out on the flats streaming in toward the wave, m/s: as main.js draws it)
+export const flatsFlow = () => (WAVE.waveSpeed || 5) * waterFlowK();
 // (the edge is a cushion, not a wall: from FLATS_CUSHION of the way out, the motion carrying you further out eases off to none at
 // the edge, so you slow and settle there and the pull brings you back; the user, 2026-12-05: a hard stop at the edge was too
 // harsh, you ran into it at full speed and slid along an invisible line)
@@ -2037,7 +2039,17 @@ function stepSurf(r, input, dt) {
   // ~20 deg up. It switched on and off at ~14 deg (sin 0.25), a jolt sideways riding out low onto the flats: the user, 2026-12-08,
   // "a weird flow change that can shift the board"; Haleiwa's foot, 3 -> 4.2 m/s out in one step)
   { const sl = Math.abs(f.Pt[1]) / Math.max(1e-6, Math.hypot(f.Pt[1], f.Pt[2])), k = sstep(KEEP_HEIGHT[0], KEEP_HEIGHT[1], sl);
-    if (k > 0) r.t += k * clamp(-(f.Px[1] * dxs) / f.Pt[1], -0.5, 0.5); }
+    if (k > 0) r.t += k * clamp(-(f.Px[1] * dxs) / f.Pt[1], -0.5, 0.5);
+    // (out on the flats in front, where height says nothing, you keep your place in the water instead: how far out from the wave
+    // you were at the end of the last step. Your place is a point on the wave's cross-section, and behind the curl, as the broken
+    // wave reshapes and you drift back along it, that point moved out across the water under you, up to ~4 m/s toward the beach,
+    // the board going one way and pointing another (the user, 2026-12-12: "board can be sideways but still going direction of
+    // arrow"). The rest of k's share, from the bottom of the face out)
+    const wF = (1 - k) * sstep(T.tBottom - 0.5, T.tBottom, r.t);
+    if (wF > 0 && r.keepZ && r.time - r.keepZ.time < 2.5 * dt) {
+      const fz = frameAt(r.xs, r.t).Pt[2];
+      if (Math.abs(fz) > 1e-3) r.t += wF * clamp((r.keepZ.z - surface(r.xs, r.t)[2]) / fz, -0.5, 0.5);
+    } }
   // On a heavy wave the water rushes up the face and carries you with it:
   // trimming level drifts you up, so you hold your line pointing a little down.
   let faceLift = RAIL && WAVE.built ? railLift(r, pkReach, steep) : faceFlow() * liftSteep(steep) * pkReach * liftTop(r, height); // (carries as far out as the pocket's speed; not the wall's) (built waves: a floor of FLOW_BASE whatever the slope, liftSteep)
@@ -2048,7 +2060,12 @@ function stepSurf(r, input, dt) {
   // ~0.4 m back up toward the top in the first 0.2 s before the drop took you))
   if (r.standUp) faceLift *= Math.min(1, r.speed / Math.max(0.1, T.minSpeed));
   r.lift = faceLift; // (this step's lift up the face, m/s: where you're really heading for the barrel's pick-up, liftedSin)
-  let rise = r.speed * sinp + faceLift + (r.flatsOut ? FLATS_PULL * faceFlow() * sstep(0, 1, r.flatsOut) : 0); // (out on the flats the trough's water draws you back toward the face)
+  // (out on the flats the water streams in toward the wave at the wave's speed, as it's drawn (main.js flowIn: waveSpeed x
+  // waterFlowK): you move through it along your nose and it carries you back toward the face, a wave catching you up. It was a
+  // pull of FLATS_PULL x the face's uprush, growing out to the edge, and the edge's cushion took away the rest of your way out, so
+  // the board slid across its fins against water drawn streaming past; the user, 2026-12-12. Eased in over the first FLATS_FLOW_IN
+  // of the way out, where the face's own uprush (faceLift) leaves off)
+  let rise = r.speed * sinp + faceLift + (r.flatsOut ? flatsFlow() * sstep(0, FLATS_FLOW_IN, r.flatsOut) : 0);
   if (rise < 0 && r.flatsOut > FLATS_CUSHION) rise *= 1 - sstep(FLATS_CUSHION, 1, r.flatsOut); // (heading out near the edge: eased off, the cushion)
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.
@@ -2060,6 +2077,7 @@ function stepSurf(r, input, dt) {
     r.t = tByDist(r.xs, r.t, d, P, ptl, Math.abs(d) / 0.3); }
   if (r.t > T.tBottom) r.t = Math.min(r.t, flatsEdge(r.xs)); // ride out onto the flats in front if you don't turn back up, as far as FLATS_REACH x the face
   if (r.lipSnap) r.t += (r.lipSnap.t - r.t) * (1 - Math.exp(-dt * 12)); // the snap holds you just under the lip
+  r.keepZ = { z: surface(r.xs, r.t)[2], time: r.time }; // (where you are across the water, for the next step's flats: above)
   // The water lets go (the user, 2026-12-05): it only pushes on the board, never pulls. Where the face under you leans past
   // vertical (an overhang: a pitching lip's underside), gravity draws you off it, and only your speed round the curve presses you
   // into it (v^2 x its curvature, across the wave). Not enough of that, RELEASE.steps steps running, and the board leaves the
