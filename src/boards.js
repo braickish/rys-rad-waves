@@ -1,6 +1,6 @@
 // Boards you can ride any wave on (the user, 2026-12-02: "add longboard to any wave and dial in the right generic settings based on
 // speed and steepness of a wave"; then "fish, performance, step up, and longboard"). A wave has its own board (WAVE.board: the
-// fish (none set: Raglan, Haleiwa, your breaks), Trestles' 5'11" performance thruster (perf511), Pipe's 6'6" pin-tail step-up
+// fish (none set: Raglan, your breaks), Trestles' 5'11" performance thruster (perf511), Haleiwa's and Tunas' 6'0" (perf60), Pipe's 6'6" pin-tail step-up
 // (shortboard), Queens' longboard, a builder break's gun); in free surf you can pick any of the four (main.js, the board pills;
 // never in a heat: contests ride each wave's own board). withBoard() lays the chosen board over the wave without touching it: a
 // copy whose prototype is the wave, with the board on top.
@@ -58,7 +58,7 @@ const SHORT = {
 // The kind of board a wave rides as its own (a builder break's gun counts as the step-up's place)
 export function boardOf(wave) {
   const b = wave?.board;
-  return b === 'longboard' ? 'longboard' : b === 'perf511' ? 'performance' : b === 'shortboard' || b === 'gun' ? 'stepup' : 'fish';
+  return b === 'longboard' ? 'longboard' : b === 'perf511' || b === 'perf60' ? 'performance' : b === 'shortboard' || b === 'gun' ? 'stepup' : 'fish';
 }
 const scaleBy = (to, from) => {
   const a = SHORT[to], b = SHORT[from];
@@ -70,7 +70,18 @@ export function withBoard(wave, board) {
   const own = boardOf(wave), d = Object.create(wave);
   if (board === 'longboard') Object.assign(d, LONGBOARD_PROPS, { tune: { ...wave.tune, ...longboardTune(wave.peelSpeed) } });
   else if (own === 'longboard') Object.assign(d, SHORTBOARD_PROPS, { board: MESH[board], tune: wave.shortTune || wave.tune, boardScale: scaleBy(board, 'fish') });
-  else Object.assign(d, { board: MESH[board], boardScale: scaleBy(board, own) });
+  else {
+    // (a wave whose own board's character is itself factors on a fish's tuning (performanceBoard): the chosen board's over those)
+    const sc = scaleBy(board, own), base = wave.boardScale || {};
+    for (const k of Object.keys(sc)) sc[k] *= base[k] ?? 1;
+    Object.assign(d, { board: MESH[board], boardScale: sc });
+  }
   d.boardChosen = board;
   return d;
+}
+// A wave tuned on the fish (a built wave's Raglan+ tuning) ridden on a performance board as its own (Haleiwa, Tunas: the 6'0",
+// mesh.js perf60; the user, 2026-12-11): the performance board's factors over its tuning, as if chosen (rider.js useWave), and the
+// fish chosen in free surf takes them back off (withBoard).
+export function performanceBoard(wave, mesh = 'perf60') {
+  return Object.assign(wave, { board: mesh, boardScale: scaleBy('performance', 'fish') });
 }

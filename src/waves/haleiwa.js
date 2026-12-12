@@ -8,6 +8,7 @@
 // along the ride all come from the reef. On top: warm, clear water. (The crest feathering it had first, 2026-11-29, was taken out
 // for the face lips, wave.js faceLipAt, the user, 2026-11-30.)
 import { createBuiltWave } from './built.js';
+import { performanceBoard } from '../boards.js';
 import { RIDE } from './haleiwa-ride.js';
 
 const wave = createBuiltWave({ id: 'haleiwa', name: 'Haleiwa' }); // (on the title screen's list since 2026-12-01, waves/index.js)
@@ -18,4 +19,6 @@ wave.applyBuilt({ ...RIDE, scale: HALEIWA_SCALE });
 Object.assign(wave, {
   green: 0, turquoise: 0, navy: 1, // (North Shore water on a clear day, 2026-12-01, from photos of Haleiwa and the North Shore: clear blue flats, a deeper blue-teal face, soft teal toward the lip; was turquoise 0.35)
 });
+// (a 6'0" performance shortboard, mesh.js perf60, ridden as the performance board: the user, 2026-12-11; was the fish)
+performanceBoard(wave);
 export default wave;

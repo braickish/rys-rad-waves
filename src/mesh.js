@@ -209,6 +209,21 @@ export const BOARDS = {
     fins: [[-0.65, 0.14, 0.1, 0.12], [-0.65, -0.14, 0.1, 0.12], [-0.8, 0, 0.1, 0.12]], // thruster
     stringer: [1.55, -0.05],
   },
+  // Haleiwa and Tunas: a 6'0" x 19 1/4" x 2 7/16" performance shortboard for good, powerful waves (the user, 2026-12-11: modelled after a
+  // well-known 6'0" North Shore performance shape, no branding): a little more length and nose than Trestles' 5'11", a touch more
+  // rocker through the nose and tail for steep, hollow faces (less than Pipe's 6'6" step-up), a rounded pin tail (between the
+  // 5'11"'s squash and the step-up's pin) that holds in the barrel and draws a clean line, a thruster. Plain white.
+  perf60: {
+    half: 0.914,
+    width: planform(0.2445, 0.6, 0.31, -0.97), // 19 1/4" at its widest, just behind the middle; the tail drawn in to a rounded pin
+    notch: 0,
+    rocker: (u) => 0.04 * u * u + 0.115 * Math.max(0, u - 0.45) ** 2 / 0.3025 + 0.033 * Math.max(0, -u - 0.42) ** 2 / 0.3364,
+    thick: (u) => 0.031 * (1 - 0.6 * u * u),
+    noseFrom: 0.72,
+    stance: [-0.59, -0.06], // back foot over the fins
+    fins: [[-0.66, 0.14, 0.1, 0.12], [-0.66, -0.14, 0.1, 0.12], [-0.82, 0, 0.1, 0.12]], // thruster
+    stringer: [1.6, -0.05],
+  },
   // A 9'6" x 19.5" gun (built waves on big swells, the user, 2026-11-22): long and narrow, a pointed nose and a pin tail, a
   // gentle, continuous rocker (it drops in early and holds a line at speed), a thruster; the rider stands back over the fins.
   gun: {
