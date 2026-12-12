@@ -52,6 +52,7 @@ const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the sh
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const RH_POWER_LEAN = [1.0, 1.3], RH_POWER_ROLL = 0.3; // (a power roundhouse, frontside / backside: body lean (rad, ~57 / 74 deg; frontside crouched lower with it, the hand on the inside rail: laid right over toward the heels it only reaches toward it) and the rail's extra roll)
+const BS_SQUAT = [0.85, 0.5]; // (backside bottom turn: knee bend low in the arc, and as you start up the face)
 const BS_RAIL_K = 0.25, BS_RAIL_OVER = 30 / 57.3; // (backside bottom turn: the board's extra roll on its heel rail, through the ankles, and how far past the body's lean it goes at most)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
@@ -402,7 +403,13 @@ export function surferObjects(pose, rider, info, dt) {
   if (vsUp > 0.01) kneeT = Math.max(kneeT, 0.6 * vsUp); // (low, weight on the back foot: vertical-snap-3)
   // (backside bottom turn: sunk down low on the heels, so the front hand reaches the water: backside-2; the wind-up as of
   // the last frame, set below)
-  if (fs < 0 && rider.mode === 'surf' && (pose.windup || 0) > 0.01) kneeT = Math.max(kneeT, 0.72 * pose.windup * (1 - 0.6 * sstepS(0.35, 0.9, Math.sin(rider.phi || 0))));
+  // (2026-12-12, the user: a little more squat low in the turn, easing out as you start up the face: BS_SQUAT[0] at the bottom of the
+  // arc, out to BS_SQUAT[1] as the nose comes up or you climb. It took the deepest of this and the turn's own knee bend, which grows
+  // with the turn rate and the climb, so it bent deepest going up the face, ~0.96)
+  if (fs < 0 && rider.mode === 'surf' && (pose.windup || 0) > 0.01) {
+    const up = Math.max(sstepS(0.1, 0.75, Math.sin(rider.phi || 0)), sstepS(0.1, 0.45, rider.height || 0));
+    kneeT += (BS_SQUAT[0] + (BS_SQUAT[1] - BS_SQUAT[0]) * up - kneeT) * pose.windup;
+  }
   if (vsLand > 0.01) kneeT = Math.max(kneeT, 0.9 * vsLand); // (compressed coming back down: vertical-snap-5)
   if (lc > 0.01) kneeT = Math.max(kneeT, 0.95 * lc); // (layback snap: crouched right down first, while the fins hold)
   if (lb > 0.01) kneeT += (0.55 - kneeT) * lb; // (... then the front knee bent, the back leg pushing out straight)
