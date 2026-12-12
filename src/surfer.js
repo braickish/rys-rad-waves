@@ -45,7 +45,7 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
-const TWIST_WIND_BACK = 1.2; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const TWIST_WIND_BACK = 0.85; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9, 1.2; 0.85 on 2026-12-12 toward frontside's 0.7, the user: backside felt worse. The CHEST_MIN_BACK cap still sets how far round it comes)
 const BS_LOOKUP_TURN = 10 / 57.3; // (backside: how much further round the back shoulder comes as a bottom turn comes back up the face, rad)
 const CHEST_MIN_BACK = 45 / 57.3; // (backside: the closest the chest turns to facing the nose, rad)
 const BACK_HAND_TRAIL = 0.5; // (backside bottom turn: m the back hand trails behind its shoulder toward the tail, at the start)
@@ -54,9 +54,9 @@ const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the should
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const RH_POWER_LEAN = [1.0, 1.3], RH_POWER_ROLL = 0.3; // (a power roundhouse, frontside / backside: body lean (rad, ~57 / 74 deg; frontside crouched lower with it, the hand on the inside rail: laid right over toward the heels it only reaches toward it) and the rail's extra roll)
 const CLIMB_TRACK = 0.8, CLIMB_EASE = 0.15; // (climbing the face: how much of the body's forward lean off the board's normal goes, tipping back with the board; and s it eases after the board's pitch)
-const BS_SQUAT = [0.85, 0.5]; // (backside bottom turn: knee bend low in the arc, and as you start up the face)
+const BS_SQUAT = [0.85, 0.7]; // (backside bottom turn: knee bend low in the arc, and as you start up the face: 0.7, not 0.5, so it stays low and loaded up the face as frontside does, 2026-12-12)
 const BS_RAIL_K = 0.25, BS_RAIL_OVER = 30 / 57.3; // (backside bottom turn: the board's extra roll on its heel rail, through the ankles, and how far past the body's lean it goes at most)
-const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
+const BACK_LEAN_K = 1.0; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28; was 0.75, back to 1 on 2026-12-12, the user: the board rolled over under an upright body, frontside's leaned with it)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
