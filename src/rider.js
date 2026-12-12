@@ -2044,8 +2044,9 @@ function stepSurf(r, input, dt) {
     // you were at the end of the last step. Your place is a point on the wave's cross-section, and behind the curl, as the broken
     // wave reshapes and you drift back along it, that point moved out across the water under you, up to ~4 m/s toward the beach,
     // the board going one way and pointing another (the user, 2026-12-12: "board can be sideways but still going direction of
-    // arrow"). The rest of k's share, from the bottom of the face out)
-    const wF = (1 - k) * sstep(T.tBottom - 0.5, T.tBottom, r.t);
+    // arrow"). The rest of k's share, from the bottom of the face out: reaching 0.5 up the face's foot, a pumping rider low on the face
+    // was caught by the whitewater ~3 s sooner, built.mjs)
+    const wF = (1 - k) * sstep(T.tBottom, T.tBottom + 0.3, r.t);
     if (wF > 0 && r.keepZ && r.time - r.keepZ.time < 2.5 * dt) {
       const fz = frameAt(r.xs, r.t).Pt[2];
       if (Math.abs(fz) > 1e-3) r.t += wF * clamp((r.keepZ.z - surface(r.xs, r.t)[2]) / fz, -0.5, 0.5);
@@ -2065,7 +2066,8 @@ function stepSurf(r, input, dt) {
   // pull of FLATS_PULL x the face's uprush, growing out to the edge, and the edge's cushion took away the rest of your way out, so
   // the board slid across its fins against water drawn streaming past; the user, 2026-12-12. Eased in over the first FLATS_FLOW_IN
   // of the way out, where the face's own uprush (faceLift) leaves off)
-  let rise = r.speed * sinp + faceLift + (r.flatsOut ? flatsFlow() * sstep(0, FLATS_FLOW_IN, r.flatsOut) : 0);
+  r.waterIn = faceLift + (r.flatsOut ? flatsFlow() * sstep(0, FLATS_FLOW_IN, r.flatsOut) : 0); // (the water where you are, moving in toward the wave and up the face, m/s: main.js draws the water's flow at it)
+  let rise = r.speed * sinp + r.waterIn;
   if (rise < 0 && r.flatsOut > FLATS_CUSHION) rise *= 1 - sstep(FLATS_CUSHION, 1, r.flatsOut); // (heading out near the edge: eased off, the cushion)
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.

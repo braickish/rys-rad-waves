@@ -1642,7 +1642,7 @@ async function main() {
   }
   if (params.has('cam')) camMode = Number(params.get('cam')) || 0;
   if (params.has('recap')) startRecap(params.get('recap')).catch((err) => showError(`Recap: ${err.message}`));
-  let last = performance.now(), acc = 0, frame = 0, time = 0, flow = 0, flowIn = 0, flowX = 0;
+  let last = performance.now(), acc = 0, frame = 0, time = 0, flow = 0, flowIn = 0, flowInV = null, flowX = 0;
   // Drawn between physics steps (the user, 2026-11-29: smooth plugged in, not on battery, where the browser drops to 30-60 fps
   // at uneven intervals). The physics runs in fixed STEP (1/120 s) steps, so a frame showed 3, then 5, then 4 steps' worth of
   // motion: a stutter. The surfer (and the camera following them) is drawn at `blend` of the way from the step before the
@@ -1674,7 +1674,11 @@ async function main() {
     // k x camPeel, smoothly; the PEEL_SPEED part only holds it still in the world)
     const flowK = waterFlowK();
     flow += PEEL_SPEED * dt; flowX += (flowK - 1) * camPeel * dt; // (flowX: the ripples' extra along the wave; foam and whitewater keep to flow)
-    flowIn += flatsFlow() * dt; // (rider.js flatsFlow: the same water the physics carries you on) // (... and toward the wave and up its face, at the wave's speed: the water in front streams toward a wave
+    // (at the speed the water where the surfer is moves, rider.js waterIn: the same water the physics carries the board on, so the board
+    // goes along its nose through the water you see (the user, 2026-12-12: the board slid sideways against water streaming past at the
+    // flats' full speed while the physics' water there moved slower). Eased over ~0.3 s; away from a ride, the flats' own flow)
+    { const want = rider.mode === 'surf' && rider.waterIn != null ? rider.waterIn : flatsFlow(); flowInV = flowInV == null ? want : flowInV + (want - flowInV) * (1 - Math.exp(-dt / 0.3)); }
+    flowIn += flowInV * dt; // (... and toward the wave and up its face, at the wave's speed: the water in front streams toward a wave
     // moving in through it, and is drawn up the face; the user, 2026-12-01: it looked as if the wave were moving back out to sea)
     frame++;
 
