@@ -52,6 +52,7 @@ const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the sh
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const RH_POWER_LEAN = [1.0, 1.3], RH_POWER_ROLL = 0.3; // (a power roundhouse, frontside / backside: body lean (rad, ~57 / 74 deg; frontside crouched lower with it, the hand on the inside rail: laid right over toward the heels it only reaches toward it) and the rail's extra roll)
+const BS_RAIL_K = 0.25, BS_RAIL_OVER = 30 / 57.3; // (backside bottom turn: the board's extra roll on its heel rail, through the ankles, and how far past the body's lean it goes at most)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
@@ -311,6 +312,13 @@ export function surferObjects(pose, rider, info, dt) {
   rollT *= 1 - 0.55 * pv; // (pivoting on the fin, not up on the rail)
   rollT *= 1 - 0.5 * ten; // (hang ten: both feet on the nose, the board stays flatter)
   rollT *= boardShape().rollK ?? 1; // (a wide longboard barely goes up on its rail)
+  // (backside bottom turn: the board further up on its heel rail through the ankles, the body's lean, knees and hips as they were:
+  // up to BS_RAIL_K more roll as the bottom turn winds up, at most BS_RAIL_OVER past the body's lean (the ankle's tilt); the user,
+  // 2026-12-12. Not up on the face, not frontside)
+  if (fs < 0 && rider.mode === 'surf' && (pose.windup || 0) > 0.01) {
+    const more = rollT * (1 + BS_RAIL_K * pose.windup), cap = Math.max(Math.abs(rollT), Math.abs(pose.lean || 0) + BS_RAIL_OVER);
+    rollT = Math.sign(more) * Math.min(Math.abs(more), cap);
+  }
   pose.roll = (pose.roll || 0) + (rollT - (pose.roll || 0)) * (1 - Math.exp(-dt * (rider.bottomCarve ? 16 : 10)));
   // Tilt the board's up vector toward the inside of the turn (+ roll = left
   // rail down), so the inside rail digs in.
