@@ -787,6 +787,7 @@ export function setRail(on) { RAIL = !!on; }
 // every wave alike): the soft cap (softMax, past which speed bleeds off) and the hard cap (maxSpeed), x0.9: Pipe ~36 -> 32 mph soft,
 // 43 -> 39 hard; Haleiwa and Raglan 32 -> 29, 39 -> 35; Queens' longboard 22 -> 20, 27 -> 24; the gun 40 -> 36, 49 -> 44.
 export const SPEED_CAP_K = 0.9;
+const FLAT_KEEP = [0.02, 0.06]; // (sin of the water's slope: flat water, where you keep your place across it in full, stepSurf)
 const KEEP_HEIGHT = [0.15, 0.35]; // (sin of the face's slope: moving along the wave keeps your height from none to all over this, stepSurf)
 export const ACCEL_MAX = 9.8; // (m/s^2: the most speed ever builds in a second, everything together; stepSurf)
 const railK = () => (RAIL && WAVE.built ? Math.max(1, PEEL_SPEED / TUNE.curlRef) : 1); // (built waves only: Trestles kept its cap)
@@ -2048,7 +2049,10 @@ function stepSurf(r, input, dt) {
     // the board going one way and pointing another (the user, 2026-12-12: "board can be sideways but still going direction of
     // arrow"). The rest of k's share, from the bottom of the face out: reaching 0.5 up the face's foot, a pumping rider low on the face
     // was caught by the whitewater ~3 s sooner, built.mjs)
-    const wF = (1 - k) * sstep(T.tBottom, T.tBottom + 0.3, r.t);
+    // (and wherever the water under you is flat (FLAT_KEEP, sin of its slope), all of it, from the bottom of the face or not: on Haleiwa
+    // as the barrel collapsed, a board on the flat water just past the bottom of the face (t 13.99, the ramp ~0.2 on) was carried 1.8 m
+    // toward the beach and back in 0.4 s, up to 7 m/s, by its place sliding along the reshaping cross-section; the user, 2026-12-12)
+    const wF = (1 - k) * Math.max(sstep(T.tBottom, T.tBottom + 0.3, r.t), sstep(FLAT_KEEP[1], FLAT_KEEP[0], sl));
     if (wF > 0 && r.keepZ && r.time - r.keepZ.time < 2.5 * dt) {
       const fz = frameAt(r.xs, r.t).Pt[2];
       if (Math.abs(fz) > 1e-3) r.t += wF * clamp((r.keepZ.z - surface(r.xs, r.t)[2]) / fz, -0.5, 0.5);
