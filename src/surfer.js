@@ -52,7 +52,7 @@ const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the sh
 const HIP_SHARE_BACK = 0.06; // (backside: how far the hips turn with the shoulders)
 const HIP_OPEN_BACK = 0.15; // (backside: rad the hips open from square to the rail toward the nose)
 const RH_POWER_LEAN = [1.0, 1.3], RH_POWER_ROLL = 0.3; // (a power roundhouse, frontside / backside: body lean (rad, ~57 / 74 deg; frontside crouched lower with it, the hand on the inside rail: laid right over toward the heels it only reaches toward it) and the rail's extra roll)
-const BS_COMPRESS = 0.95, BS_DROP_CROUCH = 0.55, BS_TURN_LEAN_K = 1.4, BS_ROLL_K = 0.25, BS_MIN_LEAN = 0.75, BS_SIT = 0.14, BS_SNAP_CROUCH = 0.75, BS_LOOK = 0.55, BS_UPRIGHT = 0.6, BS_SNAP_KNEE = 0.5; // (BS_UPRIGHT: the forward bend over the knees eased off in the bottom turn, so the lean back onto the heels shows; was 0.25) // (backside bottom turn, 2026-12-12, the user against backside-1/-2: how deep the knees bend at its start, crouched on the drop into it, its lean onto the heels (x frontside's) and the board's extra roll on its heel rail)
+const BS_COMPRESS = 0.95, BS_DROP_CROUCH = 0.55, BS_TURN_LEAN_K = 1.4, BS_ROLL_K = 0.25, BS_MIN_LEAN = 0.75, BS_SIT = 0.14, BS_SNAP_CROUCH = 0.75, BS_LOOK = 0.55, BS_UPRIGHT = 0.6, BS_SNAP_KNEE = 0.5, BS_BACK_OUT = [0.4, 0.45, 0.3]; // (BS_BACK_OUT: the backside bottom turn's back hand from its shoulder: back toward the tail, out to the toe side (the beach, away from the wave), down; m) // (BS_UPRIGHT: the forward bend over the knees eased off in the bottom turn, so the lean back onto the heels shows; was 0.25) // (backside bottom turn, 2026-12-12, the user against backside-1/-2: how deep the knees bend at its start, crouched on the drop into it, its lean onto the heels (x frontside's) and the board's extra roll on its heel rail)
 const BACK_LEAN_K = 0.75; // (backside: share of frontside's lean into a turn: the body and back shoulder leaned toward the wave too much, the user, 2026-11-28)
 const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how far the chest turns from the wave toward the nose (rad)
 
@@ -698,15 +698,15 @@ export function surferObjects(pose, rider, info, dt) {
     // forward ~0.6 m ahead of the hips as the upper body bent forward with the chest turned toward the nose; the user, 2026-11-28)
     handBack = lerp3(handBack, add(shBack, v3.mul(f, -BACK_HAND_TRAIL * (1 - BACK_HAND_FOLLOW * bsDeep)), v3.mul(bodyUp, -0.42), v3.mul(sB, 0.1)), w); handFront = lerp3(handFront, add(handFront0, v3.mul(f, 0.15), v3.mul(W, 0.1)), w);
     // (2026-12-12, the user, against backside-1/-2: the front arm up, reaching out toward the nose at about shoulder height, leading
-    // the turn; low in the turn the back hand trails right down into the water behind, on the wave side by the tail, lifting out as
-    // the nose comes up)
-    const low = 1 - sstepS(0.15, 0.75, Math.sin(rider.phi || 0));
+    // the turn; the back arm held out away from the body, behind toward the tail and out on the chest's side, about hip height, not
+    // reaching for the water: reaching behind to the wave side it crossed the body to the wrong side of the board, the user)
     handFront = lerp3(handFront, add(shFront, v3.mul(f, 0.46), v3.mul(chest, 0.16), v3.mul(bodyUp, 0.03)), w);
-    // (the water an arm's length from the back shoulder, as the layback's: below it, then out behind toward the tail and the wave side
-    // as far as the arm reaches; up high, straight down toward it)
-    const heelW = v3.norm(v3.rej(v3.mul(T, -1), info.n)), hS = v3.dot(v3.sub(shBack, p), info.n), below = v3.sub(shBack, v3.mul(info.n, hS - 0.02));
-    const outW = Math.sqrt(Math.max(0, 0.56 * 0.56 - hS * hS));
-    handBack = lerp3(handBack, add(below, v3.mul(v3.norm(add(v3.mul(f, -0.6), v3.mul(heelW, 0.8))), outW)), 0.9 * w * low);
+  }
+  // (backside, turning toward the heels in or out of the bottom turn, the back arm held out the same way (BS_BACK_OUT): the heel-side
+  // turn's spot above raised it over the shoulder, by the head, as the bottom turn eased off; the user, 2026-12-12)
+  if (fs < 0 && rider.mode === 'surf') {
+    const wb = Math.max(windup, lean * ss < 0 ? reach : 0) * (1 - deep);
+    if (wb > 0.01) handBack = lerp3(handBack, add(shBack, v3.mul(f, -BS_BACK_OUT[0]), v3.mul(sB, BS_BACK_OUT[1]), v3.mul(bodyUp, -BS_BACK_OUT[2])), wb); // (by the board's own directions: the shoulder line turns with the chest)
   }
   // Snap: like a spring unloading, both arms swing across the body (at about
   // chest height) toward the tail and the open side, turning the shoulders,
