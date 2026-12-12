@@ -768,7 +768,7 @@ const BEACH = [[6, 'Very steep 1:6'], [9, 'Steeper 1:9'], [12, 'Steep 1:12'], [2
 function showCoast() {
   const el = $('coast'); el.innerHTML = '';
   const row = document.createElement('div'); row.className = 'row';
-  for (const [f, label] of BEACH) { const b = document.createElement('button'); b.textContent = label; if (Math.abs(state.coast.face - f) < 0.1) b.className = 'on'; b.onclick = () => { state.coast.face = f; delete state.coast.faceDepth; state.dirty = true; showCoast(); schedule(); }; // (a beach again: a lagoon's shallow face, Tunas', goes) row.appendChild(b); }
+  for (const [f, label] of BEACH) { const b = document.createElement('button'); b.textContent = label; if (Math.abs(state.coast.face - f) < 0.1) b.className = 'on'; b.onclick = () => { state.coast.face = f; delete state.coast.faceDepth; state.dirty = true; showCoast(); schedule(); }; row.appendChild(b); } // (a beach again: a lagoon's shallow face, Tunas', goes)
   el.appendChild(row);
   const off = document.createElement('div'); off.className = 'row'; off.style.marginTop = '6px';
   const lab = document.createElement('span'); lab.textContent = 'Offshore'; lab.style.cssText = 'font-size:13px;color:var(--dim);width:70px;align-self:center'; off.appendChild(lab);
