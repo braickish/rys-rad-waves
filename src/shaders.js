@@ -238,7 +238,11 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let flBand = select(0.0, (1.0 - smoothstep(bD - 0.2, bD + 0.05, fdown)) * flTop, bD > 0.0 && fdown > -0.05);
   let flFront = select(0.0, smoothstep(bD - 0.32, bD - 0.1, fdown) * (1.0 - smoothstep(bD - 0.1, bD + 0.08, fdown)) * flTop, bD > 0.0 && fdown > -0.05);
   let flBulge = (flBand * (0.03 + 0.03 * bD) + flFront * (0.05 + 0.07 * bD)) * slices[i * 4u + 2u].x;
-  let pd = p + n * (broken * lump * 0.3 * W.scale * sz + flBulge * (1.0 + 0.35 * lump));
+  // (none under the board: the physics rides the smooth surface, and a lump's trough there, up to ~20 cm down, left the board
+  // hovering over the white with a gap under it, on a floater most of all (the user, 2026-12-12). Smooth within ~1.5 m of the
+  // surfer, full lumps again from 3 m)
+  let nearB = smoothstep(1.5, 3.0, length(p - F.rider.xyz));
+  let pd = p + n * (broken * lump * 0.3 * W.scale * sz * nearB + flBulge * (1.0 + 0.35 * lump));
   let pw = dirX(bendP(pd)); // (built along the wave, bent with the shoulder's curve and placed in the world)
   o.pos = F.viewProj * vec4f(pw, 1.0);
   o.wpos = pw;
@@ -350,7 +354,7 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
       let pa = axis - sd * dot(axis, sd);
       let k = clamp(dot(pq, pa) / max(dot(pa, pa), 1e-4), 0.0, 1.0);
       let dd = length(pq - pa * k);
-      shade = 1.0 - 0.38 * lit * (1.0 - smoothstep(0.12, 0.34, dd)) * smoothstep(0.0, 0.3, behind) * (1.0 - smoothstep(6.0, 12.0, behind));
+      shade = 1.0 - 0.38 * lit * (1.0 - smoothstep(0.12, 0.34, dd)) * smoothstep(-0.05, 0.1, behind) * (1.0 - smoothstep(6.0, 12.0, behind)); // (from the feet: it faded in over the first 0.3 m, a gap of lit water between the board and its shadow that read as the board hovering; the user, 2026-12-12)
     }
   }
 
