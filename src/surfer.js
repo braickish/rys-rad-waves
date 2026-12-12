@@ -46,6 +46,7 @@ const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad
 // much, too soon): through the bottom turn the chest stays open to the beach, the back to the wave, and the rail does the
 // turning; the shoulders come round toward the face only as the nose comes up out of the turn, and less.
 const TWIST_WIND_BACK = 1.2; // (rad: 2026-11-28, the user: the shoulders rotate round, the back shoulder coming over and forward on the board; was 0.35, then 0.9)
+const BS_LOOKUP_TURN = 10 / 57.3; // (backside: how much further round the back shoulder comes as a bottom turn comes back up the face, rad)
 const CHEST_MIN_BACK = 45 / 57.3; // (backside: the closest the chest turns to facing the nose, rad)
 const BACK_HAND_TRAIL = 0.5; // (backside bottom turn: m the back hand trails behind its shoulder toward the tail, at the start)
 const BACK_HAND_FOLLOW = 0.7; // (... and how much of that it gives up as the shoulders turn round: it comes forward with them, the user, 2026-11-28)
@@ -480,7 +481,10 @@ export function surferObjects(pose, rider, info, dt) {
     const cf = v3.norm(v3.rej(chest, bodyUp)), yaw = Math.acos(clamp(v3.dot(cf, fB), -1, 1));
     // (always on its own side, the toe side: turned on past the nose the chest crossed to the other side, the cap held it there
     // and the shoulders swapped, the back hand jumping ~0.7 m forward in a frame as the nose came level)
-    if (yaw < CHEST_MIN_BACK || v3.dot(cf, sB) < 0) chest = v3.norm(v3.add(v3.mul(fB, Math.cos(CHEST_MIN_BACK)), v3.mul(sB, Math.sin(CHEST_MIN_BACK))));
+    // (coming round and looking up at the lip, the back shoulder a little further forward: the cap eases in by BS_LOOKUP_TURN as
+    // the bottom turn comes back to the face, by bottomTurnUp, with the legs extending and the turn letting go; the user, 2026-12-12)
+    const capB = CHEST_MIN_BACK - BS_LOOKUP_TURN * (pose.windup || 0) * bottomTurnUp(rider.phi, rider.height);
+    if (yaw < capB || v3.dot(cf, sB) < 0) chest = v3.norm(v3.add(v3.mul(fB, Math.cos(capB)), v3.mul(sB, Math.sin(capB))));
   }
   // (stepping off the side: the body turns toward the beach a little, up to STEP_SHORE_TURN, as you step; the user, 2026-12-11)
   // (and the hips with it, stepShore: the user, 2026-12-11)
