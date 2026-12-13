@@ -4,10 +4,21 @@
 // a contest's lobby, a results card, arriving straight into a ride) it's off and the game has the whole screen, as before.
 // Without WebGPU the page still scrolls under the "needs WebGPU" card, so the sections can say what the game is.
 // Their buttons press the title screen's own (data-go): the same Pro locks, contest codes and wave picker.
+// Signed in (with an email; not a guest), none of it: the sections are taken out of the page before their pictures load, and
+// the title screen is the game's as before (the user, 2026-12-13: quick loads for players).
+import { onAccount } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const title = $('title'), step = $('step'), nogpu = $('nogpu'), landing = $('landing');
+
+// Signed in? From the session supabase-js keeps (account.js storageKey), read at once, before anything loads; or arriving from a
+// sign-in link (its session is in the address until supabase-js takes it). Then from the account itself, as it signs in or out.
+let member = (() => {
+  if (/access_token=/.test(location.hash)) return true;
+  try { const u = JSON.parse(localStorage.getItem('rys-rad-waves-auth') || 'null')?.user; return !!u && !u.is_anonymous; } catch { return false; }
+})();
+if (member) landing.remove();
 
 // (the first screen's height, in px from the window: CSS's 100svh came out at twice the window in headless Chrome, and a phone's
 // innerHeight changes as its toolbar hides while you scroll, so it's taken once and again only when the width changes: a rotation)
@@ -17,7 +28,7 @@ heroSize(); window.addEventListener('resize', heroSize);
 
 function sync() {
   const noGpu = !nogpu.hidden;
-  const home = noGpu || (!title.hidden && step.hidden && !html.classList.contains('arriving') && !document.body.classList.contains('recap'));
+  const home = !member && (noGpu || (!title.hidden && step.hidden && !html.classList.contains('arriving') && !document.body.classList.contains('recap')));
   html.classList.toggle('nogpu', noGpu);
   if (home === html.classList.contains('landing')) return;
   html.classList.toggle('landing', home);
@@ -29,6 +40,10 @@ for (const el of [title, step, nogpu]) watch.observe(el, { attributes: true, att
 watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 new MutationObserver(sync).observe(html, { attributes: true, attributeFilter: ['class'] }); // (arriving: lifted once a ride's on screen)
 sync();
+onAccount((s) => {
+  if (member || !s?.user || s.user.is_anonymous) return;
+  member = true; sync(); landing.remove(); // (signed in on this visit: the sections go now)
+});
 
 // The sections' buttons: back up to the title card and press the matching button there.
 for (const a of document.querySelectorAll('[data-go]')) {
