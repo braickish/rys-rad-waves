@@ -2402,6 +2402,11 @@ function stepSurf(r, input, dt) {
       if (air) {
         let up = scaled ? airPopFor(r.xs, r.speed)
           : T.airPop + Math.max(0, r.speed - T.airSpeed) * 0.3 + (nearWhitewater ? T.airBoostUp : 0);
+        // (the pop goes up only as much as you're heading up the face (sinp; the user, 2026-12-13: read vertical vs horizontal
+        // at the launch): straight up the face, the full pop; launched on a slant, less of it is up, so lower, and the rest of
+        // your speed, speed x cosp below, carries you further along the wave. Its height goes with sinp squared. BIG AIR by
+        // the height you really get.)
+        up *= sinp;
         const big = scaled ? up >= T.bigAirPop : nearWhitewater;
         up = airCapped(up); // (BIG AIR still by the pop you earned, above: only the height is capped)
         // (out from the face at 1.2 m/s, in proportion to the wave below Raglan's size (a built wave's sizeK): on Haleiwa's 2.5 m
