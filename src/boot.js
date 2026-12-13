@@ -65,5 +65,6 @@ if (code && (q.has('go') || q.has('heat'))) {
 }
 // (a packed built-wave link, #built=z...: unpacked here, before the game loads, as gzip is async; built.js readBuilt takes it)
 { const m = location.hash.match(/built=(z[^&]+)/); if (m) { const { decodeLink } = await import('./waves/built-link.js'); globalThis.__builtFromLink = await decodeLink(m[1]); } }
+import('./landing.js'); // (the landing page's scrolling and sections: on the title screen's home view, src/landing.js)
 await import('./main.js');
 if (note) { const el = document.getElementById('lock-note'); if (el) { el.textContent = note; el.hidden = false; } }

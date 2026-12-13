@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ry's Rad Waves</title>
+<meta name="description" content="Rad waves based on real breaks and swells. Surf Pipe, Raglan, Queens and more in your browser, build your own reef and ride the wave it makes, and compete in judged heats.">
+<meta property="og:title" content="Ry's Rad Waves">
+<meta property="og:description" content="Rad waves based on real breaks and swells. Surf, build a break, compete.">
+<meta property="og:image" content="https://rysradwaves.com/assets/landing/hero.jpg">
+<meta property="og:url" content="https://rysradwaves.com/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" as="image" href="assets/logo.png" imagesrcset="assets/logo.png 1x, assets/logo@2x.png 2x, assets/logo@3x.png 3x">
 <script>
   // (a link that goes straight into a ride (the builder's DROP IN, a saved break, a contest heat, a replay, a recap): no
@@ -271,6 +277,77 @@
   #err { position: fixed; left: 12px; right: 12px; bottom: 60px; background: #b3123f; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; z-index: 5; }
   #err[hidden] { display: none; }
   body.touch .mob { display: inline; }
+
+  /* The landing page (2026-12-12, src/landing.js): on the title screen's home view the page scrolls: the title card and the live
+     demo behind it fill the first screen, the sections below on their own dark water. Off everywhere else (a ride, a contest,
+     the wave picker), where the game owns the whole screen as before. */
+  .tagline { font: 700 clamp(15px, 3.6vw, 19px) Rubik, sans-serif; margin: -22px 0 26px; text-shadow: 0 2px 0 rgba(0,0,0,.45); }
+  html:not(.landing) .tagline { display: none; }
+  .more-cue { display: none; position: absolute; left: 0; right: 0; width: max-content; margin: 0 auto; bottom: calc(18px + env(safe-area-inset-bottom)); color: #fff;
+    font: 700 14px Rubik, sans-serif; text-decoration: none; text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; animation: bob 1.6s ease-in-out infinite; }
+  .more-cue span { display: block; text-align: center; font-size: 18px; }
+  html.landing, html.landing body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+  html.landing body { display: flow-root; background: #0b1a24 url(assets/landing/hero.jpg) center top / cover no-repeat; }
+  html.landing canvas { pointer-events: none; }
+  html.landing #title, html.landing #nogpu { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--hero, 100vh); overflow: visible; }
+  html.landing .more-cue { display: block; }
+  html.landing .hud, html.landing #hint, html.landing .touchbtns { display: none !important; } /* (the demo's score and the controls: noise on the landing) */
+  #landing[hidden] { display: none; }
+  html.landing { scroll-behavior: smooth; }
+  html.nogpu #landing [data-go="go-surf"], html.nogpu #landing [data-go="go-compete"] { display: none; }
+  #landing { position: relative; z-index: 2; margin-top: var(--hero, 100vh); color: #fff; text-align: left;
+    background: linear-gradient(180deg, #0b2a3a 0, #0b1a24 420px); -webkit-user-select: text; user-select: text; }
+  #landing h2 { font: 400 clamp(28px, 5vw, 44px)/1.05 Bungee, sans-serif; color: var(--yellow); text-shadow: 3px 3px 0 var(--pink); margin: 0 0 14px; }
+  #landing p { font-size: 17px; line-height: 1.55; margin: 0 0 16px; color: #dbe9f1; }
+  .l-pillar { max-width: 1120px; margin: 0 auto; padding: 72px 24px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; }
+  .l-pillar + .l-pillar { border-top: 1px solid rgba(255,255,255,.08); }
+  .l-flip .l-text { order: 2; }
+  .l-eyebrow { font: 400 14px Bungee, sans-serif; color: var(--teal); letter-spacing: .06em; margin-bottom: 8px; }
+  .l-cta { display: inline-block; margin-top: 10px; text-decoration: none; font-size: 20px; }
+  .l-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 20px; }
+  .l-chips li { font: 700 13px Rubik, sans-serif; border: 2px solid rgba(255,255,255,.35); border-radius: 16px; padding: 5px 11px; }
+  .l-waves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .l-wave, .l-shot { margin: 0; }
+  .l-wave img, .l-shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #123447; }
+  .l-shot img { border-radius: 16px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+  .l-wave figcaption { position: relative; padding: 8px 2px 0; font-size: 13px; color: #b9d0dc; line-height: 1.35; }
+  .l-wave figcaption b { display: block; font: 400 17px Bungee, sans-serif; color: #fff; }
+  .l-wave figcaption i { position: absolute; right: 2px; top: 10px; font: 700 11px Rubik, sans-serif; font-style: normal; text-transform: uppercase;
+    letter-spacing: .06em; color: #fff; background: var(--pink); border-radius: 10px; padding: 3px 8px; }
+  .l-wave figcaption i.free { background: var(--teal); color: var(--ink); }
+  .l-steps { list-style: none; counter-reset: s; padding: 0; margin: 0 0 18px; display: grid; gap: 12px; }
+  .l-steps li { counter-increment: s; position: relative; padding-left: 46px; color: #dbe9f1; line-height: 1.45; }
+  .l-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+    font: 400 16px Bungee, sans-serif; color: var(--ink); background: var(--yellow); }
+  .l-steps b, .l-modes b { display: block; color: #fff; }
+  .l-modes { display: grid; gap: 10px; margin: 0 0 18px; }
+  .l-modes div { background: rgba(255,255,255,.06); border-left: 4px solid var(--teal); border-radius: 8px; padding: 10px 14px; color: #dbe9f1; line-height: 1.45; }
+  .l-plans, .l-phone { max-width: 1120px; margin: 0 auto; padding: 72px 24px; text-align: center; border-top: 1px solid rgba(255,255,255,.08); }
+  .l-plan-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 24px; text-align: left; }
+  .l-plan { background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; }
+  .l-plan > b { font: 400 20px Bungee, sans-serif; }
+  .l-pro { border-color: var(--pink); }
+  .l-price { font: 400 34px Bungee, sans-serif; color: var(--yellow); margin: 6px 0 10px; }
+  .l-price small { font: 700 14px Rubik, sans-serif; color: #b9d0dc; }
+  .l-plan ul { margin: 0 0 18px; padding-left: 18px; color: #dbe9f1; line-height: 1.6; flex: 1; }
+  .l-plan-go { align-self: flex-start; font: 700 15px Rubik, sans-serif; color: var(--ink); background: var(--teal); border: 2px solid #fff; border-radius: 18px; padding: 8px 16px; text-decoration: none; }
+  .l-pro .l-plan-go { background: var(--pink); color: #fff; }
+  .l-phone p { max-width: 640px; margin-left: auto; margin-right: auto; }
+  .l-small { font-size: 14px !important; opacity: .75; }
+  .l-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; max-width: 1120px; margin: 0 auto;
+    padding: 28px 24px calc(28px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,.08); }
+  .l-foot-logo { font: 400 20px 'Bungee Shade', Bungee, sans-serif; color: var(--yellow); }
+  .l-foot-logo span { color: #fff; }
+  .l-foot nav { display: flex; flex-wrap: wrap; gap: 18px; }
+  .l-foot a { color: #b9d0dc; font-size: 14px; }
+  @media (max-width: 820px) {
+    .l-pillar { grid-template-columns: 1fr; gap: 26px; padding: 52px 18px; }
+    .l-flip .l-text { order: 0; }
+    .l-waves { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin: 0 -18px; padding: 0 18px 6px; }
+    .l-wave { flex: 0 0 78%; scroll-snap-align: start; }
+    .l-plan-row { grid-template-columns: 1fr; }
+    .l-plans, .l-phone { padding: 52px 18px; }
+  }
 </style>
 </head>
 <body>
@@ -298,6 +375,7 @@
 <div class="panel" id="title">
   <div class="card">
     <h1 class="logo">Ry's Rad<span>Waves</span></h1>
+    <p class="tagline">Rad waves based on real breaks and swells</p>
     <div id="home" class="home">
       <button id="go-surf" type="button" class="start">Free surf</button>
       <a id="go-build" href="builder.html" class="start">Build a break</a>
@@ -370,7 +448,80 @@
       <div id="acct-msg" class="acct-msg" hidden></div>
     </div>
   </div>
+  <a class="more-cue" href="#free-surf">See what's inside <span aria-hidden="true">↓</span></a>
 </div>
+
+<!-- The landing page (2026-12-12): on the title screen's home view the page scrolls, the live demo up top as the hero, and the
+     three ways in (Free Surf, Build a Break, Compete), pricing and phones below. src/landing.js switches it on and off. -->
+<main id="landing" hidden>
+  <section class="l-pillar" id="free-surf">
+    <div class="l-text">
+      <div class="l-eyebrow">01 · Free Surf</div>
+      <h2>Surf real breaks</h2>
+      <p>Every wave is built from the real one: its reef, its swell, and the way it breaks and peels down the line. Drop in, pump for speed, hit the lip, and pull into the barrel.</p>
+      <ul class="l-chips"><li>Bottom turns</li><li>Snaps</li><li>Floaters</li><li>Roundhouses</li><li>Airs</li><li>Barrels</li></ul>
+      <a class="start l-cta" href="./" data-go="go-surf">Paddle out</a>
+    </div>
+    <div class="l-waves">
+      <figure class="l-wave"><img src="assets/landing/raglan.jpg" alt="Surfing Raglan" width="800" height="450" loading="lazy"><figcaption><b>Raglan</b><span>New Zealand · a long left point, all the way to Manu Bay</span><i class="free">Free</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/queens.jpg" alt="Surfing Queens" width="800" height="450" loading="lazy"><figcaption><b>Queens</b><span>Waikiki · soft, rolling walls made for a longboard</span><i class="free">Free</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/pipe.jpg" alt="Surfing Pipe" width="800" height="450" loading="lazy"><figcaption><b>Pipe</b><span>North Shore · the barrel over First Reef</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/haleiwa.jpg" alt="Surfing Haleiwa" width="800" height="450" loading="lazy"><figcaption><b>Haleiwa</b><span>North Shore · built from a survey of its reef</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/tunas.jpg" alt="Surfing Tunas" width="800" height="450" loading="lazy"><figcaption><b>Tunas</b><span>Hawaii Kai · a heavy right ledge</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/hazards.jpg" alt="Surfing Hazards" width="800" height="450" loading="lazy"><figcaption><b>Hazards</b><span>Montaña de Oro, California · a peeling reef left</span><i>Wave Pass</i></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="l-pillar l-flip" id="build-a-break">
+    <div class="l-text">
+      <div class="l-eyebrow">02 · Build a Break</div>
+      <h2>Shape a reef. Ride the wave it makes.</h2>
+      <p>Lay down reef blocks, shape the beach and set the swell. The game works out how the wave bends, stands up and breaks over your reef, then you drop in and surf it.</p>
+      <ol class="l-steps">
+        <li><b>Shape the reef</b>Peaks, ridges, ledges, pinnacles, sandbars and channels, dragged into place.</li>
+        <li><b>Set the swell</b>Its height, period and direction.</li>
+        <li><b>Surf it</b>Ride your break, save it, and send the link to a friend.</li>
+      </ol>
+      <a class="start l-cta" href="builder.html" data-go="go-build">Build a break</a>
+    </div>
+    <figure class="l-shot"><img src="assets/landing/builder.jpg" alt="The reef builder" width="800" height="450" loading="lazy"></figure>
+  </section>
+
+  <section class="l-pillar" id="compete">
+    <div class="l-text">
+      <div class="l-eyebrow">03 · Compete</div>
+      <h2>Heats, judged like the real thing</h2>
+      <p>Every wave is scored by a panel of judges on what you did and how well you did it, and the heat board shows what you need to take the lead.</p>
+      <div class="l-modes">
+        <div><b>Practice</b>A heat against computer surfers, any time.</div>
+        <div><b>Live</b>Host a contest, share the code, and surf your heats at the same time as your friends.</div>
+        <div><b>Open</b>Rounds that run over days: invite people by name or open it to anyone with the link.</div>
+      </div>
+      <a class="start l-cta" href="./" data-go="go-compete">Compete</a>
+    </div>
+    <figure class="l-shot"><img src="assets/landing/compete.jpg" alt="A wave scored in a heat" width="800" height="450" loading="lazy"></figure>
+  </section>
+
+  <section class="l-plans" id="plans">
+    <h2>Start free</h2>
+    <div class="l-plan-row">
+      <div class="l-plan"><b>Free</b><div class="l-price">$0</div><ul><li>Raglan and Queens</li><li>Breaks people share with you</li><li>Contests you're invited to</li></ul><a class="l-plan-go" href="./" data-go="go-surf">Play free</a></div>
+      <div class="l-plan"><b>Wave Pass</b><div class="l-price">$5 <small>once</small></div><ul><li>Every wave, for life</li><li>Pipe, Haleiwa, Tunas, Hazards</li><li>And the waves still to come</li></ul><a class="l-plan-go" href="account.html">Get the Wave Pass</a></div>
+      <div class="l-plan l-pro"><b>Pro</b><div class="l-price">$3 <small>a month</small></div><ul><li>Every wave</li><li>Build and save your own breaks</li><li>Compete and host contests</li><li>Style your surfer</li></ul><a class="l-plan-go" href="account.html">Go Pro</a></div>
+    </div>
+  </section>
+
+  <section class="l-phone" id="phone">
+    <h2>Take it to the beach</h2>
+    <p>Ry's Rad Waves runs right in your browser. On an iPhone, open <b>rysradwaves.com</b> in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>, and it opens full screen like an app. An App Store version is on the way.</p>
+    <p class="l-small">It needs WebGPU: Safari on iOS 26 or macOS 26 and newer, or a recent Chrome or Edge.</p>
+  </section>
+
+  <footer class="l-foot">
+    <div class="l-foot-logo">Ry's Rad <span>Waves</span></div>
+    <nav><a href="account.html">Account</a><a href="map.html">Where everyone surfs</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+  </footer>
+</main>
 
 <div id="recap-bar" class="recap-bar" hidden><b id="recap-name"></b><button id="recap-again" hidden>↻ Watch again</button><button id="recap-video">⬇ Make video</button><a id="recap-exit" href="./">✕</a></div>
 <button id="replay-badge" hidden>▶ REPLAY <span id="replay-exit">✕ Stop</span></button>

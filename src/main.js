@@ -380,6 +380,7 @@ const keys = new Set();
 const touch = { turn: 0, tilt: 0, vert: 0, crouch: false }; // (vert: the stick's up/down, whatever the wave: in the air it flips you)
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return; // (typing an email on the title screen)
+  if (document.documentElement.classList.contains('below-hero')) return; // (reading the landing page's sections, src/landing.js: the keys scroll it)
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   keys.add(e.code);
   if (vid || !$('video').hidden) { if (e.code === 'Escape') closeVideo(); return; } // (making or showing a video: Space doesn't paddle out under it)
@@ -1663,6 +1664,8 @@ async function main() {
   window.__ffSea = (secs) => { for (let i = 0; i < Math.round(secs / STEP); i++) stepSea(STEP); return { time: RIDE.time, c: RIDGE.c }; };
   window.__ffRide = (secs, input = {}) => { for (let i = 0; i < Math.round(secs / STEP); i++) { stepSea(STEP); stepRider(rider, input, STEP); } return { time: RIDE.time, mode: rider.mode, xs: rider.xs }; }; // (tests, test/takeoff-shots.mjs: the wave and the surfer stepped on together, held)
   function tick(now) {
+    // (the landing page scrolled down past the demo, src/landing.js: nothing to draw it for; a phone's battery)
+    if (state === 'title' && !vid && document.documentElement.classList.contains('below-hero')) { last = now; requestAnimationFrame(tick); return; }
     perf?.begin(now);
     restoreDrawn(); // (the physics' own position back, before anything steps it)
     const dt = vid ? 1 / VIDEO.fps : Math.min(0.05, (now - last) / 1000); // (making a video: one video frame of ride per frame drawn)
