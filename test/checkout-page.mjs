@@ -33,10 +33,10 @@ export async function payOnCheckout(b, url, home) {
   await b.evaluate(`(() => { const c = document.getElementById('enableStripePass'); if (c?.checked) c.click(); })()`);
   await sleep(500);
   await b.shot('checkout-filled');
-  // The visible Pay / Subscribe button (the page has hidden submit buttons too), pressed with a real mouse click (a
+  // The visible Pay / Subscribe / Start trial button (the page has hidden submit buttons too), pressed with a real mouse click (a
   // script's click() isn't always taken), measured once the page has stopped scrolling; again if nothing happens.
-  const button = `[...document.querySelectorAll('button[type=submit]')].find((e) => e.offsetParent !== null && /pay|subscribe/i.test(e.textContent))`;
-  if (!await b.evaluate(`(() => { const x = ${button}; x?.scrollIntoView({ block: 'center', behavior: 'instant' }); return !!x; })()`)) throw new Error('no Pay or Subscribe button');
+  const button = `[...document.querySelectorAll('button[type=submit]')].find((e) => e.offsetParent !== null && /pay|subscribe|trial/i.test(e.textContent))`;
+  if (!await b.evaluate(`(() => { const x = ${button}; x?.scrollIntoView({ block: 'center', behavior: 'instant' }); return !!x; })()`)) throw new Error('no Pay, Subscribe or Start trial button');
   let back = null;
   for (let attempt = 0; attempt < 3 && !back; attempt++) {
     await sleep(800);
