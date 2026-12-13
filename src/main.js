@@ -1774,9 +1774,11 @@ async function main() {
     // (the spit, wave.js spitNow: a blast out of the mouth as a heavy barrel collapses toward it, dying away over ~0.8 s)
     { const sp = spitNow(); spitLevel *= Math.exp(-dt / 0.8); if (sp && sp.level > spitLevel) { spitLevel = sp.level; spitXs = sp.xs; } }
 
-    const body = wantBody(); // (the skinned body, once loaded; until then, and for a body not built yet, the parts)
+    // (?nosurfer: the wave alone, no surfer, board or their spray; for photos of the break, the user, 2026-12-13: Instagram)
+    const noSurfer = params.has('nosurfer');
+    const body = noSurfer ? null : wantBody(); // (the skinned body, once loaded; until then, and for a body not built yet, the parts)
     // (until its model has loaded only the board is drawn: the bodies are fetched at start-up, see main())
-    const objs = surferObjects(pose, worldRider(), {
+    const objs = noSurfer ? [] : surferObjects(pose, worldRider(), {
       n: toWorldV(n, rider.pos[0]), e2: toWorldV(v3.norm(v3.cross(n, v3.norm(v3.rej([1, 0, 0], n)))), rider.pos[0]), turn: turnSigned * waveDir(), // (turning left along the wave is turning right in the world on a right)
       pump: false,
     }, dt);
@@ -1784,7 +1786,7 @@ async function main() {
     if (bodyMats) { body.dt = dt; objs.push(...hairObjects(body, bodyMats)); }
     renderer.render({
       viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, flowX, flowDev: PEEL_SPEED - camPeel,
-      rider: rider.pos, spray: sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
+      rider: rider.pos, spray: noSurfer ? 0 : sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,
       hand: rider.handDrag > 0.01 && pose.handTouch && rider.mode === 'surf' ? [...toPeelNearRider(pose.handTouch), rider.handDrag] : null, // (a hand dragging in the face: white where it cuts the water; the pose is in the world, the shader wants the peel frame)
       burst: burst > 0 ? burstAmt : 0, spit: spitLevel, spitXs, camRight, camUp,
     }, objs, { particles: !params.has('noparticles'), outlines: !params.has('nooutline'), look: true, body: bodyMats, shadow: !!bodyMats });
