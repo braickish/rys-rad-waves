@@ -12,12 +12,13 @@
 // nothing was charged). Either way the address is cleaned up.
 //
 // SALES_OPEN (account.js) hides every buy button until payments are live, so nobody pays the Stripe sandbox.
-import { initAccount, onAccount, currentUser, currentPlan, myPlan, sendMagicLink, describeAuthError, supabaseTarget, SALES_OPEN } from './account.js';
+import { initAccount, onAccount, currentUser, currentPlan, freeProEnds, myPlan, sendMagicLink, describeAuthError, supabaseTarget, SALES_OPEN } from './account.js';
 
-export const PRICES = { wave_pass: '$5', pro: '$3' };
+export const PRICES = { wave_pass: '$5', pro: '$3', pro_year: '$20' };
+// (the Wave Pass comes with a free month of Pro, and Pro is $3 a month or $20 a year: the user, 2026-12-13)
 const OFFERS = {
-  wave_pass: { name: 'Wave Pass', price: '$5', per: 'once', line: 'All the waves. For life.', buy: 'Get the Wave Pass' },
-  pro: { name: 'Pro', price: '$3', per: 'a month', line: 'Every wave, plus saving your breaks and hosting contests. Cancel any time.', buy: 'Go Pro' },
+  wave_pass: { name: 'Wave Pass', price: '$5', per: 'once', line: 'All the waves, for life. Plus a free month of everything.', buy: 'Get the Wave Pass' },
+  pro: { name: 'Pro', price: '$3', per: 'a month', line: 'Every wave, plus building and saving your breaks, hosting contests and styling your surfer. Or $20 a year. Cancel any time.', buy: 'Go Pro' },
 };
 
 const CSS = `
@@ -40,7 +41,9 @@ const CSS = `
 .pw .pw-line { grid-column: 1 / -1; color: var(--pw-dim); font-size: 14px; }
 .pw .pw-buy { grid-column: 1 / -1; margin-top: 8px; font: 700 15px Rubik, sans-serif; color: var(--pw-ink); background: #00c2c7; border: 2px solid #fff;
   border-radius: 22px; padding: 10px 16px; cursor: pointer; width: 100%; }
-.pw .pw-offer:not(.pw-main) .pw-buy { background: rgba(255,255,255,.08); color: #eaf6fa; border-color: var(--pw-line); }
+.pw .pw-buys { grid-column: 1 / -1; display: flex; gap: 8px; }
+.pw .pw-buys .pw-buy { flex: 1 1 0; }
+.pw .pw-offer:not(.pw-main) .pw-buy, .pw .pw-buy.pw-alt { background: rgba(255,255,255,.08); color: #eaf6fa; border-color: var(--pw-line); }
 .pw button:disabled { opacity: .55; cursor: default; }
 .pw form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pw form input { flex: 1 1 200px; font: 500 15px Rubik, sans-serif; color: var(--pw-ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 9px 12px; min-width: 0; }
@@ -61,11 +64,13 @@ let styled = false;
 const style = () => { if (styled) return; styled = true; document.head.append(h('style', { textContent: CSS })); };
 // (pages live side by side, so terms.html sits next to whichever page opened the sheet)
 const page = (name) => new URL(name, location.href).href;
-const has = (plan, kind) => (kind === 'pro' ? plan.pro : plan.wave_pass);
+// (Pro you're paying for: there's nothing more to buy. Free Pro, a Wave Pass's month or given, can be kept by subscribing.)
+const has = (plan, kind) => (kind === 'pro' ? plan.pro && !freeProEnds(plan) : plan.wave_pass);
+const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 
 // Opens Stripe: Checkout to buy `kind`, or the Customer Portal (kind 'portal'). Resolves only on an error (the page
 // is leaving otherwise); throws with a sentence to show.
-export async function goToStripe(kind, back = location.href) {
+export async function goToStripe(kind, back = location.href, period = 'month') {
   const c = await initAccount();
   const session = (await c.auth.getSession()).data.session;
   if (!session) throw new Error('Sign in first.');
@@ -77,7 +82,7 @@ export async function goToStripe(kind, back = location.href) {
     r = await fetch(`${supabaseTarget().url}/functions/v1/checkout`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}`, apikey: supabaseTarget().key },
-      body: JSON.stringify({ kind, return_to: u.href }),
+      body: JSON.stringify({ kind, period, return_to: u.href }),
     });
     body = await r.json().catch(() => ({}));
   } catch { throw new Error("Can't reach the server. Check your connection."); }
@@ -103,15 +108,16 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
   const plan = currentPlan();
   if (has(plan, want) || (want === 'wave_pass' && plan.pro)) return false;
   const kinds = want === 'pro' || plan.wave_pass ? ['pro'] : ['wave_pass', 'pro'];
+  const keep = want === 'pro' && freeProEnds(plan); // (free Pro now: keep it after, billing from when it ends)
   let msg = null, busy = false, sent = null;
   const sheet = h('div', { className: 'pw', role: 'dialog', ariaModal: 'true', ariaLabel: OFFERS[want].name });
   const el = h('div', { className: 'pw-back', id: 'paywall' }, sheet);
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === el) closePaywall(); });
   el.addEventListener('click', (e) => e.stopPropagation()); // (the game starts a ride on a click on the title screen)
 
-  async function buy(kind) {
+  async function buy(kind, period) {
     busy = true; msg = null; render();
-    try { await goToStripe(kind, back || location.href); }
+    try { await goToStripe(kind, back || location.href, period); }
     catch (e) {
       busy = false; msg = { text: e.message };
       if (/^have_/.test(e.code)) { await myPlan().catch(() => {}); msg = { text: e.message, good: true }; }
@@ -133,15 +139,19 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
     const user = currentUser(), member = user && !user.is_anonymous;
     sheet.innerHTML = '';
     sheet.append(h('button', { className: 'pw-x', type: 'button', textContent: '✕', ariaLabel: 'Close', onclick: closePaywall }));
-    sheet.append(h('h2', { textContent: want === 'pro' ? 'Go Pro' : 'Wave Pass' }));
+    sheet.append(h('h2', { textContent: keep ? 'Keep Pro' : want === 'pro' ? 'Go Pro' : 'Wave Pass' }));
     if (why) sheet.append(h('p', { className: 'pw-why', textContent: why }));
+    if (keep) sheet.append(h('p', { className: 'pw-why', textContent: `Your free Pro runs to ${day(keep)}. Subscribe now and your first payment comes then.` }));
     for (const k of kinds) {
       const o = OFFERS[k];
       const box = h('div', { className: `pw-offer ${k === kinds[0] ? 'pw-main' : ''}`, id: `pw-${k}` },
         h('div', { className: 'pw-name', textContent: o.name }),
         h('div', { className: 'pw-price' }, o.price, h('small', { textContent: o.per })),
         h('div', { className: 'pw-line', textContent: o.line }));
-      if (member) box.append(h('button', { className: 'pw-buy', type: 'button', textContent: `${o.buy} · ${o.price}${k === 'pro' ? '/mo' : ''}`, disabled: busy, onclick: () => buy(k) }));
+      if (member && k === 'pro') box.append(h('div', { className: 'pw-buys' },
+        h('button', { className: 'pw-buy', type: 'button', id: 'pw-pro-month', textContent: `${keep ? 'Keep Pro' : o.buy} · $3/mo`, disabled: busy, onclick: () => buy('pro', 'month') }),
+        h('button', { className: 'pw-buy pw-alt', type: 'button', id: 'pw-pro-year', textContent: '$20/yr', disabled: busy, onclick: () => buy('pro', 'year') })));
+      else if (member) box.append(h('button', { className: 'pw-buy', type: 'button', textContent: `${o.buy} · ${o.price}`, disabled: busy, onclick: () => buy(k) }));
       sheet.append(box);
     }
     if (!member) {
@@ -179,7 +189,7 @@ export function toast(text, small = '', ms = 6000) {
 }
 
 const DONE = {
-  wave_pass: ['The Wave Pass is yours.', 'Every wave is open, for life.'],
+  wave_pass: ['The Wave Pass is yours.', 'Every wave is open for life, and everything else is yours free for a month.'],
   pro: ["You're Pro.", 'Every wave, saving your breaks, and hosting contests.'],
 };
 

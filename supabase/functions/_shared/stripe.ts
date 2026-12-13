@@ -29,6 +29,8 @@ export const ITEMS = {
   pro: { lookup: 'rys_rad_waves_pro_monthly_usd', mode: 'subscription' },
 } as const;
 export type Kind = keyof typeof ITEMS;
+// Pro by the year ($20; the user, 2026-12-13): a second price on the Pro product, bought as kind 'pro', period 'year'.
+export const PRO_YEARLY = { lookup: 'rys_rad_waves_pro_yearly_usd', mode: 'subscription' } as const;
 
 export const MANAGED = Deno.env.get('STRIPE_MANAGED_PAYMENTS') !== 'off';
 

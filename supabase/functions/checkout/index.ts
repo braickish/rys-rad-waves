@@ -1,8 +1,8 @@
-// POST /functions/v1/checkout  { kind: 'wave_pass' | 'pro' | 'portal', return_to: '<page url>' }
+// POST /functions/v1/checkout  { kind: 'wave_pass' | 'pro' | 'portal', period?: 'month' | 'year' (Pro), return_to: '<page url>' }
 // with your session (Authorization: Bearer <access token>). Answers { url }: Stripe Checkout to buy, or the Customer
 // Portal (cards, receipts, cancelling Pro). Back from Checkout you land on return_to with ?checkout=done (or =cancel).
 // Guests (anonymous) can't buy: sign in with an email first. Accounts plan task 8.
-import { stripe, db, rpc, ITEMS, GAME_ID, MANAGED, STATEMENT_SUFFIX, type Kind } from '../_shared/stripe.ts';
+import { stripe, db, rpc, ITEMS, PRO_YEARLY, GAME_ID, MANAGED, STATEMENT_SUFFIX, type Kind } from '../_shared/stripe.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
       return answer(200, { url: s.url });
     }
 
-    const item = ITEMS[kind as Kind];
+    const item = kind === 'pro' && body.period === 'year' ? PRO_YEARLY : ITEMS[kind as Kind];
     if (!item) return answer(400, { error: 'kind must be wave_pass, pro or portal', code: 'bad_kind' });
 
     // Don't sell what you already have.
@@ -83,6 +83,14 @@ Deno.serve(async (req) => {
 
     const customer = await customerFor(user);
     const meta = { user_id: user.id, kind, game_id: GAME_ID };
+    // Pro while you still have it free (a Wave Pass's month, or given): billing starts when the free Pro ends (Stripe
+    // wants a trial end at least 2 days off, and under 2 years).
+    let trialEnd = 0;
+    if (kind === 'pro') {
+      const free = await rpc<string | null>('stripe_free_pro_until', { uid: user.id });
+      const end = free ? Math.floor(Date.parse(free) / 1000) : 0, now = Date.now() / 1000;
+      if (end > now + 2 * 86400 + 600 && end < now + 700 * 86400) trialEnd = end;
+    }
     // Tax: Managed Payments handles it (and won't take tax settings); without it, Stripe Tax if it's switched on.
     const tax = !MANAGED && Deno.env.get('STRIPE_TAX') === 'on';
     const params: Record<string, unknown> = {
@@ -93,7 +101,7 @@ Deno.serve(async (req) => {
       metadata: meta,
       ...(item.mode === 'payment'
         ? { payment_intent_data: { metadata: meta, ...(MANAGED ? {} : { statement_descriptor_suffix: STATEMENT_SUFFIX }) } }
-        : { subscription_data: { metadata: meta } }),
+        : { subscription_data: { metadata: meta, ...(trialEnd ? { trial_end: trialEnd } : {}) } }),
       ...(MANAGED ? { managed_payments: { enabled: true } } : { automatic_tax: { enabled: tax } }),
       ...(tax ? { customer_update: { address: 'auto', name: 'auto' } } : {}),
       success_url: withParams(back, { checkout: 'done', session_id: '{CHECKOUT_SESSION_ID}' }),

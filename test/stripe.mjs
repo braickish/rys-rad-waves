@@ -2,12 +2,14 @@
 // the `checkout` function are paid with test cards, and Stripe's own webhooks (forwarded by `stripe listen`) must land
 // the right `entitlements` rows:
 //   1. checkout turns away the signed out, guests, and return pages that aren't the game's; the webhook bad signatures
-//   2. Wave Pass: bought -> counts; can't buy twice; refunded -> stops counting
+//   2. Wave Pass: bought -> counts, with a free month of Pro; can't buy twice; Pro bought during the free month -> its
+//      first payment when the month ends (trialing); refunded -> the pass and its free month stop counting
 //   3. Pro (on a Stripe test clock): bought -> counts, to the end of the month; can't buy twice; Manage billing opens;
 //      the account can't be deleted while it renews; renews a month on; a failed renewal -> past due from the start
 //      of the unpaid month; paid after all -> active; cancelled -> runs to the end, no grace; ended -> ends; then the
 //      account can be deleted
 //   4. Pro refunded -> stops counting
+//   5. Pro by the year: $20, to a year on
 // Needs: npm run db:start; npm run functions:serve (in another terminal); the Stripe CLI on the sandbox
 // (`stripe switch`); supabase/functions/.env with STRIPE_SECRET_KEY (rrw-set-stripe-key --local),
 // and STRIPE_WEBHOOK_SECRET (`stripe listen --print-secret`); Google Chrome (to pay on the Checkout page).
@@ -128,8 +130,28 @@ try {
   const [pass] = await rows(w, 'wave_pass');
   check(pass?.source === 'stripe' && pass.expires_at === null && pass.external_id?.startsWith('pi_'), `... for life, from Stripe (${pass?.external_id})`);
   check((await checkout({ kind: 'wave_pass', return_to: BACK }, w.token)).status === 409, "can't buy it twice -> 409");
+  // (with a free month of Pro, from when it was bought: the user, 2026-12-13)
+  const bonus = await until('the free month', async () => (await rows(w, 'pro')).find((x) => x.source === 'bonus'));
+  check(bonus?.external_id === pass.external_id && near(bonus?.expires_at, ws.created + 30.5 * 86400, 1.6 * 86400), `... with a free month of Pro (to ${bonus?.expires_at})`);
+  let wp = await plan(w);
+  check(wp.pro && !wp.pro_paid && wp.free_pro_until === bonus?.expires_at, '... my_plan: Pro, free, until the month ends');
+  // Pro bought during the free month: its first payment when the month ends.
+  r = await checkout({ kind: 'pro', return_to: RETURN }, w.token);
+  j = await r.json();
+  check(r.ok && /checkout\.stripe\.com/.test(j.url), `Pro during the free month -> Stripe Checkout (${r.status})`);
+  await pay(j.url);
+  const kept = await until('Pro kept', async () => (await rows(w, 'pro')).find((x) => x.source === 'stripe' && x.status === 'active'));
+  const wsub = kept && sc('get', `/v1/subscriptions/${kept.external_id}`);
+  check(wsub?.status === 'trialing' && near(bonus?.expires_at, wsub.trial_end, 5), `... trialing: billed from the free month's end (${wsub && new Date(wsub.trial_end * 1000).toISOString()})`);
+  check(near(kept?.expires_at, wsub?.trial_end, 5), '... Pro runs to then, and renews');
+  wp = await plan(w);
+  check(wp.pro_paid, '... my_plan: Pro paid for (nothing more to buy)');
+  check((await checkout({ kind: 'pro', return_to: BACK }, w.token)).status === 409, "... can't buy Pro twice -> 409");
+  if (wsub) sc('delete', `/v1/subscriptions/${wsub.id}`);
   sc('refunds', 'create', '--payment-intent', pass.external_id);
   check(!!await until('the refund', async () => (await rows(w, 'wave_pass'))[0]?.status === 'refunded'), 'refunded: marked refunded');
+  check((await rows(w, 'pro')).find((x) => x.source === 'bonus')?.status === 'refunded', '... and its free month too');
+  await until('the subscription ended', async () => !(await plan(w)).pro);
   check(!(await plan(w)).wave_pass, '... and it stops counting');
 
   // 3. Pro, on a test clock so months can pass.
@@ -206,6 +228,18 @@ try {
   sc('delete', `/v1/subscriptions/${qPro.external_id}`);
   await sleep(3000);
   check((await rows(q, 'pro'))[0]?.status === 'refunded', '... and stays refunded when the subscription ends');
+
+  // 5. Pro by the year (the user, 2026-12-13: $20).
+  const y = await player('year');
+  r = await checkout({ kind: 'pro', period: 'year', return_to: RETURN }, y.token);
+  j = await r.json();
+  check(r.ok && /checkout\.stripe\.com/.test(j.url), `checkout: Pro by the year -> Stripe Checkout (${r.status})`);
+  const ys = sc('get', `/v1/checkout/sessions/${j.id}`);
+  check(ys.amount_total === 2000 && ys.mode === 'subscription', `... $20 (${ys.amount_total})`);
+  await pay(j.url);
+  const yPro = await until('Pro by the year', async () => { const x = (await rows(y, 'pro'))[0]; return x?.status === 'active' && x; });
+  check(near(yPro?.expires_at, ys.created + 365 * 86400, 2 * 86400), `paid: Pro to a year on (${yPro?.expires_at})`);
+  if (yPro) sc('delete', `/v1/subscriptions/${yPro.external_id}`);
 } catch (e) {
   check(false, e.stack || String(e));
 } finally {

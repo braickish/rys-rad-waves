@@ -2,7 +2,8 @@
 // Each handler fetches the current state from Stripe rather than trusting the event's copy, so events arriving late,
 // twice, or out of order all end in the same place. Accounts plan task 8.
 //
-//   checkout.session.completed / .async_payment_succeeded   a Wave Pass (payment) or a new Pro (subscription)
+//   checkout.session.completed / .async_payment_succeeded   a Wave Pass (payment; with a free month of Pro) or a new Pro
+//                                                           (subscription, monthly or yearly)
 //   customer.subscription.created / .updated / .deleted     Pro kept in step: renewals, cancelling, ending
 //   invoice.paid / invoice.payment_failed                   Pro renewed, or past due
 //   charge.refunded                                         a full refund ends that Wave Pass or Pro month
@@ -69,7 +70,10 @@ async function checkoutDone(sessionId: string) {
   const pi = id(s.payment_intent);
   if (!uid || !pi || s.metadata?.kind !== 'wave_pass') return 'not a Wave Pass';
   const row = await rpc<{ id: number | null } | null>('stripe_put_entitlement', { uid, want: 'wave_pass', external: pi, new_status: 'active', until: null });
-  return row?.id ? 'wave pass' : 'no such user here';
+  if (!row?.id) return 'no such user here';
+  // (and a free month of Pro, from when it was bought: the user, 2026-12-13. A refund of the pass ends it too.)
+  await rpc('stripe_put_bonus', { uid, external: pi, since: at(s.created) });
+  return 'wave pass, with a month of pro';
 }
 
 // A full refund. A Pro month is found through the subscription invoice its payment paid (basil: InvoicePayments, since

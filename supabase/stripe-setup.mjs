@@ -5,7 +5,7 @@
 //
 // Conventions (one Stripe account for all the games):
 //   product ids   {game}_{item}               rys_rad_waves_wave_pass, rys_rad_waves_pro
-//   lookup keys   {game}_{item}_{currency}    rys_rad_waves_wave_pass_usd, rys_rad_waves_pro_monthly_usd
+//   lookup keys   {game}_{item}_{currency}    rys_rad_waves_wave_pass_usd, rys_rad_waves_pro_monthly_usd, rys_rad_waves_pro_yearly_usd
 //   metadata      game_id, type (wave_pass | pro), platform: web
 //   prices        tax included (tax_behavior inclusive): $5 is what the player pays, wherever they are
 // A new price: create it, move the lookup key to it (transfer_lookup_key), archive the old one. The code follows the key.
@@ -28,6 +28,10 @@ const ITEMS = [
   { id: `${GAME}_pro`, type: 'pro', name: "Ry's Rad Waves: Pro",
     description: 'Build and save your own breaks, host contests, and every wave.', tax_code: 'txcd_10201002', // (subscription)
     lookup: `${GAME}_pro_monthly_usd`, amount: 300, interval: 'month' },
+  // (Pro by the year, $20: the user, 2026-12-13. A second price on the same product.)
+  { id: `${GAME}_pro`, type: 'pro', name: "Ry's Rad Waves: Pro",
+    description: 'Build and save your own breaks, host contests, and every wave.', tax_code: 'txcd_10201002',
+    lookup: `${GAME}_pro_yearly_usd`, amount: 2000, interval: 'year' },
 ];
 
 for (const it of ITEMS) {

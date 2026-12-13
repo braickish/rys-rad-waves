@@ -1,7 +1,7 @@
 // account.html: your handle, name and jersey; your email; sign out; delete your account (accounts plan task 5).
 // The plan panel buys the Wave Pass or Pro, and opens Stripe's billing page (task 9). Your breaks and contests join it
 // later (task 14).
-import { initAccount, onAccount, onPlan, SALES_OPEN, currentPlan, myProfile, saveProfile, handleProblem, changeEmail, deleteAccount, signOut, describeAuthError, describeProfileError } from './account.js';
+import { initAccount, onAccount, onPlan, SALES_OPEN, currentPlan, myProfile, saveProfile, handleProblem, changeEmail, deleteAccount, signOut, describeAuthError, describeProfileError, freeProEnds } from './account.js';
 import { JERSEYS } from './heat.js';
 import { handleFromEmail } from './account-ui.js';
 import { countriesByName, flag } from './countries.js';
@@ -147,13 +147,17 @@ $('billing').addEventListener('click', async () => {
 });
 const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 onPlan((p) => {
-  $('plan-now').innerHTML = p.pro
+  const freePro = freeProEnds(p); // (a Wave Pass's free month, or Pro given for a while: keep it by subscribing)
+  $('plan-now').innerHTML = freePro && p.wave_pass
+    ? `<b>Wave Pass</b>: every wave, for life. <b>Pro</b> is yours free until ${day(freePro)}: building and saving your breaks, hosting contests and styling your surfer.`
+    : p.pro
     ? (p.grace ? `<b>Pro</b>: your last payment didn't go through. It stays on for a few days while it's sorted out.`
       : `<b>Pro</b> until ${day(p.pro_until)}: every wave, saving your breaks, and hosting contests.`)
     : p.wave_pass ? '<b>Wave Pass</b>: every wave, for life.'
     : '<b>Free</b>: Raglan and Queens, the wave builder to try, and any contest you\'re invited to.';
   $('buy-pass').hidden = !SALES_OPEN || p.wave_pass || p.pro;
-  $('buy-pro').hidden = !SALES_OPEN || p.pro;
+  $('buy-pro').hidden = !SALES_OPEN || (p.pro && !freePro);
+  $('buy-pro').textContent = freePro ? 'Keep Pro after it · $3/mo or $20/yr' : 'Go Pro · $3/mo or $20/yr';
   $('billing').hidden = !(p.wave_pass || p.pro);
 });
 startPaywall().catch((e) => console.warn('paywall', e));

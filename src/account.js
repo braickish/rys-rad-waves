@@ -158,7 +158,7 @@ const TRY = (() => {
 export const SALES_OPEN = LIVE || TRY;
 export const PAYWALL = SALES_OPEN; // (the wave lock)
 export const FREE_WAVES = ['point', 'queens', 'built']; // (Raglan, the demo wave; Queens (the user, 2026-11-24); and your own break from the builder)
-const NO_PLAN = { wave_pass: false, pro: false, pro_until: null, grace: false };
+const NO_PLAN = { wave_pass: false, pro: false, pro_until: null, grace: false, pro_paid: false, free_pro_until: null }; // (pro_paid: a Stripe Pro; free_pro_until: a Wave Pass's free month, or Pro given by hand, ends)
 let plan = NO_PLAN, planKnown = false, planFor;
 const planListeners = new Set();
 
@@ -178,6 +178,9 @@ export async function myPlan() {
 // Calls f with your plan now (if known) and whenever it changes (signing in or out reads it again).
 export const onPlan = (f) => { planListeners.add(f); if (planKnown) f(plan); return () => planListeners.delete(f); };
 export const currentPlan = () => plan;
+// When free Pro you could keep by subscribing ends (a Wave Pass's free month, or Pro given for a while), or null: not while
+// you pay for Pro, nor for Pro given for good (checkout starts billing at its end only within ~2 years).
+export const freeProEnds = (p = plan) => (p.pro && !p.pro_paid && p.free_pro_until && Date.parse(p.free_pro_until) < Date.now() + 700 * 864e5 ? p.free_pro_until : null);
 // The contest pass (task 11): a contest's wave is open to everyone in it, for its heat (boot.js allows it).
 const passWaves = new Set();
 export const allowWave = (id) => passWaves.add(id);
