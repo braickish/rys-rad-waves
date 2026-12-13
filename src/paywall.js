@@ -17,7 +17,7 @@ import { initAccount, onAccount, currentUser, currentPlan, freeProEnds, myPlan, 
 export const PRICES = { wave_pass: '$5', pro: '$3', pro_year: '$20' };
 // (the Wave Pass comes with a free month of Pro, and Pro is $3 a month or $20 a year: the user, 2026-12-13)
 const OFFERS = {
-  wave_pass: { name: 'Wave Pass', price: '$5', per: 'once', line: 'All the waves, for life. Plus a free month of everything.', buy: 'Get the Wave Pass' },
+  wave_pass: { name: 'Wave Pass', price: '$5', per: 'once', line: 'All the waves, for life. Plus a free month of Pro.', buy: 'Get the Wave Pass' },
   pro: { name: 'Pro', price: '$3', per: 'a month', line: 'Every wave, plus building and saving your breaks, hosting contests and styling your surfer. Or $20 a year. Cancel any time.', buy: 'Go Pro' },
 };
 
@@ -189,7 +189,7 @@ export function toast(text, small = '', ms = 6000) {
 }
 
 const DONE = {
-  wave_pass: ['The Wave Pass is yours.', 'Every wave is open for life, and everything else is yours free for a month.'],
+  wave_pass: ['The Wave Pass is yours.', 'Every wave is open for life, and Pro is yours free for a month.'],
   pro: ["You're Pro.", 'Every wave, saving your breaks, and hosting contests.'],
 };
 
