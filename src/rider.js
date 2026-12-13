@@ -88,7 +88,9 @@ const RIDER_TUNE = {
   // scaled by the square root of the curl's speed times the face's slope: a faster curl needs more drive to keep up
   // with it, a steeper face gives more (sin: gravity's pull down it). (Square roots: straight ratios gave Trestles'
   // racing sections 3x Raglan's gain and cut its gentle ~30 deg walls well below the old limit.) Each within its range.
-  driveAccel: 6.5, curlRef: 8.3, steepRef: 40, curlSmooth: 2.0, driveCurlK: [0.8, 1.25], driveSteepK: [0.75, 1.15],
+  // (the user, 2026-12-13: more bottom-turn drive, 8 from 6.5: the limit clipped 25-50% of a steep wave's turn; Raglan's
+  // limit ~5.9 m/s^2, still under gravity's pull down its 40 deg face, ~6.3; `driveOverCurl` still caps the top speed)
+  driveAccel: 8.0, curlRef: 8.3, steepRef: 40, curlSmooth: 2.0, driveCurlK: [0.8, 1.25], driveSteepK: [0.75, 1.15],
   // Coming up the face out of a bottom turn, speed can build this much faster than the general limit (maxAccel), so
   // the turn's drive comes through instead of being clipped (2026-11-25, the user: more drive off the bottom turn).
   carveAccel: 0.3,
