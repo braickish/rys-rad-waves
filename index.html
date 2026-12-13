@@ -285,7 +285,7 @@
   html:not(.landing) .tagline { display: none; }
   .more-cue { display: none; position: absolute; left: 0; right: 0; width: max-content; margin: 0 auto; bottom: calc(18px + env(safe-area-inset-bottom)); color: #fff;
     font: 700 14px Rubik, sans-serif; text-decoration: none; text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; animation: bob 1.6s ease-in-out infinite; }
-  .more-cue span { display: block; text-align: center; font-size: 18px; }
+  .more-cue span { display: block; text-align: center; font-size: 34px; line-height: 1; }
   html.landing, html.landing body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
   html.landing body { display: flow-root; background: #0b1a24 url(assets/landing/hero.jpg) center top / cover no-repeat; }
   html.landing canvas { pointer-events: none; }
@@ -304,8 +304,6 @@
   .l-flip .l-text { order: 2; }
   .l-eyebrow { font: 400 14px Bungee, sans-serif; color: var(--teal); letter-spacing: .06em; margin-bottom: 8px; }
   .l-cta { display: inline-block; margin-top: 10px; text-decoration: none; font-size: 20px; }
-  .l-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 20px; }
-  .l-chips li { font: 700 13px Rubik, sans-serif; border: 2px solid rgba(255,255,255,.35); border-radius: 16px; padding: 5px 11px; }
   .l-waves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .l-wave, .l-shot { margin: 0; }
   .l-wave img, .l-shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #123447; }
@@ -448,7 +446,7 @@
       <div id="acct-msg" class="acct-msg" hidden></div>
     </div>
   </div>
-  <a class="more-cue" href="#free-surf">See what's inside <span aria-hidden="true">↓</span></a>
+  <a class="more-cue" href="#free-surf" aria-label="See what's inside"><span aria-hidden="true">↓</span></a>
 </div>
 
 <!-- The landing page (2026-12-12): on the title screen's home view the page scrolls, the live demo up top as the hero, and the
@@ -458,17 +456,16 @@
     <div class="l-text">
       <div class="l-eyebrow">01 · Free Surf</div>
       <h2>Surf real breaks</h2>
-      <p>Every wave is built from the real one: its reef, its swell, and the way it breaks and peels down the line. Drop in, pump for speed, hit the lip, and pull into the barrel.</p>
-      <ul class="l-chips"><li>Bottom turns</li><li>Snaps</li><li>Floaters</li><li>Roundhouses</li><li>Airs</li><li>Barrels</li></ul>
-      <a class="start l-cta" href="./" data-go="go-surf">Paddle out</a>
+      <p>Every wave is simulated. Real swells roll in over a reef rebuilt from LIDAR surveys of the seafloor, and wave models tested against FUNWAVE, a research wave model, work out where each wave stands up, how it breaks and how fast it peels.</p>
+      <a class="start l-cta" href="./" data-go="go-surf">Free surf</a>
     </div>
     <div class="l-waves">
-      <figure class="l-wave"><img src="assets/landing/raglan.jpg" alt="Surfing Raglan" width="800" height="450" loading="lazy"><figcaption><b>Raglan</b><span>New Zealand · a long left point, all the way to Manu Bay</span><i class="free">Free</i></figcaption></figure>
-      <figure class="l-wave"><img src="assets/landing/queens.jpg" alt="Surfing Queens" width="800" height="450" loading="lazy"><figcaption><b>Queens</b><span>Waikiki · soft, rolling walls made for a longboard</span><i class="free">Free</i></figcaption></figure>
-      <figure class="l-wave"><img src="assets/landing/pipe.jpg" alt="Surfing Pipe" width="800" height="450" loading="lazy"><figcaption><b>Pipe</b><span>North Shore · the barrel over First Reef</span><i>Wave Pass</i></figcaption></figure>
-      <figure class="l-wave"><img src="assets/landing/haleiwa.jpg" alt="Surfing Haleiwa" width="800" height="450" loading="lazy"><figcaption><b>Haleiwa</b><span>North Shore · built from a survey of its reef</span><i>Wave Pass</i></figcaption></figure>
-      <figure class="l-wave"><img src="assets/landing/tunas.jpg" alt="Surfing Tunas" width="800" height="450" loading="lazy"><figcaption><b>Tunas</b><span>Hawaii Kai · a heavy right ledge</span><i>Wave Pass</i></figcaption></figure>
-      <figure class="l-wave"><img src="assets/landing/hazards.jpg" alt="Surfing Hazards" width="800" height="450" loading="lazy"><figcaption><b>Hazards</b><span>Montaña de Oro, California · a peeling reef left</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/raglan.jpg" alt="Surfing Raglan" width="800" height="450" loading="lazy"><figcaption><b>Raglan</b><span>A long, reeling left point</span><i class="free">Free</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/queens.jpg" alt="Surfing Queens" width="800" height="450" loading="lazy"><figcaption><b>Queens</b><span>Soft, rolling walls made for a longboard</span><i class="free">Free</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/pipe.jpg" alt="Surfing Pipe" width="800" height="450" loading="lazy"><figcaption><b>Pipe</b><span>A heavy, hollow left barrel over a shallow reef</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/haleiwa.jpg" alt="Surfing Haleiwa" width="800" height="450" loading="lazy"><figcaption><b>Haleiwa</b><span>A powerful right that barrels, then breaks into sections</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/tunas.jpg" alt="Surfing Tunas" width="800" height="450" loading="lazy"><figcaption><b>Tunas</b><span>A heavy right ledge that ends in a closeout</span><i>Wave Pass</i></figcaption></figure>
+      <figure class="l-wave"><img src="assets/landing/hazards.jpg" alt="Surfing Hazards" width="800" height="450" loading="lazy"><figcaption><b>Hazards</b><span>A left that peels along a reef shelf toward the beach</span><i>Wave Pass</i></figcaption></figure>
     </div>
   </section>
 
@@ -490,8 +487,8 @@
   <section class="l-pillar" id="compete">
     <div class="l-text">
       <div class="l-eyebrow">03 · Compete</div>
-      <h2>Heats, judged like the real thing</h2>
-      <p>Every wave is scored by a panel of judges on what you did and how well you did it, and the heat board shows what you need to take the lead.</p>
+      <h2>Surf against your friends</h2>
+      <p>Every wave is scored by a panel of judges. Surf live heats with everyone's scores coming in as you go, or an asynchronous open format where each round runs over days.</p>
       <div class="l-modes">
         <div><b>Practice</b>A heat against computer surfers, any time.</div>
         <div><b>Live</b>Host a contest, share the code, and surf your heats at the same time as your friends.</div>
