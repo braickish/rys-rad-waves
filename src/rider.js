@@ -773,7 +773,8 @@ export function waterFlowK() {
   flowKRef = { id: WAVE.id, scale: SCALE, ver: SHAPE.ver, k: clamp(((w.H / c) / FLOW_REF) ** 0.58, 0.9, 1.5) };
   return flowKRef.k;
 }
-const flowAtH = (hf) => sstep(0, 0.12, hf) * Math.sqrt(Math.max(0, 1 - 0.88 * hf));
+const FLOW_FOOT = 0.12; // (the face's lowest share, by height, over which its uprush fades out and the flats' inflow takes over, stepSurf)
+const flowAtH = (hf) => sstep(0, FLOW_FOOT, hf) * Math.sqrt(Math.max(0, 1 - 0.88 * hf));
 // (`steep`, 0-1, how steep the face is where you are: up toward the crest, outside the barrel, the face rounds over and the water
 // moves with the wave rather than rushing up it, so there the push falls with the slope as it always did (blended in over 50-80%
 // of the face: a line above ~0.85 can't be held, test/crest.mjs); low on the face and in the barrel the slope doesn't matter: the
@@ -2081,7 +2082,13 @@ function stepSurf(r, input, dt) {
   // pull of FLATS_PULL x the face's uprush, growing out to the edge, and the edge's cushion took away the rest of your way out, so
   // the board slid across its fins against water drawn streaming past; the user, 2026-12-12. Eased in over the first FLATS_FLOW_IN
   // of the way out, where the face's own uprush (faceLift) leaves off)
-  r.waterIn = faceLift + (r.flatsOut ? flatsFlow() * sstep(0, FLATS_FLOW_IN, r.flatsOut) : 0); // (the water where you are, moving in toward the wave and up the face, m/s: main.js draws the water's flow at it)
+  // (... and low on the face it takes over as the uprush leaves off (the user, 2026-12-13: an unsteered drop at Queens slid sideways
+  // at the foot of the face): the uprush fades out over the face's lowest 12% (flowAtH) and the inflow only began past the bottom of
+  // the face, a band in between where the water under you did nothing, so your line swung down and then back up as you crossed it
+  // with the board pointing the same way. Now the inflow fades in as the uprush fades out, the water's push continuous onto the flats)
+  let lowIn = 0;
+  if (RAIL && WAVE.built && !r.tube) { const w = waterFlow(); lowIn = 1 - sstep(0, FLOW_FOOT, clamp((r.pos[1] - w.y0) / w.H, 0, 1)); }
+  r.waterIn = faceLift + Math.max(r.flatsOut ? flatsFlow() * sstep(0, FLATS_FLOW_IN, r.flatsOut) : 0, (flatsFlow() - faceLift) * clamp(lowIn, 0, 1)); // (the water where you are, moving in toward the wave and up the face, m/s: main.js draws the water's flow at it)
   let rise = r.speed * sinp + r.waterIn;
   if (rise < 0 && r.flatsOut > FLATS_CUSHION) rise *= 1 - sstep(FLATS_CUSHION, 1, r.flatsOut); // (heading out near the edge: eased off, the cushion)
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn

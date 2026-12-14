@@ -21,6 +21,12 @@ const payloads = {
   full: wavePayload(side, 'right', 'full', takeoffStart(side).a, takeoffStart(side).b, swell),
 };
 let fails = 0;
+// (the pump bots turn back up at the bottom: below 0.15 of the face, or once they've stopped going any lower for 0.3 s, as a
+// player would; the water streaming in at the foot of the face can hold you a little above 0.15, 2026-12-13)
+const bottomed = (r, dt) => {
+  if (r.botLow == null || r.height < r.botLow - 0.005) { r.botLow = r.height; r.botLowAge = 0; } else r.botLowAge += dt;
+  return r.height < 0.15 || r.botLowAge > 0.3;
+};
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 const mph = (v) => (v * 2.237).toFixed(1);
 
@@ -45,7 +51,7 @@ for (const [mode, data] of Object.entries(payloads)) {
   let up = false, i = 0, sum = 0, n = 0;
   for (; i < 60 / dt; i++) {
     S.stepSea(dt);
-    if (up && r.height > 0.8) up = false; if (!up && r.height < 0.15) up = true;
+    if (up && r.height > 0.8) { up = false; r.botLow = null; } if (!up && bottomed(r, dt)) up = true;
     const inp = Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 };
     R.stepRider(r, inp, dt);
     if (r.mode === 'surf') { sum += r.speed; n++; }
@@ -74,7 +80,7 @@ for (const [mode, data] of Object.entries(payloads)) {
     let up = false, i = 0, c0 = W.RIDGE.c, cAt = 0;
     for (; i < 60 / dt; i++) {
       S.stepSea(dt);
-      if (up && r.height > 0.8) up = false; if (!up && r.height < 0.15) up = true;
+      if (up && r.height > 0.8) { up = false; r.botLow = null; } if (!up && bottomed(r, dt)) up = true;
       const inp = Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 };
       R.stepRider(r, inp, dt); cAt = W.RIDGE.c - c0;
       if (r.mode === 'wipe' || r.stepOff) break;
@@ -130,7 +136,7 @@ for (const [mode, data] of Object.entries(payloads)) {
   let up = false, i = 0, airs = 0;
   for (; i < 40 / dt; i++) {
     S.stepSea(dt);
-    if (up && r.height > 0.8) up = false; if (!up && r.height < 0.15) up = true;
+    if (up && r.height > 0.8) { up = false; r.botLow = null; } if (!up && bottomed(r, dt)) up = true;
     R.stepRider(r, Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 }, dt);
     for (const e of r.events) if (e.type === 'launch') airs++;
     if (r.mode === 'wipe') break;
@@ -168,7 +174,7 @@ for (const [mode, data] of Object.entries(payloads)) {
     let up = false, i = 0; const moves = {}; const dt = 1 / 120;
     for (; i < 40 / dt; i++) {
       S.stepSea(dt);
-      if (up && r.height > 0.8) up = false; if (!up && r.height < 0.15) up = true;
+      if (up && r.height > 0.8) { up = false; r.botLow = null; } if (!up && bottomed(r, dt)) up = true;
       R.stepRider(r, Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 }, dt);
       for (const e of r.events) if (e.type === 'move' && e.move !== 'bottomTurn' || e.type === 'launch') moves[e.move || 'air'] = (moves[e.move || 'air'] || 0) + 1;
       if (r.mode === 'wipe') break;
@@ -189,7 +195,7 @@ for (const [mode, data] of Object.entries(payloads)) {
   const r = R.createRider(); R.resetRider(r); r.events = []; R.stepRider(r, {}, 0);
   const dt = 1 / 120; let up = false, i = 0;
   for (; i < 30 / dt; i++) {
-    S.stepSea(dt); if (up && r.height > 0.8) up = false; if (!up && r.height < 0.15) up = true;
+    S.stepSea(dt); if (up && r.height > 0.8) { up = false; r.botLow = null; } if (!up && bottomed(r, dt)) up = true;
     R.stepRider(r, Math.cos(r.phi) < 0 ? { aim: [1, -0.3] } : r.xs < -1 ? { aim: [1, 0.6] } : r.xs > 6 ? { aim: [-0.2, up ? 1 : -1] } : { tilt: up ? 1 : -1 }, dt);
     if (r.mode === 'wipe' || r.stepOff) break;
   }
