@@ -2148,7 +2148,11 @@ function stepSurf(r, input, dt) {
       const bend = 2 * ((Pa[0] + Pb[0]) / 2 - fr.P[0]) * fr.n[0] + 2 * ((Pa[1] + Pb[1]) / 2 - fr.P[1]) * fr.n[1] + 2 * ((Pa[2] + Pb[2]) / 2 - fr.P[2]) * fr.n[2];
       const kappa = bend / (sp * sp), vc = r.speed * Math.sin(r.phi); // (curving toward you +; your speed up or down the face)
       r.dropPend = vc * vc * Math.max(0, kappa) < G * -fr.n[1] ? (r.dropPend || 0) + 1 : 0;
-      if (r.dropPend >= RELEASE.steps) return startDrop(r, fr);
+      // (you fall off it: none of your speed up the face goes with you. The face leaning out over you curls on into the lip, so
+      // what carried you up along it flew you up through the lip (the user, 2026-12-14, Pipe: "launches from below lip and surfer
+      // flies up into air through the lip"); you drop from where it let go and land on the face below. A move (a vertical snap's)
+      // keeps its own drop.)
+      if (r.dropPend >= RELEASE.steps) { const keep = !!(r.lipSnap || r.assist); startDrop(r, fr); if (!keep) r.vel[1] = Math.min(r.vel[1], 0); return; }
     } else r.dropPend = 0;
   }
 
@@ -2313,7 +2317,11 @@ function stepSurf(r, input, dt) {
   // (not from under a barrel section's throwing lip: below its top line where that has come down the face well under the open
   // face's top. The nose's reach grows with the wave: on a bigger Haleiwa it reached past the open face's top line from mid-face,
   // where the lip curls out and down overhead, 2026-12-01)
-  const underLip = WAVE.tubeScale && top > airTop + 0.5 && r.t > airTop + 0.5; // (the line the top branch below holds you under, the same)
+  // (... nor from out on that lip: above its top line there you're on the thrown lip itself, and an air went off from it, from
+  // under the crest up through it (the user, 2026-12-14, Pipe: "you can jump off a barreling lip. That doesn't really work in
+  // real life (but could right at edge where it meets face)"). Where the lip has thrown, no air at all; at its edge, where its
+  // top line is still up with the open face's, you can.)
+  const underLip = WAVE.tubeScale && top > airTop + 0.5; // (the line the top branch below holds you under, the same)
   const earlyAir = T.airs && !WAVE.bar && !r.tube && !r.floater && !r.assist && !r.lipSnap && !underLip && r.t > airTop && r.t - airTop < 3 && sinp > 0.4
     && turnAgo(r) >= T.turnWindow && r.vy >= T.airMinRise && r.time - (r.lastBusy ?? -9) >= T.airMoveGap
     && r.xs >= T.curlZone[0] && foamAt(r.xs, r.t + 0.6) <= 0.3 && foamAt(r.xs, airTop + 0.6) <= 0.3
