@@ -1732,6 +1732,12 @@ function stepSurf(r, input, dt) {
     }
     if (n > 0) {
       r.speed += ((T.noseSpeed ? T.noseSpeed * PEEL_SPEED : PEEL_SPEED - (T.noseUnder || 0)) - r.speed) * (1 - Math.exp(-dt * T.noseHold * pk * n)); // (a touch under the curl's speed: the wave adds a little back)
+      // (out of the pocket the nose bogs the board down toward `noseStall` x the curl's speed, wherever you are, so the pocket
+      // catches back up: boards.js LONGBOARD_SPEED, the user, 2026-12-13)
+      if (T.noseStall) {
+        const stall = clamp(1 - pk / T.noseStallPocket, 0, 1), to = T.noseStall * (r.curlS ?? PEEL_SPEED);
+        if (stall > 0 && r.speed > to) r.speed += (to - r.speed) * (1 - Math.exp(-dt * T.noseStallRate * stall * n));
+      }
       const out = clamp(1 - pk / T.nosePocket, 0, 1); // 0 in the pocket .. 1 well out on the shoulder
       r.speed *= Math.exp(-dt * T.noseDrag * out * n);
       r.noseRisk = clamp(r.noseRisk + (out > 0 ? out * n / T.nosePearl : -1.5) * dt, 0, 1);
@@ -1930,7 +1936,8 @@ function stepSurf(r, input, dt) {
   const dropBoost = r.postMove ? 1 : 1 + (T.topDropBoost - 1) * topThird;
   // (waves with `dropTerminal` (the user, 2026-12-08: back to the per-wave drag, after a day of one board drag for every wave, 12 m/s, that left riding down the line undragged and too fast): the faster you already go, the less a drop adds, fading to nothing at that speed, like
   // drag growing with speed; and `postMoveDrop`: dropping back down off a move pays only this much)
-  const dropDrag = T.dropTerminal ? Math.max(0, 1 - (r.speed / T.dropTerminal) ** 2) : 1;
+  const dropTerm = T.dropTerminalCurl ? T.dropTerminalCurl * (r.curlS ?? PEEL_SPEED) : T.dropTerminal; // (the longboard: by the curl's speed, boards.js LONGBOARD_SPEED)
+  const dropDrag = dropTerm ? Math.max(0, 1 - (r.speed / dropTerm) ** 2) : 1;
   let gDv = 0; // (energy pocket: gravity's change, added after the acceleration cap: a drop isn't capped, it's g sin(face))
   if (T.energy) {
     // (pointing down pays only for what goes beyond cancelling the water's lift, so holding a line against it is neutral

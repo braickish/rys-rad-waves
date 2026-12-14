@@ -30,6 +30,14 @@ const SPEED_KEYS = ['vPocket', 'vLow', 'softMax', 'maxSpeed', 'minSpeed', 'foamP
 // (off the tail low on the face turning back toward it, the bottom turn: not slowed as the tail's turns toward the wall are, and
 // its rail share's drive x `tailUpDrive`; rider.js, the user, 2026-12-10)
 export const LONGBOARD_TURN = { rTop: 2.6, rBottom: 4.6, turn: 2.2, steepTurn: true, pivotRate: 2.6, tailUpDrive: 1.5 };
+// The longboard's speed rules, by the curl's speed so they carry to any wave (the user, 2026-12-13: at Queens she outran the face
+// trimming down it, 1.7x the curl, and the nose couldn't stall her back before she pearled):
+// - `dropTerminalCurl`: gravity down the face stops adding speed at this x the curl's speed where you are (smoothed): drag
+//   growing with speed (rider.js dropDrag). The built waves' fixed 22 m/s never bit on a small wave.
+// - `noseStall`: on the nose out of the pocket (pocket power below `noseStallPocket`, all of it by none) the board bogs, slowing
+//   you toward this x the curl's speed at `noseStallRate` /s, wherever you are, so the pocket catches back up (closing at 0.3x
+//   the curl's speed: the same seconds on any wave, the pocket being 0.75 s of curl travel long).
+export const LONGBOARD_SPEED = { dropTerminalCurl: 2, noseStall: 0.7, noseStallPocket: 0.7, noseStallRate: 2 };
 export const LONGBOARD_PROPS = { board: 'longboard', noseride: true, walkKeys: true, dropknee: true, shuffle: false, moveNames: hand.moveNames };
 // (a shortboard on a longboard's wave: Raglan's feet, shuffling back / middle / forward)
 export const SHORTBOARD_PROPS = { noseride: false, walkKeys: true, dropknee: false, shuffle: true, moveNames: undefined };
@@ -40,7 +48,7 @@ export function longboardTune(c) {
   for (const [key, v] of Object.entries(hand.tune)) if (!SHAPE_KEYS.includes(key)) t[key] = v;
   for (const key of SPEED_KEYS) t[key] *= k;
   t.accelTaper = hand.tune.accelTaper.map((v) => v * k);
-  return Object.assign(t, LONGBOARD_TURN);
+  return Object.assign(t, LONGBOARD_TURN, LONGBOARD_SPEED);
 }
 // Queens' own wave settings (kept with Queens when it's ridden on its longboard)
 export const queensShape = () => Object.fromEntries(SHAPE_KEYS.map((key) => [key, hand.tune[key]]));

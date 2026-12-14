@@ -92,7 +92,7 @@ export default {
     noseTurnDamp: 0.55, // on the nose you steer only a little (was 0.8; the user wanted a bit more turn)
     noseHold: 6, noseUnder: 0.8, // (0.45 -> 0.8: the user wanted the nose to slow you a bit more) // in the pocket the nose trims you to (just under) the curl's speed (1/s, scaled by pocket power), so you stay there
     nosePocket: 0.35, // below this pocket power (out on the shoulder) ...
-    nosePearl: 1.1, // ... the nose starts going under; it's gone after about this long (s)
+    nosePearl: 2.2, // ... the nose starts going under; it's gone after about this long (s) (1.1 -> 2.2, the user, 2026-12-13: a bit past the pocket is a warning, with the nose's stall to get back)
     noseDrag: 0.6, // ... and it drags you (1/s)
     // Hang ten (rider.js): from hang five, in the pocket mid-way up the wall, the back foot steps up beside the front.
     tenPocket: 0.7, // pocket power at least this (right in the pocket) ...
