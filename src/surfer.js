@@ -37,7 +37,7 @@ const THIGH = 0.46, SHIN = 0.46, UPPER = 0.3, FORE = 0.3;
 // paddle, then held there; the user, 2026-12-11)
 const STEP_SHORE_TURN = 35 * Math.PI / 180, STEP_CROUCH = 0.45; // (stepping off: the body turned toward the beach this far, at most)
 const PADDLE_STROKE = 1.2, PADDLE_FAST = 1.15, POP = [0.15, 0.45], PADDLE_LEVEL = 0.5, LEVEL_PIVOT = 0.3; // (s: one arm's stroke while paddling in; the pop-up's push, then standing, after it)
-const AWAY_ROLL = 0.65; // least the board banks turning down the face, away from the wave (rad, ~37 deg)
+const AWAY_ROLL = 0.65; // least the board banks turning down the face, away from the wave, from the longboard's tail (rad, ~37 deg)
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
@@ -319,14 +319,14 @@ export function surferObjects(pose, rider, info, dt) {
   rollT *= 1 - (rider.pivotUp ? 0.55 : 0.15) * pv;
   rollT *= 1 - 0.5 * ten; // (hang ten: both feet on the nose, the board stays flatter)
   rollT *= boardShape().rollK ?? 1; // (a wide longboard barely goes up on its rail)
-  // Turning down the face, away from the wave (the user, 2026-12-13): gravity and the face's slope lay the board over onto its inside
-  // rail, any board, so a turn there gets at least AWAY_ROLL as it winds up (by its turn rate, ~1-2.5 rad/s), as a bottom turn gets
-  // its floor. The shortboards already go further (~43-46 deg on average); it lifts the longboard's ~17-29 deg to ~32-34.
+  // Turning down the face, away from the wave, from the longboard's tail (the user, 2026-12-13: it sat nearly flat, ~17 deg): she
+  // leans back onto the inside rail as the nose swings down, so the turn gets at least AWAY_ROLL as it winds up (by its turn rate,
+  // ~1-2.5 rad/s), as a bottom turn gets its floor: ~33 deg on average. Only on the tail (tl); from the middle it's as it was.
   const sinPhi = Math.sin(rider.phi || 0);
   pose.swing = rider.mode === 'surf' && pose.sinPhi !== undefined && dt > 0 ? (pose.swing || 0) + ((sinPhi - pose.sinPhi) / dt - (pose.swing || 0)) * (1 - Math.exp(-dt * 10)) : 0;
   pose.sinPhi = sinPhi;
-  if (rider.mode === 'surf' && (rider.height || 0) >= 0.3) {
-    const floor = AWAY_ROLL * sstepS(1, 2.5, Math.abs(info.turn)) * sstepS(0.2, 0.8, -pose.swing) * (1 - 0.15 * pv) * (1 - 0.5 * ten);
+  if (rider.mode === 'surf' && tl > 0 && (rider.height || 0) >= 0.3) {
+    const floor = AWAY_ROLL * tl * sstepS(1, 2.5, Math.abs(info.turn)) * sstepS(0.2, 0.8, -pose.swing) * (1 - 0.15 * pv) * (1 - 0.5 * ten);
     if (floor > Math.abs(rollT)) rollT = Math.sign(rollT || info.turn) * floor;
   }
   // (backside bottom turn: the board further up on its heel rail through the ankles, the body's lean, knees and hips as they were:
