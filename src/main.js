@@ -271,6 +271,15 @@ function hairObjects(b, mats) {
 // out in a smooth round bump (back, a little down and a little wide), in the rest pose before rigging, so every pose
 // carries it; the normals around it are worked out again so the light follows the new shape.
 const BUTT = { depth: 0.022, down: 0.006, wide: 0.006, cx: 0.066, cy: 0.005, rx: 0.052, ry: 0.07 };
+// The girl's neck and head joints (the user, 2026-12-14: paddling, her head didn't lift like the guy's; it sat low, chin to the
+// deck). Her body shares the guy's skeleton, but her head and neck sit ~0.19 m lower on it: its neck and head joints were up
+// inside her head (her head ~5 cm above the neck joint, the guy's ~24), so bending the neck to lift the head swung it on almost
+// no lever. Here they move down to her own neck, the skinning turning about them (body.js: each bone about its rest joint).
+const GIRL_NECK = { neck: 0.48, head: 0.56 }; // (rest height, m: her neck's base, at her shoulders' top, and her skull's)
+function fitGirlNeck(m, k = GIRL_NECK) {
+  m.rest.neck_01.head = [m.rest.neck_01.head[0], k.neck, m.rest.neck_01.head[2]];
+  m.rest.head.head = [m.rest.head.head[0], k.head, m.rest.head.head[2]];
+}
 function shapeGirl(m, k = BUTT) {
   const pv = m.rest.pelvis.head, moved = new Set();
   for (let v = 0; v < m.vertexCount; v++) {
@@ -304,7 +313,7 @@ function shapeGirl(m, k = BUTT) {
 window.__shapeGirl = shapeGirl; // (tests)
 function loadBody(which) {
   const b = bodies[which] ||= { body: null, loading: null };
-  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') shapeGirl(m); const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
+  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') { shapeGirl(m); fitGirlNeck(m); } const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
   return b;
 }
 window.__bodyColors = bodyColors; // (tests: the paint map, test/jersey.mjs)
