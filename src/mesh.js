@@ -188,9 +188,10 @@ export const BOARDS = {
     half: 0.99,
     width: planform(0.245, 0.62, 0.32, -0.985), // 19.5" wide, widest just behind the middle; pointed nose, narrow pin tail
     notch: 0,
-    // one continuous curve from a flat middle, like the 6'0" (the user, 2026-12-14), keeping its nose (17.5 cm) and tail (8 cm)
-    // lift: u^2 + u^6 in the 6'0"'s proportions (it was a gentle curve with kicks from u = 0.45 and -0.4)
-    rocker: (u) => (u > 0 ? 0.0971 * u * u + 0.0779 * u ** 6 : 0.0529 * u * u + 0.0271 * u ** 6),
+    // one continuous curve from a flat middle, like the 6'0" (the user, 2026-12-14): u^2 + u^6 in the 6'0"'s proportions (it was
+    // a gentle curve with kicks from u = 0.45 and -0.4), then less of it (the same day): a step-up's ~5.75" (14.6 cm) nose and
+    // ~2.6" (6.6 cm) tail, a little more than the 6'0"'s 4.6" and 2.25" (was 6.9" and 3.1")
+    rocker: (u) => (u > 0 ? 0.081 * u * u + 0.065 * u ** 6 : 0.0437 * u * u + 0.0224 * u ** 6),
     thick: (u) => 0.031 * (1 - 0.6 * u * u),
     noseFrom: 0.72,
     stance: [-0.64, -0.08], // back foot over the fins
