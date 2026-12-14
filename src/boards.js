@@ -37,7 +37,13 @@ export const LONGBOARD_TURN = { rTop: 2.6, rBottom: 4.6, turn: 2.2, steepTurn: t
 // - `noseStall`: on the nose out of the pocket (pocket power below `noseStallPocket`, all of it by none) the board bogs, slowing
 //   you toward this x the curl's speed at `noseStallRate` /s, wherever you are, so the pocket catches back up (closing at 0.3x
 //   the curl's speed: the same seconds on any wave, the pocket being 0.75 s of curl travel long).
-export const LONGBOARD_SPEED = { dropTerminalCurl: 2, noseStall: 0.7, noseStallPocket: 0.7, noseStallRate: 2 };
+// - Momentum both ways (the user, 2026-12-13: it glides, but it doesn't speed up fast): the pocket tops her up at `feed` 1/s, half
+//   a shortboard's, and from the middle no quicker (`middleFeed` 1; it was 2x, 4/s in all, back near the pocket's pace in ~0.5 s
+//   after a stall or a cutback): the middle is still the fastest spot, it just gets there gradually. Extra speed still fades slowly
+//   (the wave's `bleed`), the glide.
+// - Its top speed (the same day): holding a line along the face the water's lift paid like a gentle drop, ~3 m/s^2 up to 1.5x the
+//   curl. Gravity's push fades out by 1.3x the curl's speed (it was 2x), drag growing with speed: a trim levels off ~1.2x.
+export const LONGBOARD_SPEED = { dropTerminalCurl: 1.3, noseStall: 0.7, noseStallPocket: 0.7, noseStallRate: 2, feed: 1.0, middleFeed: 1 };
 export const LONGBOARD_PROPS = { board: 'longboard', noseride: true, walkKeys: true, dropknee: true, shuffle: false, moveNames: hand.moveNames };
 // (a shortboard on a longboard's wave: Raglan's feet, shuffling back / middle / forward)
 export const SHORTBOARD_PROPS = { noseride: false, walkKeys: true, dropknee: false, shuffle: true, moveNames: undefined };
