@@ -255,7 +255,7 @@ export const BOARDS = {
     fins: [[-1.18, 0, 0.23, 0.26]], // single fin
     stringer: [2.55, 0],
     faceTilt: 0.35,
-    rollK: 0.5, // half the rail roll of the shortboards in turns
+    rollK: 0.8, // 80% of the shortboards' rail roll in turns (was 0.5, the user, 2026-12-13: no tilt on turns; a log on its rail ~25-40 deg from the middle)
     // Seafoam green with a turquoise border all the way round the edge (the user's pick; was pink).
     // `rail` draws the edge as its own band (boardMesh part 'rail'): the outer railS of the ring.
     colors: { deck: [0.62, 0.89, 0.76], nose: [0.62, 0.89, 0.76], rail: [0.0, 0.76, 0.8] },
