@@ -465,7 +465,7 @@ export function frameAt(xs, t) {
   // surged left and right at the foot of the face with the board steady) skewed up to 30 deg either way there as the flat foot's
   // shape changed along the beach, and the board's angle read off it while the move kept your place: your speed along the wave
   // swung 1.5 <-> 4.2 m/s in a second)
-  const wZ = (1 - kH) * Math.max(sstep(TUNE.tBottom, TUNE.tBottom + 0.3, t), sstep(FLAT_KEEP[1], FLAT_KEEP[0], sl));
+  const wZ = (1 - kH) * Math.max(sstep(TUNE.tBottom - KEEP_FOOT[0], TUNE.tBottom - KEEP_FOOT[1], t), sstep(FLAT_KEEP[1], FLAT_KEEP[0], sl));
   let along = kH > 0 ? v3.add(Px, v3.mul(Pt, -kH * Px[1] / Pt[1])) : Px;
   if (wZ > 0 && Math.abs(Pt[2]) > 1e-6) along = v3.add(along, v3.mul(Pt, -wZ * Px[2] / Pt[2]));
   let e1 = v3.rej(along, n);
@@ -801,6 +801,12 @@ export function setRail(on) { RAIL = !!on; }
 // every wave alike): the soft cap (softMax, past which speed bleeds off) and the hard cap (maxSpeed), x0.9: Pipe ~36 -> 32 mph soft,
 // 43 -> 39 hard; Haleiwa and Raglan 32 -> 29, 39 -> 35; Queens' longboard 22 -> 20, 27 -> 24; the gun 40 -> 36, 49 -> 44.
 export const SPEED_CAP_K = 0.9;
+// (how far up the foot of the face, in t before the bottom of the face, keeping your place across the water reaches: none above the
+// first, all of the rest below the second (the user, 2026-12-14: an unsteered drop at Queens surged along the wave coming off the face's
+// lowest slope, t 12.85-13.3 of tBottom 13.9, where neither height nor place was kept and the line along the wave skewed ~25 deg;
+// it began at the bottom, tBottom .. +0.3). Not up the face: there the board holds its height, and over the top, flat where the lip
+// curls, it turned a snap back toward the whitewater, moves.mjs)
+const KEEP_FOOT = [1.8, 0.6];
 const FLAT_KEEP = [0.02, 0.06]; // (sin of the water's slope: flat water, where you keep your place across it in full, stepSurf)
 const KEEP_HEIGHT = [0.15, 0.35]; // (sin of the face's slope: moving along the wave keeps your height from none to all over this, stepSurf)
 export const ACCEL_MAX = 9.8; // (m/s^2: the most speed ever builds in a second, everything together; stepSurf)
@@ -2087,7 +2093,7 @@ function stepSurf(r, input, dt) {
     // (and wherever the water under you is flat (FLAT_KEEP, sin of its slope), all of it, from the bottom of the face or not: on Haleiwa
     // as the barrel collapsed, a board on the flat water just past the bottom of the face (t 13.99, the ramp ~0.2 on) was carried 1.8 m
     // toward the beach and back in 0.4 s, up to 7 m/s, by its place sliding along the reshaping cross-section; the user, 2026-12-12)
-    const wF = (1 - k) * Math.max(sstep(T.tBottom, T.tBottom + 0.3, r.t), sstep(FLAT_KEEP[1], FLAT_KEEP[0], sl));
+    const wF = (1 - k) * Math.max(sstep(T.tBottom - KEEP_FOOT[0], T.tBottom - KEEP_FOOT[1], r.t), sstep(FLAT_KEEP[1], FLAT_KEEP[0], sl));
     if (wF > 0 && r.keepZ && r.time - r.keepZ.time < 2.5 * dt) {
       const fz = frameAt(r.xs, r.t).Pt[2];
       if (Math.abs(fz) > 1e-3) r.t += wF * clamp((r.keepZ.z - surface(r.xs, r.t)[2]) / fz, -0.5, 0.5);
