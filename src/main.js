@@ -271,7 +271,8 @@ function hairObjects(b, mats) {
 // out in a smooth round bump (back, a little down and a little wide), in the rest pose before rigging, so every pose
 // carries it; the normals around it are worked out again so the light follows the new shape.
 const BUTT = { depth: 0.022, down: 0.006, wide: 0.006, cx: 0.066, cy: 0.005, rx: 0.052, ry: 0.07 };
-// The girl's joints, fitted to her own body (the user, 2026-12-14: paddling, her head didn't lift like the guy's, chin to the
+// Each body's joints, fitted to its own shape (both, 2026-12-14: the guy's upper body sat 10-15 cm above his skeleton's joints,
+// his head swinging up on a long lever paddling; his legs within a few cm). First the girl's (the user, 2026-12-14: paddling, her head didn't lift like the guy's, chin to the
 // deck; then "apply offset for all joints so they behave realistically"). Her body came on the guy's skeleton unchanged, and she's
 // ~0.19 m shorter: her mesh sat 2-10 cm below its joints (the head 10: its joint up inside her head, so bending the neck swung her
 // head on ~5 cm of lever). Each joint goes where her own skinning says it is: the middle of the band of vertices shared between the
@@ -337,7 +338,7 @@ function shapeGirl(m, k = BUTT) {
 window.__shapeGirl = shapeGirl; // (tests)
 function loadBody(which) {
   const b = bodies[which] ||= { body: null, loading: null };
-  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') { shapeGirl(m); fitJoints(m); } const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
+  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') shapeGirl(m); fitJoints(m); const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
   return b;
 }
 window.__bodyColors = bodyColors; // (tests: the paint map, test/jersey.mjs)
