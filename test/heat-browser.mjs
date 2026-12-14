@@ -125,6 +125,19 @@ await evaluate(`document.getElementById('results-watch').click()`);
 await sleep(1000);
 await evaluate(`document.getElementById('replay-badge').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
 check(!!(await waitFor(`!document.getElementById('results').hidden && document.getElementById('replay-badge').hidden`, 3000)), '"✕ Back to results" part way: back to the results');
+// Share or save the best wave from the results (the user, 2026-12-14): Save replay downloads its file; Share video makes the video
+// from it (where the browser can) and Close goes back to the results.
+const seen = (id) => `(() => { const b = document.getElementById('${id}'); return !!b && b.offsetParent !== null; })()`;
+check(!!(await evaluate(seen('results-save'))), 'the results: Save replay for the best wave');
+const canVid = await evaluate(`typeof VideoEncoder === 'function'`);
+if (canVid) {
+  check(!!(await evaluate(seen('results-share'))), 'the results: Share video for the best wave');
+  await evaluate(`window.__video = null; document.getElementById('results-share').click()`);
+  const v = await waitFor(`window.__video && !document.getElementById('video-share').hidden && JSON.stringify({ seconds: window.__video.seconds, title: document.getElementById('video-title').textContent, results: document.getElementById('results').hidden })`, 240000);
+  check(!!v, `Share video from the results: the video is made ${v}`);
+  await evaluate(`document.getElementById('video-close').click()`);
+  check(!!(await waitFor(`!document.getElementById('results').hidden && document.getElementById('video').hidden && window.__dbg?.state === 'results'`, 3000)), '... and Close goes back to the results');
+}
 
 // 2. A two-wave heat.
 await send('Page.navigate', { url: `${base}?play&auto&heat=2w&seed=8&wave=${WAVE}` });

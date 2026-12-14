@@ -619,6 +619,9 @@ function startReplay(rec) {
   resetRider(rider); clearSpray(); barrelStart = startsInBarrelView() ? BARREL_START_S : 0;
   if (want.ridet && WAVE.bar) { for (let i = 0; i < Number(want.ridet) * 120; i++) stepRide(1 / 120); resetRider(rider); }
   player = createPlayer(rec); recording = null;
+  // (the end card's Share / Watch / Save then act on this ride (the user, 2026-12-14): a wave watched from a contest's page, or a
+  // dropped file, ended on a card with no way to share it, or one sharing your own last ride instead)
+  if (!recap && !vid) lastRecording = rec;
   score = 0; rideTime = 0; playT = 0; noticeTimer = 0; secSaid = -Infinity; secAhead = null; lastMove = ''; lastMoveTime = -9; rideLog = createRideLog();
   state = 'play';
   for (const id of ['title', 'over', 'judge', 'results']) $(id).hidden = true;
@@ -762,10 +765,10 @@ async function startRecapVideo() {
   videoPanel('Making the recap video…', { note: `${enc.w}×${enc.h}` });
 }
 
-async function startVideo() {
-  if (vid || !lastRecording || player) return;
-  const back = ['over', 'judge'].find((id) => !$(id).hidden) || 'over';
-  const rec = decodeRecording(encodeRecording(lastRecording));
+async function startVideo(from = lastRecording) {
+  if (vid || !from || player) return;
+  const back = ['over', 'judge', 'results'].find((id) => !$(id).hidden) || 'over';
+  const rec = decodeRecording(encodeRecording(from));
   videoPanel('Making your video…', { note: 'getting the encoder ready' });
   let enc;
   try { enc = await createVideo(canvas); } catch (err) { videoPanel("Couldn't make a video", { note: err.message, cancel: 'Close' }); vid = null; madeVideo = null; $('video').dataset.back = back; return; }
@@ -773,7 +776,7 @@ async function startVideo() {
   vid = { enc, rec, back, ending: false, p: null, total: Math.min(VIDEO.maxSeconds, rec.steps * rec.step) };
   startReplay(rec);
   $('replay-badge').hidden = true;
-  for (const id of ['over', 'judge']) $(id).hidden = true;
+  for (const id of ['over', 'judge', 'results']) $(id).hidden = true;
   videoPanel('Making your video…', { note: `${enc.w}×${enc.h}` });
 }
 // Called each frame while making one, right after the frame is drawn (the canvas is only readable in this task).
@@ -809,6 +812,7 @@ function closeVideo() {
   $('replay-badge').hidden = true;
   $('video').hidden = true;
   const back = $('video').dataset.back || 'over';
+  if (back === 'results' && H && state !== 'play') { replayFrom = null; showResults(); return; } // (a heat's best wave: back to its results, as they were)
   if (state !== 'play') $(back).hidden = false;
 }
 $('video').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -819,8 +823,8 @@ $('video-share').addEventListener('click', async (e) => {
   if (r === 'saved') $('video-note').textContent = 'Saved to your downloads: post it from there';
 });
 $('video-save').addEventListener('click', (e) => { e.stopPropagation(); if (madeVideo) saveVideo(madeVideo.blob, madeVideo.name); });
-function saveReplay() {
-  const r = lastRecording; if (!r) return;
+function saveReplay(r = lastRecording) {
+  if (!r) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([encodeRecording(r)], { type: 'application/json' }));
   a.download = `rys-rad-waves-${r.wave}-${r.seed}-${r.n}-${new Date().toISOString().slice(0, 16).replace(/[:T-]/g, '')}.json`;
@@ -837,7 +841,7 @@ for (const b of document.querySelectorAll('.replay-btns button[data-act]')) { //
   });
 }
 $('results').addEventListener('pointerdown', (e) => { e.preventDefault(); startOrRestart(); });
-$('results-watch').addEventListener('pointerdown', (e) => e.stopPropagation());
+for (const id of ['results-watch', 'results-share', 'results-save']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 // "Keep your scores" (a guest's live heat, task 12): an email turns the guest session into an account, same id, so the
 // results stay theirs. The link lands on the account page to pick a handle.
 for (const ev of ['pointerdown', 'keydown']) $('results-claim').addEventListener(ev, (e) => e.stopPropagation());
@@ -930,8 +934,13 @@ function showResults() {
   $('results-rows').innerHTML = st.map((r) => `<div class="rr${r.surfer.you ? ' you' : ''}"><span class="pl">${open ? '' : r.place}</span><i style="background:${r.surfer.jersey.color}"></i><span class="nm">${r.surfer.name}</span><span class="bt">${r.top.map(f2).join(' + ') || '-'}</span><b>${f2(r.total)}</b></div>`).join('');
   const best = heatYou(H).waves.filter((w) => w.ride).sort((a, b) => b.score - a.score)[0];
   $('results-watch').hidden = !best;
+  // (and share or save it, as from a ride's own end card (the user, 2026-12-14: no way to share the best wave at the end of a
+  // contest's heat or a practice heat): Share video makes it from the replay, Save replay its file)
+  $('results-share').hidden = !best || !canMakeVideo(); $('results-save').hidden = !best;
   $('results-note').textContent = '';
   $('results-watch').onclick = (e) => { e.stopPropagation(); if (best) startReplay(decodeRecording(encodeRecording(best.ride))); };
+  $('results-share').onclick = (e) => { e.stopPropagation(); if (best) startVideo(best.ride); };
+  $('results-save').onclick = (e) => { e.stopPropagation(); if (best) saveReplay(best.ride); };
   for (const id of ['over', 'judge', 'title']) $(id).hidden = true;
   $('results').hidden = false;
   window.__heatResults = st.map((r) => ({ name: r.surfer.name, place: r.place, total: r.total }));

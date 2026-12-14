@@ -72,5 +72,13 @@ await send('Page.navigate', { url: `${base}?replay=test/out/replay-e2e.json` });
 const r2 = await waitFor('window.__replayResult && JSON.stringify(window.__replayResult)', 120000);
 const b = r2 && JSON.parse(r2);
 check(b && b.same && b.steps === rec.steps, `?replay=<file> in a fresh page: ${b ? `${b.steps} steps, ${b.score} / ${b.recorded} points, judged ${b.judged} / ${b.recordedJudged}, drift ${b.drift}` : 'never finished'} (${(text.length / 1024).toFixed(0)} KB)`);
+// ... and its end card can share it or watch it again (the user, 2026-12-14: a wave watched from a contest's page ended with no
+// way to share it): the buttons act on the ride just watched, in a page that has ridden nothing itself.
+const vis = (act) => `(() => { const b = document.querySelector('#over .replay-btns [data-act="${act}"]'); return !!b && b.offsetParent !== null; })()`;
+const canVid = await evaluate(`typeof VideoEncoder === 'function'`);
+check(!!(await evaluate(vis('watch'))) && (!canVid || !!(await evaluate(vis('share')))), `?replay: the end card offers Watch${canVid ? ' and Share video' : ''}`);
+await evaluate(`window.__replayResult = null; document.querySelector('#over [data-act="watch"]').click()`);
+const r3 = await waitFor('window.__replayResult && JSON.stringify(window.__replayResult)', 120000), c3 = r3 && JSON.parse(r3);
+check(c3 && c3.same && c3.steps === rec.steps, `... Watch it again plays that same ride: ${c3 ? `${c3.steps} steps` : 'never finished'}`);
 console.log(fails ? `\n${fails} failed` : '\nreplays match in the browser');
 await done();
