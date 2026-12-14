@@ -27,11 +27,11 @@ export async function createVideo(src, { bitrate = VIDEO.bitrate } = {}) {
   const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
   const ctx = cv.getContext('2d', { alpha: false });
   const logo = await makeLogo(Math.round(0.06 * Math.min(w, h))), pad = Math.round(0.03 * Math.min(w, h));
-  // Where the logo goes (the user, 2026-12-13: top left, Instagram covered it). A tall video: on the left, its bottom 70% of the
+  // Where the logo goes (the user, 2026-12-13: top left, Instagram covered it). A tall video: on the left, its bottom 75% of the (the user, 2026-12-13; was 70%)
   // way down: Instagram's feed shows it cut to 4:5 (the top and bottom ~20% gone on a phone's screen shape) with the name over
   // its top left, and Reels covers the bottom ~25% with the caption and the right edge with buttons; this spot is clear of all
   // of them. A wide one (a computer's): the top left, as before.
-  const logoX = pad, logoY = h > w ? Math.round(0.70 * h) - logo.height : pad;
+  const logoX = pad, logoY = h > w ? Math.round(0.75 * h) - logo.height : pad;
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
   const source = new mb.CanvasSource(cv, { codec: 'avc', bitrate, keyFrameInterval: 2 });
   output.addVideoTrack(source, { frameRate: VIDEO.fps });
