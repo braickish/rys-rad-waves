@@ -43,7 +43,7 @@ const J_LEG = 0.92; // (surfer.js THIGH + SHIN)
 const CLAV_REACH = 0; // (paddling: how far the collarbone turns as the arm reaches forward; 0, the shoulder held still, the user 2026-12-11 (was 25 deg))
 
 export function createBody(model) {
-  const R0 = model.rest, H = (n) => R0[n].head;
+  const R0 = model.pivots || model.rest, H = (n) => R0[n].head; // (the joints it turns about: fitted to the body if they were, main.js fitJoints)
   const n = model.boneNames.length;
   const mats = new Float32Array(n * 16);
   const S = {}; // bone -> { R, t } (x -> R x + t)

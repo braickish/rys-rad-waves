@@ -26,10 +26,11 @@ export function parseSkinnedGLB(buf) {
   const skin = json.skins[0];
   const ibm = read(skin.inverseBindMatrices);
   const boneNames = skin.joints.map((j) => json.nodes[j].name);
+  const parentOf = {}; json.nodes.forEach((nd) => (nd.children || []).forEach((c) => { parentOf[json.nodes[c].name] = nd.name; })); // (each bone's parent, by name)
   const rest = {};
   boneNames.forEach((name, b) => {
     const w = invert(Array.from(ibm.subarray(b * 16, b * 16 + 16))); // rest pose of the bone in the model's space
-    rest[name] = { index: b, head: [w[12], w[13], w[14]], x: [w[0], w[1], w[2]], y: [w[4], w[5], w[6]], z: [w[8], w[9], w[10]] };
+    rest[name] = { index: b, parent: parentOf[name] || null, head: [w[12], w[13], w[14]], x: [w[0], w[1], w[2]], y: [w[4], w[5], w[6]], z: [w[8], w[9], w[10]] };
   });
   let joints = read(at.JOINTS_0);
   const jointFormat = joints instanceof Uint8Array ? 'uint8x4' : 'uint16x4';

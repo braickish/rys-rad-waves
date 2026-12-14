@@ -271,14 +271,38 @@ function hairObjects(b, mats) {
 // out in a smooth round bump (back, a little down and a little wide), in the rest pose before rigging, so every pose
 // carries it; the normals around it are worked out again so the light follows the new shape.
 const BUTT = { depth: 0.022, down: 0.006, wide: 0.006, cx: 0.066, cy: 0.005, rx: 0.052, ry: 0.07 };
-// The girl's neck and head joints (the user, 2026-12-14: paddling, her head didn't lift like the guy's; it sat low, chin to the
-// deck). Her body shares the guy's skeleton, but her head and neck sit ~0.19 m lower on it: its neck and head joints were up
-// inside her head (her head ~5 cm above the neck joint, the guy's ~24), so bending the neck to lift the head swung it on almost
-// no lever. Here they move down to her own neck, the skinning turning about them (body.js: each bone about its rest joint).
-const GIRL_NECK = { neck: 0.48, head: 0.56 }; // (rest height, m: her neck's base, at her shoulders' top, and her skull's)
-function fitGirlNeck(m, k = GIRL_NECK) {
-  m.rest.neck_01.head = [m.rest.neck_01.head[0], k.neck, m.rest.neck_01.head[2]];
-  m.rest.head.head = [m.rest.head.head[0], k.head, m.rest.head.head[2]];
+// The girl's joints, fitted to her own body (the user, 2026-12-14: paddling, her head didn't lift like the guy's, chin to the
+// deck; then "apply offset for all joints so they behave realistically"). Her body came on the guy's skeleton unchanged, and she's
+// ~0.19 m shorter: her mesh sat 2-10 cm below its joints (the head 10: its joint up inside her head, so bending the neck swung her
+// head on ~5 cm of lever). Each joint goes where her own skinning says it is: the middle of the band of vertices shared between the
+// bone and its parent (weighted by the lesser share), where the skin blends from one to the other round the joint (it's at her chin
+// for the head, the base of her neck for the neck, as anatomy has them; ~2-6 cm from the joint on the guy's legs, where his skeleton
+// fits). The pelvis, with no parent band, moves as spine_01 does;
+// a bone without a band of its own (a fingertip) as its parent. Posing only (model.pivots, body.js): m.rest stays the file's, as
+// the outfit's colours are laid out from it (bodyColors).
+function fitJoints(m) {
+  const n = m.boneNames.length, acc = Array.from({ length: n }, () => [0, 0, 0, 0]), byIndex = m.boneNames.map((b) => m.rest[b]);
+  for (let v = 0; v < m.vertexCount; v++) {
+    for (let a = 0; a < 4; a++) {
+      const ja = m.joints[v * 4 + a], wa = m.weights[v * 4 + a], pa = byIndex[ja]?.parent; if (!(wa >= 0.2) || !pa) continue;
+      let wp = 0; for (let b = 0; b < 4; b++) if (m.boneNames[m.joints[v * 4 + b]] === pa) wp += m.weights[v * 4 + b];
+      if (wp < 0.2) continue;
+      const w = Math.min(wa, wp), A = acc[ja];
+      A[0] += w * m.pos[v * 3]; A[1] += w * m.pos[v * 3 + 1]; A[2] += w * m.pos[v * 3 + 2]; A[3] += w;
+    }
+  }
+  const pivots = {}, moved = {};
+  for (let i = 0; i < n; i++) { const A = acc[i]; if (A[3] > 0.5) moved[m.boneNames[i]] = [A[0] / A[3], A[1] / A[3], A[2] / A[3]]; }
+  // (where the band wraps round the body rather than crossing it at the joint, it keeps the skeleton's own place across that way:
+  // the trunk's band is the whole torso, its middle ~6 cm in front of the spine, which runs down the back, so the spine keeps its
+  // depth; a collarbone's band is the top of the shoulder, but it turns from beside the breastbone, so it keeps its place across.
+  // The guy's bands do the same: these are the rig's, not her shape's)
+  for (const b of ['spine_01', 'spine_02', 'spine_03']) if (moved[b]) moved[b][2] = m.rest[b].head[2];
+  for (const b of ['clavicle_l', 'clavicle_r']) if (moved[b]) moved[b][0] = m.rest[b].head[0];
+  if (moved.spine_01) moved.pelvis = m.rest.pelvis.head.map((x, k) => x + moved.spine_01[k] - m.rest.spine_01.head[k]);
+  const shift = (b) => (moved[b] ? moved[b].map((x, k) => x - m.rest[b].head[k]) : m.rest[m.rest[b].parent] ? shift(m.rest[b].parent) : [0, 0, 0]);
+  for (const b of m.boneNames) { const d = shift(b); pivots[b] = { ...m.rest[b], head: m.rest[b].head.map((x, k) => x + d[k]) }; }
+  m.pivots = pivots;
 }
 function shapeGirl(m, k = BUTT) {
   const pv = m.rest.pelvis.head, moved = new Set();
@@ -313,7 +337,7 @@ function shapeGirl(m, k = BUTT) {
 window.__shapeGirl = shapeGirl; // (tests)
 function loadBody(which) {
   const b = bodies[which] ||= { body: null, loading: null };
-  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') { shapeGirl(m); fitGirlNeck(m); } const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
+  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') { shapeGirl(m); fitJoints(m); } const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
   return b;
 }
 window.__bodyColors = bodyColors; // (tests: the paint map, test/jersey.mjs)
