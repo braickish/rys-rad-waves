@@ -537,6 +537,8 @@ export const flatsFlow = () => (WAVE.waveSpeed || 5) * waterFlowK();
 // the edge, so you slow and settle there and the pull brings you back; the user, 2026-12-05: a hard stop at the edge was too
 // harsh, you ran into it at full speed and slid along an invisible line)
 export const FLATS_CUSHION = 0.6;
+// (height on the face, 0 bottom .. 1 top: a board left to itself turns down the fall line in full below the first, none above the second, stepSurf)
+const FALL_LINE_H = [0.15, 0.35];
 export function flatsEdge(xs, top = topOfFace(xs)) {
   const T = TUNE, Pb = surface(xs, T.tBottom), H = surface(xs, top)[1] - Pb[1], want = FLATS_REACH * Math.max(0.3, H);
   const out = (t) => { const P = surface(xs, t); return Math.hypot(P[1] - Pb[1], P[2] - Pb[2]); };
@@ -1809,6 +1811,20 @@ function stepSurf(r, input, dt) {
   const sinBefore = Math.sin(r.phi);
   r.phi = wrap(r.phi + d);
   r.turnRate = dt > 0 ? Math.abs(d) / dt : 0;
+  // The fall line (the user, 2026-12-13: an unsteered drop at Queens sat at the foot of the face pointing ~50 deg toward the beach and
+  // the wave outran it sideways, the board crabbing back along the wave): a board left to itself on a slope swings its nose downhill.
+  // Gravity pulls her (mid-board) down the slope, g sin(slope) x cos(phi) across the board, and the fin at the tail won't let the board
+  // slide sideways, so its line bends that way: a turn of that sideways pull over her speed (rad/s), toward straight down the slope (as
+  // a beginner who doesn't steer goes straight in). Low on the face and on the flats only (FALL_LINE_H), where the board lies flat on the
+  // water: higher up a trimming rider has the rail set and holds her line. Not while you steer, nor in a move.
+  if (!playerD && !r.carveArc && !r.assist && !r.slash && !r.floater && !r.rebound && !r.tube && !r.lipSnap) {
+    const low = 1 - sstep(FALL_LINE_H[0], FALL_LINE_H[1], height);
+    if (low > 0) {
+      const g = 9.81 * Math.sqrt(Math.max(0, 1 - f.n[1] * f.n[1]));
+      const yaw = -g * Math.cos(r.phi) / Math.max(r.speed, 1) * low * dt;
+      r.phi = wrap(r.phi + clampTurn(yaw, Math.abs(wrap(-Math.PI / 2 - r.phi)))); // (as far as straight down the slope, no further)
+    }
+  }
   // A bottom turn drives you: swinging the nose from down the face back up it,
   // low on the wave, turns the drop into speed up the face.
   // Carving near the top of the wave drives you too (a high line is the fast
