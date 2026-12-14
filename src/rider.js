@@ -537,6 +537,8 @@ export const flatsFlow = () => (WAVE.waveSpeed || 5) * waterFlowK();
 // the edge, so you slow and settle there and the pull brings you back; the user, 2026-12-05: a hard stop at the edge was too
 // harsh, you ran into it at full speed and slid along an invisible line)
 export const FLATS_CUSHION = 0.6;
+// (the fin's lever: a board pushed sideways at v m/s turns round to its motion at v / FIN_ARM rad/s, from the fin to the rider's weight)
+export const FIN_ARM = 1.5;
 export function flatsEdge(xs, top = topOfFace(xs)) {
   const T = TUNE, Pb = surface(xs, T.tBottom), H = surface(xs, top)[1] - Pb[1], want = FLATS_REACH * Math.max(0.3, H);
   const out = (t) => { const P = surface(xs, t); return Math.hypot(P[1] - Pb[1], P[2] - Pb[2]); };
@@ -2083,7 +2085,18 @@ function stepSurf(r, input, dt) {
   // of the way out, where the face's own uprush (faceLift) leaves off)
   r.waterIn = faceLift + (r.flatsOut ? flatsFlow() * sstep(0, FLATS_FLOW_IN, r.flatsOut) : 0); // (the water where you are, moving in toward the wave and up the face, m/s: main.js draws the water's flow at it)
   let rise = r.speed * sinp + r.waterIn;
+  // (the fin grips, the user, 2026-12-13: an unsteered drop at Queens sat at the foot of the face pointing out, the water streaming in
+  // holding it there, and was carried along the wave crabwise, sideways to where it pointed. The wave catching up pushes on the tail:
+  // whatever of your way out onto the flats is cancelled, by the water streaming in there or by the edge's cushion, pushes sideways on
+  // the fin, and the board, left to itself, weathervanes round to where you're really going, at that sideways speed over FIN_ARM, as a wave broaches
+  // a board heading straight in. Not the face's own uprush: pointing down against it is how you trim)
+  const outV = Math.max(0, -r.speed * sinp), flatsIn = r.waterIn - faceLift;
   if (rise < 0 && r.flatsOut > FLATS_CUSHION) rise *= 1 - sstep(FLATS_CUSHION, 1, r.flatsOut); // (heading out near the edge: eased off, the cushion)
+  const pushed = Math.min(outV, Math.max(0, flatsIn + Math.max(0, rise - (r.speed * sinp + r.waterIn))));
+  if (pushed > 0 && !(r.turnRate > 0) && !r.carveArc && !r.assist && !r.slash && !r.floater && !r.rebound && !r.tube) { // (a board left to itself: steering, your turn has it)
+    const want = Math.atan2(Math.min(0, rise), r.speed * Math.cos(r.phi)); // (round to along the wave at most: never on up the face)
+    r.phi = wrap(r.phi + clampTurn(wrap(want - r.phi), pushed / FIN_ARM * dt));
+  }
   // In the barrel, heading up the face is slowed (`tubeClimbDamp`, more the deeper you are) so a turn
   // up the wall doesn't suck you up into the roof; dropping down isn't.
   if (r.tube && rise > 0) rise *= 1 - (T.tubeClimbDamp || 0) * (0.65 + 0.35 * r.tubeDamp);
