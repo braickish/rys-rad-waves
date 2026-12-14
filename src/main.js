@@ -12,6 +12,7 @@ import { JERSEYS, parseHeatParam, createHeat, stepHeat, canCatch, addWave, addRi
 import { connectLive } from './live-heat.js';
 import { loadRecap, createRecapPlayer } from './recap-player.js';
 import { perspective, lookAt, mul, invert } from './math.js';
+import { BOARDS } from './mesh.js';
 import { createPose, surferObjects, setBoardStyle, setSurferBody, setSurferStance, currentStanceOf } from './surfer.js';
 import { PALETTE, cleanStyling, stylingKey, cleanBody, cleanStance } from './styling.js';
 import { loadSkinnedGLB } from './glb.js';
@@ -1524,9 +1525,24 @@ function tubeCamOK(q, eye) {
 // The surfer as placed in the world: position, heading and velocity (the rest of the rider is along the wave).
 // (bent with the shoulder's curve, wave.js toWorldP / toWorldV: drawing only)
 let drawN = null; // (the face's normal the board is drawn on, smoothed: frame())
-function worldRider() {
+// The water under the whole board (the user, 2026-12-14: a longboard part in the whitewater, part on the face, twitched, its
+// nose jumping up a few inches and back; a real one settles into the whitewater): a board rests on the water along its length,
+// so it's drawn on the face's mean tilt from tail to nose, not the tilt at its middle alone. As a kink in the surface (where
+// the whitewater meets the face) passes under it, the board tips over it gradually, over the time its length takes to cross:
+// a 9' log slowly, a shortboard quickly. (frameAt at five points along the heading, tail to nose: the heading in the surface's
+// own coordinates from the middle's tangents, Px along the wave and Pt up the face.) Drawing only.
+function boardNormal(xs, t, heading, half) {
+  const f = frameAt(xs, t), A = f.Px, B = f.Pt;
+  const aa = v3.dot(A, A), bb = v3.dot(B, B), ab = v3.dot(A, B), ha = v3.dot(heading, A), hb = v3.dot(heading, B), det = aa * bb - ab * ab;
+  if (!(det > 1e-9)) return f.n;
+  const da = (ha * bb - hb * ab) / det, db = (hb * aa - ha * ab) / det; // (per metre along the heading: along the wave, up the face)
+  let sum = f.n.slice();
+  for (const k of [-1, -0.5, 0.5, 1]) { const m = k * half, g = frameAt(xs + da * m, Math.max(0, t + db * m)).n; sum = v3.add(sum, g); }
+  return v3.norm(sum);
+}
+function worldRider(heading = rider.heading) {
   const x = rider.pos[0];
-  return { ...rider, pos: toWorldP(rider.pos), heading: toWorldV(rider.heading, x), vel: toWorldV(rider.vel, x), wallPt: rider.wallPt && toWorldP(rider.wallPt) };
+  return { ...rider, pos: toWorldP(rider.pos), heading: toWorldV(heading, x), vel: toWorldV(rider.vel, x), wallPt: rider.wallPt && toWorldP(rider.wallPt) };
 }
 // (a point of the drawn surfer, in the world, back into the wave's frame: by the rider, the bend there turned back)
 function toPeelNearRider(w) {
@@ -1785,7 +1801,7 @@ async function main() {
 
     if (state === 'play' || state === 'title') blendDrawn(); else stepFrom = null;
     // Turning direction (for lean and spray).
-    const nRaw = rider.mode === 'surf' ? frameAt(rider.xs, rider.t).n : rider.stepOff?.phase === 'glide' ? rider.stepOff.n : [0, 1, 0];
+    const nRaw = rider.mode === 'surf' ? boardNormal(rider.xs, rider.t, rider.heading, (BOARDS[WAVE.board] || BOARDS.fish).half) : rider.stepOff?.phase === 'glide' ? rider.stepOff.n : [0, 1, 0];
     // (the board drawn on a lightly smoothed face, ~60 ms: the face under it can turn a lot in one frame (a face lip's bulge, the
     // curl's lip), which showed as tiny shakes of the board, the user, 2026-11-30; drawing only)
     drawN = rider.mode === 'surf' && drawN ? v3.norm(v3.add(drawN, v3.mul(v3.sub(nRaw, drawN), 1 - Math.exp(-dt / 0.06)))) : nRaw;
@@ -1821,7 +1837,9 @@ async function main() {
     const noSurfer = params.has('nosurfer');
     const body = noSurfer ? null : wantBody(); // (the skinned body, once loaded; until then, and for a body not built yet, the parts)
     // (until its model has loaded only the board is drawn: the bodies are fetched at start-up, see main())
-    const objs = noSurfer ? [] : surferObjects(pose, worldRider(), {
+    // (the board's heading laid on that mean face: its pitch with it, the way it points along the face as it is)
+    const drawF = rider.mode === 'surf' ? v3.norm(v3.rej(rider.heading, n)) : rider.heading;
+    const objs = noSurfer ? [] : surferObjects(pose, worldRider(drawF), {
       n: toWorldV(n, rider.pos[0]), e2: toWorldV(v3.norm(v3.cross(n, v3.norm(v3.rej([1, 0, 0], n)))), rider.pos[0]), turn: turnSigned * waveDir(), // (turning left along the wave is turning right in the world on a right)
       pump: false,
     }, dt);
