@@ -213,12 +213,16 @@ export const BOARDS = {
   // well-known 6'0" North Shore performance shape, no branding): a little more length and nose than Trestles' 5'11", a touch more
   // rocker through the nose and tail for steep, hollow faces (less than Pipe's 6'6" step-up), a rounded pin tail (between the
   // 5'11"'s squash and the step-up's pin) that holds in the barrel and draws a clean line, a thruster. Plain white.
+  // Its rocker and volume from the shape's published profile (the user, 2026-12-14: it had too much rocker; this one is subtler,
+  // with more volume forward): a medium nose rocker, ~4.6" (11.8 cm), and a medium-high tail, ~2.25" (5.7 cm), both a continuous
+  // curve from a flat middle (u^2 + u^6, fitted to the traced profile within ~0.4 cm); a fuller nose (12.3" a foot back, was 11.1")
+  // and a narrower tail (14.4", was 17.8"), widest ~3" behind the middle (was 11.5"), and thickest a little ahead of the middle.
   perf60: {
     half: 0.914,
-    width: planform(0.2445, 0.6, 0.31, -0.97), // 19 1/4" at its widest, just behind the middle; the tail drawn in to a rounded pin
+    width: planform(0.2445, 0.67, 0.57, -0.97), // 19 1/4" at its widest, ~3" behind the middle; the tail drawn in to a rounded pin
     notch: 0,
-    rocker: (u) => 0.04 * u * u + 0.115 * Math.max(0, u - 0.45) ** 2 / 0.3025 + 0.033 * Math.max(0, -u - 0.42) ** 2 / 0.3364,
-    thick: (u) => 0.031 * (1 - 0.6 * u * u),
+    rocker: (u) => (u > 0 ? 0.0655 * u * u + 0.0525 * u ** 6 : 0.0377 * u * u + 0.0193 * u ** 6),
+    thick: (u) => 0.031 * (1 - 0.6 * (u - 0.1) ** 2),
     noseFrom: 0.72,
     stance: [-0.59, -0.06], // back foot over the fins
     fins: [[-0.66, 0.14, 0.1, 0.12], [-0.66, -0.14, 0.1, 0.12], [-0.82, 0, 0.1, 0.12]], // thruster
