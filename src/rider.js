@@ -459,7 +459,16 @@ export function frameAt(xs, t) {
   // its heading and your speed along the wave pulsed. It had been the beach direction laid onto the surface everywhere, which
   // tilts wherever the wave changes shape along the beach, e.g. coming out of the barrel.)
   const sl = Math.abs(Pt[1]) / Math.max(1e-6, Math.hypot(Pt[1], Pt[2])), kH = sstep(KEEP_HEIGHT[0], KEEP_HEIGHT[1], sl);
-  let e1 = v3.rej(kH > 0 ? v3.add(Px, v3.mul(Pt, -kH * Px[1] / Pt[1])) : Px, n);
+  // (... and where stepSurf keeps your place across the water instead (wZ, the same weights: past the bottom of the face, or the water
+  // flat, FLAT_KEEP), moving along the wave keeps your distance out from it, so e1 is the surface's way along the beach with its drift
+  // toward or away from the beach taken out: what the move really does. Px alone (the user, 2026-12-13: an unsteered drop at Queens
+  // surged left and right at the foot of the face with the board steady) skewed up to 30 deg either way there as the flat foot's
+  // shape changed along the beach, and the board's angle read off it while the move kept your place: your speed along the wave
+  // swung 1.5 <-> 4.2 m/s in a second)
+  const wZ = (1 - kH) * Math.max(sstep(TUNE.tBottom, TUNE.tBottom + 0.3, t), sstep(FLAT_KEEP[1], FLAT_KEEP[0], sl));
+  let along = kH > 0 ? v3.add(Px, v3.mul(Pt, -kH * Px[1] / Pt[1])) : Px;
+  if (wZ > 0 && Math.abs(Pt[2]) > 1e-6) along = v3.add(along, v3.mul(Pt, -wZ * Px[2] / Pt[2]));
+  let e1 = v3.rej(along, n);
   if (Math.hypot(e1[0], e1[1], e1[2]) < 1e-6) e1 = v3.rej([1, 0, 0], n);
   e1 = v3.norm(e1);
   if (e1[0] < 0) e1 = v3.mul(e1, -1);
