@@ -312,13 +312,6 @@
   .l-wave figcaption i { position: absolute; right: 2px; top: 10px; font: 700 11px Rubik, sans-serif; font-style: normal; text-transform: uppercase;
     letter-spacing: .06em; color: #fff; background: var(--pink); border-radius: 10px; padding: 3px 8px; }
   .l-wave figcaption i.free { background: var(--teal); color: var(--ink); }
-  .l-steps { list-style: none; counter-reset: s; padding: 0; margin: 0 0 18px; display: grid; gap: 12px; }
-  .l-steps li { counter-increment: s; position: relative; padding-left: 46px; color: #dbe9f1; line-height: 1.45; }
-  .l-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-    font: 400 16px Bungee, sans-serif; color: var(--ink); background: var(--yellow); }
-  .l-steps b, .l-modes b { display: block; color: #fff; }
-  .l-modes { display: grid; gap: 10px; margin: 0 0 18px; }
-  .l-modes div { background: rgba(255,255,255,.06); border-left: 4px solid var(--teal); border-radius: 8px; padding: 10px 14px; color: #dbe9f1; line-height: 1.45; }
   .l-plans, .l-phone { max-width: 1120px; margin: 0 auto; padding: 72px 24px; text-align: center; border-top: 1px solid rgba(255,255,255,.08); }
   .l-plan-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 24px; text-align: left; }
   .l-plan { background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; }
@@ -471,11 +464,6 @@
     <div class="l-text">
       <h2>Build a Break</h2>
       <p>Lay down reef blocks, shape the beach and set the swell. The game works out how the wave bends, stands up and breaks over your reef, then you drop in and surf it.</p>
-      <ol class="l-steps">
-        <li><b>Shape the reef</b>Peaks, ridges, ledges, pinnacles, sandbars and channels, dragged into place.</li>
-        <li><b>Set the swell</b>Its height, period and direction.</li>
-        <li><b>Surf it</b>Ride your break, save it, and send the link to a friend.</li>
-      </ol>
       <a class="start l-cta" href="builder.html" data-go="go-build">Build a break</a>
     </div>
     <figure class="l-shot"><img src="assets/landing/builder.jpg" alt="The reef builder" width="800" height="450" loading="lazy"></figure>
@@ -485,11 +473,6 @@
     <div class="l-text">
       <h2>Compete</h2>
       <p>Every wave is scored by a panel of judges. Surf live heats with everyone's scores coming in as you go, or an asynchronous open format where each round runs over days.</p>
-      <div class="l-modes">
-        <div><b>Practice</b>A heat against computer surfers, any time.</div>
-        <div><b>Live</b>Host a contest, share the code, and surf your heats at the same time as your friends.</div>
-        <div><b>Open</b>Rounds that run over days: invite people by name or open it to anyone with the link.</div>
-      </div>
       <a class="start l-cta" href="./" data-go="go-compete">Compete</a>
     </div>
     <figure class="l-shot"><img src="assets/landing/compete.jpg" alt="A wave scored in a heat" width="800" height="450" loading="lazy"></figure>
