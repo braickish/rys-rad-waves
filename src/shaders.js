@@ -116,10 +116,13 @@ struct VO {
   @location(5) pp: vec3f, // (the point in the wave's own frame: textures and the like go by it; wpos is bent into the world)
 };
 // The water surface, built from the cross-section table (see mesh.js).
-struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, navy: f32, pipe: f32 };
+struct WaterInfo { cols: u32, nx: u32, rows: u32, setA: u32, sMin: f32, sMax: f32, scale: f32, turquoise: f32, green: f32, blend: f32, setB: u32, ridges: f32, tube: f32, navy: f32, pipe: f32, slate: f32 };
 const PIPE_FLATS = vec3f(0.22, 0.26, 0.29);
 const PIPE_FACE = vec3f(0.12, 0.29, 0.30);
 const PIPE_GLOW = vec3f(0.16, 0.25, 0.27);
+const SLATE_FLATS = vec3f(0.32, 0.47, 0.59);
+const SLATE_FACE = vec3f(0.14, 0.29, 0.39);
+const SLATE_GLOW = vec3f(0.06, 0.16, 0.2);
 @group(0) @binding(1) var<uniform> W: WaterInfo;
 @group(0) @binding(2) var<storage, read> table: array<vec4f>;   // [z, y, foam, thin] per (row, col)
 @group(0) @binding(3) var<storage, read> slices: array<vec4f>;  // per slice: [xs, phase, shape, size], [phase2, blend, lean, faceLip], [bulgeK, bulgeD, ball, curtainFoam], [taper phase, taper shape, taper blend, 0] (mesh.js slicePhases)
@@ -386,6 +389,10 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   // and the Surfline "essence of Pipeline" frames): the flats a grey-blue (~62,78,90), the face a deep teal (~19,48,54 to 35,76,83 in
   // sun) standing darker out of them right up to the lip, not lightening toward it.
   body = mix(body, mix(PIPE_FLATS, PIPE_FACE, smoothstep(0.0, 1.5, i.wpos.y)), W.pipe);
+  // Hazards (W.slate, 2026-12-14, the user: Raglan and Hazards looked identical; from photos of Montana de Oro's Hazard Reef and
+  // Central Coast surf): cold slate-blue water, not Raglan's emerald: the flats a grey-blue (~60,95,125), the face a darker slate
+  // standing out of them (~35,58,78).
+  body = mix(body, mix(SLATE_FLATS, SLATE_FACE, smoothstep(0.0, 1.5, i.wpos.y)), W.slate);
   let diff = max(dot(n, sun), 0.0);
   body *= 0.6 + 0.4 * diff;
   // The fine ripples also darken in their troughs and lighten on their tops, the same whichever way they run (the user, 2026-12-02:
@@ -399,7 +406,7 @@ fn waterGrads(ax: f32, up: f32, t: f32, rk: f32) -> WaterTex {
   let toward = max(dot(-v, sun), 0.0);
   // (Pipe: a soft, pale aqua (~90,150,165 in the photos), only in the thinnest water, the window under the throwing lip: thin^2,
   // not spread up the whole upper face as a bright teal (it drew ~50,191,207 there; the photos have the face a deep teal to the lip))
-  let sss = mix(mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.04, 0.18, 0.22), W.navy), PIPE_GLOW, W.pipe) * mix(thin, thin * thin, W.pipe) * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: a soft teal through the lip, not Queens' turquoise glow)
+  let sss = mix(mix(mix(mix(vec3f(0.10, 0.66, 0.72), vec3f(0.15, 0.46, 0.30), W.green), vec3f(0.04, 0.18, 0.22), W.navy), PIPE_GLOW, W.pipe), SLATE_GLOW, W.slate) * mix(thin, thin * thin, W.pipe) * (0.35 + 1.6 * pow(toward, 2.5)); // (navy: a soft teal through the lip, not Queens' turquoise glow)
   var col = body + sss;
   col = mix(col, refl, fres * (1.0 - thin * 0.5));
   let hv = normalize(sun + v);
