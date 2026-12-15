@@ -312,7 +312,7 @@
   .l-wave figcaption i { position: absolute; right: 2px; top: 10px; font: 700 11px Rubik, sans-serif; font-style: normal; text-transform: uppercase;
     letter-spacing: .06em; color: #fff; background: var(--pink); border-radius: 10px; padding: 3px 8px; }
   .l-wave figcaption i.free { background: var(--teal); color: var(--ink); }
-  .l-plans, .l-phone { max-width: 1120px; margin: 0 auto; padding: 72px 24px; text-align: center; border-top: 1px solid rgba(255,255,255,.08); }
+  .l-plans, .l-ry { max-width: 1120px; margin: 0 auto; padding: 72px 24px; text-align: center; border-top: 1px solid rgba(255,255,255,.08); }
   .l-plan-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 24px; text-align: left; }
   .l-plan { background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; }
   .l-plan > b { font: 400 20px Bungee, sans-serif; }
@@ -322,8 +322,7 @@
   .l-plan ul { margin: 0 0 18px; padding-left: 18px; color: #dbe9f1; line-height: 1.6; flex: 1; }
   .l-plan-go { align-self: flex-start; font: 700 15px Rubik, sans-serif; color: var(--ink); background: var(--teal); border: 2px solid #fff; border-radius: 18px; padding: 8px 16px; text-decoration: none; }
   .l-pro .l-plan-go { background: var(--pink); color: #fff; }
-  .l-phone p { max-width: 640px; margin-left: auto; margin-right: auto; }
-  .l-small { font-size: 14px !important; opacity: .75; }
+  #landing .l-ry p { max-width: 640px; margin-left: auto; margin-right: auto; }
   .l-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; max-width: 1120px; margin: 0 auto;
     padding: 28px 24px calc(28px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,.08); }
   .l-foot-logo { font: 400 20px 'Bungee Shade', Bungee, sans-serif; color: var(--yellow); }
@@ -336,7 +335,7 @@
     .l-waves { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin: 0 -18px; padding: 0 18px 6px; }
     .l-wave { flex: 0 0 78%; scroll-snap-align: start; }
     .l-plan-row { grid-template-columns: 1fr; }
-    .l-plans, .l-phone { padding: 52px 18px; }
+    .l-plans, .l-ry { padding: 52px 18px; }
   }
 </style>
 </head>
@@ -487,10 +486,9 @@
     </div>
   </section>
 
-  <section class="l-phone" id="phone">
-    <h2>Waves in your pocket</h2>
-    <p>Ry's Rad Waves runs right in your browser. On an iPhone, open <b>rysradwaves.com</b> in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>, and it opens full screen like an app. An App Store version is on the way.</p>
-    <p class="l-small">It needs WebGPU: Safari on iOS 26 or macOS 26 and newer, or a recent Chrome or Edge.</p>
+  <section class="l-ry" id="ry">
+    <h2>Who's Ry?</h2>
+    <p>Ryan was an incredible surfer who we lost way too young to mental health struggles. He surfed with style and soul and would want us all to spend more time in the ocean. 10% of revenue goes to supporting mental health awareness and related supports.</p>
   </section>
 
   <footer class="l-foot">
