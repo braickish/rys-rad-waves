@@ -1,0 +1,40 @@
+# The iOS app's over-the-air update (app/README.md): on each push to main that changes the game, zip the same files the
+# website serves and publish them to Supabase (supabase/functions/app-publish). Installed apps pick the bundle up the next
+# time they're reopened. Changes to the app's native shell (app/ios, plugins) still need an App Store build.
+name: App bundle
+on:
+  push:
+    branches: [main]
+    paths: ['*.html', 'src/**', 'css/**', 'assets/**', 'app/bundle.json', 'app/build-web.mjs']
+  workflow_dispatch:
+concurrency:
+  group: app-bundle
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write # (the run's GitHub OIDC token is how app-publish knows it's us: no shared secret)
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Still the newest commit on main
+        id: head
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then echo "main has moved on to $head: its own run publishes"; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Build and publish the bundle
+        if: steps.head.outputs.skip != '1'
+        env:
+          URL: https://lyttzshnxspdugvonjea.supabase.co/functions/v1/app-publish
+        run: |
+          token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=rys-rad-waves-app-publish" | node -p 'JSON.parse(require("fs").readFileSync(0)).value')
+          node app/build-web.mjs
+          (cd app/www && zip -qrX ../bundle.zip .)
+          curl --fail-with-body -sS -X POST "$URL" \
+            -H "authorization: Bearer $token" \
+            -H "x-bundle-version: 1.0.$GITHUB_RUN_NUMBER" \
+            -H "x-bundle-sha: $GITHUB_SHA" \
+            -H "x-min-app: $(node -p "require('./app/bundle.json').minApp")" \
+            -H 'content-type: application/zip' \
+            --data-binary @app/bundle.zip

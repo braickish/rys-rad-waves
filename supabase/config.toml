@@ -466,3 +466,10 @@ verify_jwt = true
 # Open contests step 6: sends the queued reminder emails (the tick asks; it only sends what the database queued).
 [functions.contest-notices]
 verify_jwt = true
+
+# The iOS app's over-the-air updates (app/README.md): the plugin and the GitHub Action carry no Supabase sign-in.
+[functions.app-update]
+verify_jwt = false
+
+[functions.app-publish]
+verify_jwt = false

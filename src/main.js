@@ -23,6 +23,7 @@ import { myBreaks } from './breaks.js';
 import { openPaywall, startPaywall } from './paywall.js';
 import { initLobby, leaveLobby } from './lobby.js';
 import { startPerf } from './perf.js';
+import { appReady } from './native.js';
 
 const params = new URLSearchParams(location.search);
 // Competition judging (?judge; the user, 2026-11-22): every wave scored by a five-judge panel (judging.js), the score sheet
@@ -1578,8 +1579,10 @@ async function main() {
     $('nogpu-detail').textContent = err.message === 'no-webgpu' ? '' : `Error: ${err.message}`;
     $('nogpu').hidden = false;
     $('title').hidden = true;
+    appReady();
     return;
   }
+  appReady(); // (the iOS app: this bundle starts, so keep it; src/native.js)
   // Show GPU errors on screen (useful on phones, where there's no console).
   renderer.device.addEventListener('uncapturederror', (ev) => showError(ev.error.message));
   renderer.device.lost.then((info) => showError(`GPU device lost: ${info.message}`));
