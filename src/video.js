@@ -80,11 +80,10 @@ async function makeLogo(px) {
   g.translate(bw / 2, bh / 2); g.rotate(a); g.translate(-W / 2, -H / 2);
   g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.translate(glow, glow);
-  // (the glow first: the letters thickened by a wide dark stroke (Bungee Shade's letters are thin outlines, their own shapes too
-  // little to glow), blurred by its shadow, twice for a denser middle; the letters themselves drawn over it)
-  g.save(); g.shadowColor = 'rgba(0, 18, 30, 0.85)'; g.shadowBlur = glow; g.lineJoin = 'round';
-  g.strokeStyle = 'rgba(0, 18, 30, 0.45)'; g.fillStyle = 'rgba(0, 18, 30, 0.45)'; g.lineWidth = 0.22 * px;
-  for (let k = 0; k < 2; k++) lines.forEach(([t], i) => { const x = tw / 2 + 0.06 * px, y = lh * (i + 0.5) + 0.06 * px; g.strokeText(t, x, y); g.fillText(t, x, y); });
+  // (the glow first: the letters' own shapes, blurred dark, twice; faint on Bungee Shade's thin outlines, as the user liked it,
+  // 2026-12-15: a wide dark stroke under them (5649266) read as a hard edge; the letters themselves drawn over it)
+  g.save(); g.shadowColor = 'rgba(0, 20, 35, 0.75)'; g.shadowBlur = glow; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
+  for (let k = 0; k < 2; k++) lines.forEach(([t], i) => { g.fillStyle = 'rgba(0, 20, 35, 0.6)'; g.fillText(t, tw / 2 + 0.06 * px, lh * (i + 0.5) + 0.06 * px); });
   g.restore();
   lines.forEach(([t, c], i) => {
     const x = tw / 2, y = lh * (i + 0.5);
