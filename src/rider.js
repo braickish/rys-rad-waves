@@ -22,6 +22,7 @@
 //    Sit in the foam too long and it takes you.
 
 import { withBoard } from './boards.js';
+import { BOARDS } from './mesh.js';
 import { waveById } from './waves/index.js';
 import { SIZE, xiAt, setMix, peakWidth, TAKEOFF_PADDLE, stepRide, stepSections, rideThroughEnd, surface, slice, phaseAt, verticalHits, segmentHit, PEEL_SPEED, WAVE_SPEED, NP, WAVE, setWave, SCALE, controlPoints, crPoint, SHAPE, SHAPES, withShape, RIDE, RIDGE, endCountdown, sectionGrace, sectionRules, breaksAt, holdPeel, tubeAt, waveEnd, faceLipAt, FACE_LIP, barrelEndLeadMax, barrelEnd, waveDir, shapeSet, shapeU } from './wave.js';
 
@@ -1835,7 +1836,12 @@ function stepSurf(r, input, dt) {
   if (!playerD && !r.carveArc && !r.assist && !r.slash && !r.floater && !r.rebound && !r.tube && !r.lipSnap) {
     const low = 1 - sstep(FALL_LINE_H[0], FALL_LINE_H[1], height);
     if (low > 0) {
-      const g = 9.81 * Math.sqrt(Math.max(0, 1 - f.n[1] * f.n[1]));
+      // (the slope the board itself lies on: a longboard sits mostly level with its wave-side rail cut in, taking only its
+      // `faceTilt` share of the face's slope (mesh.js, as drawn: surfer.js), so gravity pulls it round that much less (the user,
+      // 2026-12-14: Queens' log pulled toward the beach at the bottom much harder than the other waves' boards); flat on the
+      // water, the shortboards take all of it)
+      const ft = BOARDS[WAVE.board]?.faceTilt ?? 1;
+      const g = 9.81 * Math.sin(ft * Math.acos(Math.min(1, Math.abs(f.n[1]))));
       const yaw = -g * Math.cos(r.phi) / Math.max(r.speed, 1) * low * dt;
       r.phi = wrap(r.phi + clampTurn(yaw, Math.abs(wrap(-Math.PI / 2 - r.phi)))); // (as far as straight down the slope, no further)
     }
