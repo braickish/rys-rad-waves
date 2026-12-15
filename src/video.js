@@ -73,11 +73,19 @@ async function makeLogo(px) {
   const lines = [["Ry's Rad", '#ffd426'], ['Waves', '#fff']], lh = 0.92 * px, sh = [[0.105, '#00c2c7'], [0.053, '#ff3d8b']];
   const m = Object.assign(document.createElement('canvas').getContext('2d'), { font });
   const tw = Math.max(...lines.map(([t]) => m.measureText(t).width)), th = lh * lines.length;
-  const a = -4 * Math.PI / 180, W = tw + 0.12 * px, H = th + 0.12 * px; // (with the shadows)
+  const glow = 0.35 * px; // (a soft dark glow round the letters, so the white Waves reads over whitewater: the user, 2026-12-15)
+  const a = -4 * Math.PI / 180, W = tw + 0.12 * px + 2 * glow, H = th + 0.12 * px + 2 * glow; // (with the shadows and the glow)
   const bw = Math.ceil(Math.abs(W * Math.cos(a)) + Math.abs(H * Math.sin(a))), bh = Math.ceil(Math.abs(W * Math.sin(a)) + Math.abs(H * Math.cos(a)));
   const cv = Object.assign(document.createElement('canvas'), { width: bw, height: bh }), g = cv.getContext('2d');
   g.translate(bw / 2, bh / 2); g.rotate(a); g.translate(-W / 2, -H / 2);
   g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.translate(glow, glow);
+  // (the glow first: the letters thickened by a wide dark stroke (Bungee Shade's letters are thin outlines, their own shapes too
+  // little to glow), blurred by its shadow, twice for a denser middle; the letters themselves drawn over it)
+  g.save(); g.shadowColor = 'rgba(0, 18, 30, 0.85)'; g.shadowBlur = glow; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(0, 18, 30, 0.45)'; g.fillStyle = 'rgba(0, 18, 30, 0.45)'; g.lineWidth = 0.22 * px;
+  for (let k = 0; k < 2; k++) lines.forEach(([t], i) => { const x = tw / 2 + 0.06 * px, y = lh * (i + 0.5) + 0.06 * px; g.strokeText(t, x, y); g.fillText(t, x, y); });
+  g.restore();
   lines.forEach(([t, c], i) => {
     const x = tw / 2, y = lh * (i + 0.5);
     for (const [o, sc] of sh) { g.fillStyle = sc; g.fillText(t, x + o * px, y + o * px); }
