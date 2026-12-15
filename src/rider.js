@@ -1348,7 +1348,7 @@ function startDrop(r, f) {
   if (r.moveVel) r.vel = r.moveVel.slice(); // (as you were really moving: stepRider)
   { const into = v3.dot(r.vel, f.n); if (into < 0) r.vel = v3.sub(r.vel, v3.mul(f.n, into)); } // (none of it into the water: you leave along it or away)
   r.vel[1] = airCapped(r.vel[1]);
-  r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
+  r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0; r.spinRate = 0;
   r.airAxis = [0, 1, 0]; r.airAlong = Math.cos(r.phi) >= 0 ? 1 : -1;
   r.pos = v3.add(f.P, v3.mul(f.n, 0.02)); // (just off the water, so the first step doesn't meet it again)
   if (r.takeoff && r.time > 1) r.takeoff = false; // (only a drop straight off the takeoff is its free fall)
@@ -2451,7 +2451,7 @@ function stepSurf(r, input, dt) {
       if (WAVE.bar) { let tc = r.t, yc = -1e9; for (let t = 2; t <= r.t; t += 0.02) { const y = surface(r.xs, t)[1]; if (y > yc) { yc = y; tc = t; } } r.t = tc; }
       f = frameAt(r.xs, r.t);
       r.drop = false;
-      r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0;
+      r.mode = 'air'; r.airSpin = 0; r.airTime = 0; r.spinArmed = false; r.overTheBack = false; r.airFlip = 0; r.flipArmed = false; r.flipRate = 0; r.spinRate = 0;
       r.airAxis = [0, 1, 0]; // spins in the air turn about straight up, through your middle, the same way as on the face (the user, 2026-11-30: "like you aren't rotating through center": about the face's normal at the lip, ~30 deg off vertical, the board wobbled nose up and down through a spin)
       r.airAlong = cosp >= 0 ? 1 : -1; // (which way along the line the board settles, before any spin)
       r.pos = f.P;
@@ -2563,7 +2563,7 @@ function stepAir(r, input, dt) {
       const xs = r.pos[0], top = topOfFace(xs), t1 = Math.max(top, g.t + 0.5); let bt = top, bd = Infinity;
       for (let t = top; t <= t1; t += 0.05) { const P = surface(xs, t), d = Math.hypot(P[1] - r.pos[1], P[2] - r.pos[2]); if (d < bd) { bd = d; bt = t; } }
       r.mode = 'surf'; r.xs = xs; r.t = bt; r.phi = g.phi; r.speed = g.speed; r.moveCooldown = g.cool;
-      r.airSpin = 0; r.airFlip = 0; r.flipRate = 0; r.bigAir = false; r.lastY = undefined; r.vy = 0;
+      r.airSpin = 0; r.airFlip = 0; r.flipRate = 0; r.spinRate = 0; r.bigAir = false; r.lastY = undefined; r.vy = 0;
       r.lastTurnInput = r.time; r.lastTurnInputDir = Math.sign(steer);
       syncPose(r, frameAt(r.xs, r.t));
       r.drawOff = v3.sub(was, r.pos); // (drawn easing from where you were onto the lip, surfer.js: no pop)
@@ -2591,12 +2591,18 @@ function stepAir(r, input, dt) {
   }
   return airTouch(r, prev, input, dt);
 }
+const AIR_SPIN_IN = 0.12, AIR_SPIN_OUT = 0.05; // (s: how long a spin takes to wind up, and to settle once you let go)
+const AIR_FLIP_UPRIGHT = 0.7, AIR_FLIP_OVER = 1.1; // (a flip's rate upright and upside down, x airFlipRate: the user, 2026-12-15, "0.7 / 1.1x as current rotation speed is already fast")
 function airTouch(r, prev, input, dt) {
   if (input) {
-  // Spin with a fresh Left/Right press after takeoff.
+  // Spin with a fresh Left/Right press after takeoff. It winds up and settles (the user, 2026-12-15: ease into the rotation): the
+  // rate eases toward 7.5 rad/s over ~AIR_SPIN_IN s once you press, and off over ~AIR_SPIN_OUT s as you let go (it was on and off
+  // at once), quick enough to stop where you put it.
   const steer = clamp(input.turn || 0, -1, 1);
   if (!steer) r.spinArmed = true;
-  const spin = r.spinArmed ? steer * 7.5 * dt : 0;
+  const spinWant = r.spinArmed ? steer * 7.5 : 0, spinTau = Math.abs(spinWant) > Math.abs(r.spinRate || 0) ? AIR_SPIN_IN : AIR_SPIN_OUT;
+  r.spinRate = (r.spinRate || 0) + (spinWant - (r.spinRate || 0)) * (1 - Math.exp(-dt / spinTau));
+  const spin = r.spinRate * dt;
   // Flip end over end with a fresh Up/Down press (the user, 2026-11-30: a backflip off the lip): Down the nose comes up and over
   // backwards (a backflip, + here), Up it goes down and over (a front flip). Up/Down used to spin you like Left/Right. As the
   // keys are on the screen, whichever way the wave breaks (main.js hands tilt over turned by the wave's direction: undone here).
@@ -2604,7 +2610,11 @@ function airTouch(r, prev, input, dt) {
   // only within `airLandFlip` of whole flips.
   const pitch = clamp(-(input.tilt || 0) * waveDir(), -1, 1); // (Down a backflip, Up a front flip: the user, 2026-11-30)
   if (!pitch) r.flipArmed = true;
-  const wantRate = r.flipArmed ? pitch * (TUNE.airFlipRate ?? 5.75) : 0;
+  // (by where you are in the flip, the user, 2026-12-15: slow off the top and into the landing, quickest upside down, as a body
+  // tucks through it: the rate x AIR_FLIP_UPRIGHT upright up to AIR_FLIP_OVER upside down, (1 - cos) between: 0.9x on average,
+  // a whole flip a little slower than it was)
+  const flipShape = AIR_FLIP_UPRIGHT + (AIR_FLIP_OVER - AIR_FLIP_UPRIGHT) * (1 - Math.cos(r.airFlip)) / 2;
+  const wantRate = r.flipArmed ? pitch * (TUNE.airFlipRate ?? 5.75) * flipShape : 0;
   r.flipRate += (wantRate - r.flipRate) * (1 - Math.exp(-dt * 10));
   r.airFlip += r.flipRate * dt;
   // Same direction as the turn on the face (Left/Up = to the surfer's left).

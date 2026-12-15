@@ -41,7 +41,10 @@ check(!!back, `Down held ${hold.toFixed(2)} s: a backflip, landed (${back ? `${b
 if (back) {
   const window = []; for (let h = hold; h <= hold + 0.6; h += 0.02) { const a = air('down', h); if (a.land && !a.wipe && a.land.flips === 1) window.push(h); }
   const w = window.length ? window[window.length - 1] - window[0] + 0.02 : 0;
-  check(w >= 0.1 && w <= 0.4, `a window to let go in of ${w.toFixed(2)} s (a knack, not a gimme)`);
+  // (a flip that only just fits the air (0.7x its rate upright, 2026-12-15) can't over-rotate in it: held to the landing it lands, the
+  // window running out to the touchdown; then it's the start that's the knack, letting go too early, below: half a flip)
+  const toLand = back.land.airTime - 0.05, reaches = window.length && window[window.length - 1] + 0.02 >= toLand;
+  check(w >= 0.1 && (w <= 0.4 || reaches), `a window to let go in of ${w.toFixed(2)} s${reaches ? ', out to the landing: this air is too short to over-rotate' : ' (a knack, not a gimme)'}`);
 }
 const front = air('up', hold);
 check(front.land && !front.wipe && front.land.flips === -1, `Up held the same: a front flip, landed (${front.wipe || `flips ${front.land?.flips}`})`);
