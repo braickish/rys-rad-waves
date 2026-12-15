@@ -73,17 +73,19 @@ async function makeLogo(px) {
   const lines = [["Ry's Rad", '#ffd426'], ['Waves', '#fff']], lh = 0.92 * px, sh = [[0.105, '#00c2c7'], [0.053, '#ff3d8b']];
   const m = Object.assign(document.createElement('canvas').getContext('2d'), { font });
   const tw = Math.max(...lines.map(([t]) => m.measureText(t).width)), th = lh * lines.length;
-  const glow = 0.35 * px; // (a soft dark glow round the letters, so the white Waves reads over whitewater: the user, 2026-12-15)
+  const glow = 0.7 * px; // (room round the letters for a soft gray haze behind them, so the white Waves reads over whitewater: the user, 2026-12-15)
   const a = -4 * Math.PI / 180, W = tw + 0.12 * px + 2 * glow, H = th + 0.12 * px + 2 * glow; // (with the shadows and the glow)
   const bw = Math.ceil(Math.abs(W * Math.cos(a)) + Math.abs(H * Math.sin(a))), bh = Math.ceil(Math.abs(W * Math.sin(a)) + Math.abs(H * Math.cos(a)));
   const cv = Object.assign(document.createElement('canvas'), { width: bw, height: bh }), g = cv.getContext('2d');
   g.translate(bw / 2, bh / 2); g.rotate(a); g.translate(-W / 2, -H / 2);
   g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.translate(glow, glow);
-  // (the glow first: the letters' own shapes, blurred dark, twice; faint on Bungee Shade's thin outlines, as the user liked it,
-  // 2026-12-15: a wide dark stroke under them (5649266) read as a hard edge; the letters themselves drawn over it)
-  g.save(); g.shadowColor = 'rgba(0, 20, 35, 0.75)'; g.shadowBlur = glow; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
-  for (let k = 0; k < 2; k++) lines.forEach(([t], i) => { g.fillStyle = 'rgba(0, 20, 35, 0.6)'; g.fillText(t, tw / 2 + 0.06 * px, lh * (i + 0.5) + 0.06 * px); });
+  // (the haze first: a big, soft gray oval behind the whole logo, fading smoothly to nothing at its edge; the user, 2026-12-15:
+  // "bigger, softer, grayed out ... subtle and smooth", not the dark edges round the letters a glow from them gave)
+  g.save(); g.translate(tw / 2, th / 2); g.scale((tw / 2 + glow) / (th / 2 + glow), 1);
+  const R = th / 2 + glow, haze = g.createRadialGradient(0, 0, 0, 0, 0, R);
+  haze.addColorStop(0, 'rgba(45, 55, 65, 0.5)'); haze.addColorStop(0.5, 'rgba(45, 55, 65, 0.36)'); haze.addColorStop(0.8, 'rgba(45, 55, 65, 0.12)'); haze.addColorStop(1, 'rgba(45, 55, 65, 0)');
+  g.fillStyle = haze; g.beginPath(); g.arc(0, 0, R, 0, 2 * Math.PI); g.fill();
   g.restore();
   lines.forEach(([t, c], i) => {
     const x = tw / 2, y = lh * (i + 0.5);
