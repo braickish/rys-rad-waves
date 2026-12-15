@@ -772,17 +772,26 @@ export function waterFlow() {
 // (?rail, in the barrel: without drive the pocket eases you to RAIL_PACE x the curl, a touch slower, so you fall back deeper;
 // your speed above that is the drive you make: holding your line down through the uprush, dropping, pumping)
 const RAIL_PACE = 0.8; // (was 0.9; the user, 2026-12-09: staying in the barrel too easy)
-// How fast the drawn water streams, x its speed in m/s (main.js flow / flowIn): the same time to cross the face, per face height,
-// as on Raglan (face 2.16 m, wave 5.34 m/s; the user, 2026-12-01: "Raglan feels perfect", Pipe should flow faster). On a taller
-// wave the camera sits further back and the same m/s looks slower: the ratio (H / c) / (Raglan's H / c), eased by a power of 0.58
-// and held to 0.9-1.5 (the user: the full ratio was a bit much; Queens 0.9, Pipe 1.5, Haleiwa between): Queens ~0.90, Raglan 1,
-// Haleiwa ~1.30, Pipe 1.5 (the ratio 0.84 / 1 / 1.57 / 2.02, Pipe at x2.4).
-const FLOW_REF = 2.16 / 5.34;
+// The riding camera's distance, x its own on a wave whose breakers are Raglan's 3.5 m (main.js updateCamera): further out for a
+// bigger wave (sizeK; camK: a built wave's camera as its hand-built one had it, Queens), but never closer than CAM_MIN_K: the surfer
+// doesn't shrink with the wave, and on a small one (Hazards) the frame was all surfer (the user, 2026-12-10: "overly zoomed in").
+// (A pull-back for a fast wave too, by the curl's speed, 2026-12-15, was undone the same day: the user wanted the zoom by size, and
+// the drawn water's extra stream, below, was what made Haleiwa feel too fast.)
+export const CAM_MIN_K = 0.65;
+export const camScale = () => Math.max(CAM_MIN_K, WAVE.camK || WAVE.sizeK || 1);
+// How fast the drawn water streams, x its speed in m/s (main.js flow / flowIn), and the flats' flow the physics carries the board
+// on (flatsFlow): the same time to cross the screen as on Raglan (the user, 2026-12-01: "Raglan feels perfect", Pipe should flow
+// faster). With the camera further back the same m/s looks slower: the camera's distance against Raglan's (camScale /
+// FLOW_REF_CAM), eased by a power of 0.58 and held to 0.9-1.5. It was the wave's face height over its speed against Raglan's, as a
+// stand-in for the camera's distance, but that ran well past it on a wave fast for its size: Haleiwa streamed 1.35x with its
+// camera only 1.16x further back, ~3 m/s of extra water past the surfer, "way too fast" (the user, 2026-12-15). Now Queens ~1.02,
+// Raglan 1, Tunas ~0.99, Hazards ~0.98 (its camera at CAM_MIN_K), Haleiwa ~1.09, Pipe ~1.33 (was 0.98 / 1.06 / 1.11 / 1.23 / 1.35 / 1.38).
+const FLOW_REF_CAM = 0.675; // (Raglan's camScale: its sizeK)
 let flowKRef = null;
 export function waterFlowK() {
-  if (flowKRef && flowKRef.id === WAVE.id && flowKRef.scale === SCALE && flowKRef.ver === SHAPE.ver) return flowKRef.k;
-  const w = formed(waterFlow), c = WAVE.waveSpeed || 5; // (the formed wave's, as waveC)
-  flowKRef = { id: WAVE.id, scale: SCALE, ver: SHAPE.ver, k: clamp(((w.H / c) / FLOW_REF) ** 0.58, 0.9, 1.5) };
+  if (flowKRef && flowKRef.id === WAVE.id && flowKRef.scale === SCALE && flowKRef.ver === SHAPE.ver && flowKRef.g === camScale()) return flowKRef.k;
+  const g = camScale();
+  flowKRef = { id: WAVE.id, scale: SCALE, ver: SHAPE.ver, g, k: clamp((g / FLOW_REF_CAM) ** 0.58, 0.9, 1.5) };
   return flowKRef.k;
 }
 const FLOW_FOOT = 0.12; // (the face's lowest share, by height, over which its uprush fades out and the flats' inflow takes over, stepSurf)
