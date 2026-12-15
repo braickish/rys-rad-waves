@@ -26,12 +26,10 @@ export async function createVideo(src, { bitrate = VIDEO.bitrate } = {}) {
   // (a 2D copy at the video's size: scaled, and still there while the encoder takes its time)
   const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
   const ctx = cv.getContext('2d', { alpha: false });
-  const logo = await makeLogo(Math.round(0.06 * Math.min(w, h))), pad = Math.round(0.03 * Math.min(w, h));
-  // Where the logo goes (the user, 2026-12-13: top left, Instagram covered it). A tall video: on the left, its bottom 75% of the (the user, 2026-12-13; was 70%)
-  // way down: Instagram's feed shows it cut to 4:5 (the top and bottom ~20% gone on a phone's screen shape) with the name over
-  // its top left, and Reels covers the bottom ~25% with the caption and the right edge with buttons; this spot is clear of all
-  // of them. A wide one (a computer's): the top left, as before.
-  const logoX = pad, logoY = h > w ? Math.round(0.75 * h) - logo.height : pad;
+  // The logo: no longer in a corner the whole ride (the user, 2026-12-15: "feels too branded"), only over the outro once the ride's
+  // over (main.js VIDEO_OUTRO), in the middle, faded in and out by capture's `logoAlpha`.
+  const logo = await makeLogo(Math.round(0.11 * Math.min(w, h)));
+  const logoX = Math.round((w - logo.width) / 2), logoY = Math.round((h - logo.height) / 2);
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
   const source = new mb.CanvasSource(cv, { codec: 'avc', bitrate, keyFrameInterval: 2 });
   output.addVideoTrack(source, { frameRate: VIDEO.fps });
@@ -41,8 +39,11 @@ export async function createVideo(src, { bitrate = VIDEO.bitrate } = {}) {
     w, h,
     get frames() { return n; },
     get seconds() { return n / VIDEO.fps; },
-    // (over: a canvas of graphics drawn on top, the recap's: src/recap-overlay.js)
-    capture(over) { ctx.drawImage(src, 0, 0, w, h); if (over) ctx.drawImage(over, 0, 0, w, h); ctx.drawImage(logo, logoX, logoY); const p = source.add(n / VIDEO.fps, 1 / VIDEO.fps); n++; return p; },
+    // (over: a canvas of graphics drawn on top, the recap's: src/recap-overlay.js; logoAlpha: the logo over it, 0-1)
+    capture(over, logoAlpha = 0) {
+      ctx.drawImage(src, 0, 0, w, h); if (over) ctx.drawImage(over, 0, 0, w, h);
+      if (logoAlpha > 0) { ctx.globalAlpha = Math.min(1, logoAlpha); ctx.drawImage(logo, logoX, logoY); ctx.globalAlpha = 1; }
+      const p = source.add(n / VIDEO.fps, 1 / VIDEO.fps); n++; return p; },
     async finish() { await output.finalize(); return new Blob([output.target.buffer], { type: 'video/mp4' }); },
     cancel() { output.cancel().catch(() => {}); },
   };
@@ -65,7 +66,7 @@ export function saveVideo(blob, name) {
 }
 
 // The start screen's logo (index.html .logo: Bungee Shade, "Ry's Rad" yellow over "Waves" white, each with a pink and a teal
-// drop shadow, tilted 4 degrees), drawn once at `px` (font size), for the video's corner (createVideo places it).
+// drop shadow, tilted 4 degrees), drawn once at `px` (font size), for the video's outro (createVideo places it).
 async function makeLogo(px) {
   const font = `${px}px "Bungee Shade", Bungee, sans-serif`;
   try { await document.fonts.load(font, "Ry's Rad Waves"); } catch {}

@@ -666,7 +666,7 @@ function startReplay(rec) {
 // After a replay: did it ride the same as the recording?
 function showReplayEnd(s) {
   if (recap) { player = null; recap.rideEnded(); return; } // (a recap: on to its next wave; a recap's video goes on too)
-  if (vid) { player = null; $('replay-badge').hidden = true; vid.ending = true; return; } // (making a video: this frame is its last, tick finishes it)
+  if (vid) { player = null; $('replay-badge').hidden = true; vid.outro = 0; return; } // (making a video: on to its outro, then tick finishes it)
   const rec = player.rec, e = playerEnd(player, rider), j = rec.result?.judge || { seed: 1, seen: [] };
   const judged = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: j.seed, seen: new Set(j.seen) }).score;
   const was = rec.result || {};
@@ -807,17 +807,24 @@ async function startVideo(from = lastRecording) {
   let enc;
   try { enc = await createVideo(canvas); } catch (err) { videoPanel("Couldn't make a video", { note: err.message, cancel: 'Close' }); vid = null; madeVideo = null; $('video').dataset.back = back; return; }
   if ($('video').hidden) { enc.cancel(); return; } // (closed while it got ready)
-  vid = { enc, rec, back, ending: false, p: null, total: Math.min(VIDEO.maxSeconds, rec.steps * rec.step) };
+  vid = { enc, rec, back, ending: false, p: null, outro: null, total: Math.min(VIDEO.maxSeconds, rec.steps * rec.step) + VIDEO_OUTRO };
   startReplay(rec);
   $('replay-badge').hidden = true;
   for (const id of ['over', 'judge', 'results']) $(id).hidden = true;
   videoPanel('Making your video…', { note: `${enc.w}×${enc.h}` });
 }
+// A ride's video ends on an outro (the user, 2026-12-15: the logo off the ride, "if it works naturally to overlay at the end once
+// surfer wipes out and is gone that is fine (1.5 seconds of time displaying logo eased in and out)"): every ride ends in the wipe
+// (or the end's jump off) once it's played out, the surfer gone under; the sea runs on VIDEO_OUTRO s more, the surfer not drawn,
+// and the logo eases in over VIDEO_LOGO_EASE s in the middle, then out by the last frame.
+const VIDEO_OUTRO = 1.5, VIDEO_LOGO_EASE = 0.45;
+const outroAlpha = (t) => { const f = Math.min(1, Math.max(0, Math.min(t, VIDEO_OUTRO - t) / VIDEO_LOGO_EASE)); return f * f * (3 - 2 * f); };
 // Called each frame while making one, right after the frame is drawn (the canvas is only readable in this task).
 function videoFrame() {
   const v = vid;
-  if (!v.recap && v.enc.seconds >= VIDEO.maxSeconds) v.ending = true; // (a long ride: the video stops here)
-  v.p = v.enc.capture(v.recap ? recap.overlay : null);
+  if (!v.recap && v.outro == null && v.enc.seconds >= VIDEO.maxSeconds) v.ending = true; // (a long ride: the video stops here, mid-ride, no outro)
+  if (v.outro != null && v.outro >= VIDEO_OUTRO - 0.5 / VIDEO.fps) v.ending = true;
+  v.p = v.enc.capture(v.recap ? recap.overlay : null, v.outro != null ? outroAlpha(v.outro + 0.5 / VIDEO.fps) : 0);
   $('video-bar').style.width = `${Math.min(100, Math.round(100 * v.enc.seconds / v.total))}%`;
   if (v.ending) v.p = v.p.then(() => finishVideo(v));
   return v.p.catch((err) => videoFailed(v, err));
@@ -1783,6 +1790,7 @@ async function main() {
         if (JUDGE) showScoreSheet(judge, counted); else { showReefLink(); $('over').hidden = false; }
       }
     }
+    if (vid?.outro != null) { vid.outro += dt; acc += dt; while (acc >= STEP) { stepSea(STEP); acc -= STEP; } } // (a video's outro: the sea runs on)
     if (H && !H.done && !player && state !== 'title' && state !== 'results') {
       if (H.live) H.time = Math.max(0, live ? live.clock() : 0); // (the server's clock)
       for (const e of stepHeat(H, H.live ? 0 : dt)) {
@@ -1833,7 +1841,7 @@ async function main() {
     { const sp = spitNow(); spitLevel *= Math.exp(-dt / 0.8); if (sp && sp.level > spitLevel) { spitLevel = sp.level; spitXs = sp.xs; } }
 
     // (?nosurfer: the wave alone, no surfer, board or their spray; for photos of the break, the user, 2026-12-13: Instagram)
-    const noSurfer = params.has('nosurfer');
+    const noSurfer = params.has('nosurfer') || vid?.outro != null; // (and a video's outro: the ride's over, the surfer gone)
     const body = noSurfer ? null : wantBody(); // (the skinned body, once loaded; until then, and for a body not built yet, the parts)
     // (until its model has loaded only the board is drawn: the bodies are fetched at start-up, see main())
     // (the board's heading laid on that mean face: its pitch with it, the way it points along the face as it is)

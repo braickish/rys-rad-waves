@@ -68,8 +68,8 @@ if (!v) { console.log(await evaluate(`document.getElementById('video').innerText
 const took = (Date.now() - t0) / 1000;
 const cw = await evaluate(`[document.getElementById('gfx').width, document.getElementById('gfx').height]`);
 check(v.share && /ready/.test(v.title), `made in ${took.toFixed(1)} s (${(secs / took).toFixed(1)}x real time): "${v.title}", ${v.w}x${v.h}, ${v.frames} frames, ${(v.size / 1e6).toFixed(2)} MB`);
-const want = Math.min(90, secs) * 30;
-check(Math.abs(v.frames - want) <= 2, `${v.frames} frames for a ${secs.toFixed(2)} s ride at 30 fps (want ~${want.toFixed(0)})`);
+const want = (secs < 90 ? secs + 1.5 : 90) * 30; // (+ the 1.5 s outro with the logo, main.js VIDEO_OUTRO, after a ride that ended)
+check(Math.abs(v.frames - want) <= 2, `${v.frames} frames for a ${secs.toFixed(2)} s ride + its 1.5 s outro at 30 fps (want ~${want.toFixed(0)})`);
 check(v.w % 2 === 0 && v.h % 2 === 0 && Math.abs(v.w / v.h - cw[0] / cw[1]) < 0.01, `${v.w}x${v.h}: even, the canvas's shape (${cw[0]}x${cw[1]})`);
 
 // 3. Plays in a <video>.
@@ -81,7 +81,7 @@ const p = JSON.parse(await evaluate(`(async () => {
   const d = g.getImageData(0, 0, 64, 64).data; let m = 0, sd = 0; for (let i = 0; i < d.length; i += 4) m += d[i] + d[i + 1] + d[i + 2]; m /= d.length / 4 * 3;
   for (let i = 0; i < d.length; i += 4) sd += ((d[i] + d[i + 1] + d[i + 2]) / 3 - m) ** 2; sd = Math.sqrt(sd / (d.length / 4));
   const shots = [];
-  for (const f of [0.1, 0.5, 0.9]) { el.currentTime = el.duration * f; await new Promise((r) => { el.onseeked = r; }); const k = document.createElement('canvas'); k.width = 640; k.height = Math.round(640 * el.videoHeight / el.videoWidth); k.getContext('2d').drawImage(el, 0, 0, k.width, k.height); shots.push(k.toDataURL('image/png').split(',')[1]); }
+  for (const f of [0.1, 0.5, 0.9, 1 - 0.75 * 30 / Math.max(1, Math.round(el.duration * 30))]) { el.currentTime = el.duration * f; await new Promise((r) => { el.onseeked = r; }); const k = document.createElement('canvas'); k.width = 640; k.height = Math.round(640 * el.videoHeight / el.videoWidth); k.getContext('2d').drawImage(el, 0, 0, k.width, k.height); shots.push(k.toDataURL('image/png').split(',')[1]); }
   const b64 = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(window.__video.blob); });
   return JSON.stringify({ dur: el.duration, w: el.videoWidth, h: el.videoHeight, mean: m, sd, b64, shots });
 })()`) || 'null');
