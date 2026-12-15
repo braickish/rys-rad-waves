@@ -85,7 +85,7 @@ export function withBoard(wave, board) {
   if (board === 'longboard') Object.assign(d, LONGBOARD_PROPS, { tune: { ...wave.tune, ...longboardTune(wave.peelSpeed) } });
   else if (own === 'longboard') Object.assign(d, SHORTBOARD_PROPS, { board: MESH[board], tune: wave.shortTune || wave.tune, boardScale: scaleBy(board, 'fish') });
   else {
-    // (a wave whose own board's character is itself factors on a fish's tuning (performanceBoard): the chosen board's over those)
+    // (a wave whose own board's character is itself factors on its tuning (boardScale): the chosen board's over those)
     const sc = scaleBy(board, own), base = wave.boardScale || {};
     for (const k of Object.keys(sc)) sc[k] *= base[k] ?? 1;
     Object.assign(d, { board: MESH[board], boardScale: sc });
@@ -93,9 +93,10 @@ export function withBoard(wave, board) {
   d.boardChosen = board;
   return d;
 }
-// A wave tuned on the fish (a built wave's Raglan+ tuning) ridden on a performance board as its own (Haleiwa, Tunas: the 6'0",
-// mesh.js perf60; the user, 2026-12-11): the performance board's factors over its tuning, as if chosen (rider.js useWave), and the
-// fish chosen in free surf takes them back off (withBoard).
+// A wave ridden on a performance board as its own (Haleiwa, Tunas: the 6'0", mesh.js perf60; the user, 2026-12-11), ridden as
+// tuned, as Pipe rides its step-up: its own board is the wave itself, the other boards relative to it (withBoard). (It had the
+// performance board's factors over its tuning, turn radii x0.85, top turn rate x1.12, glide bleed x1.1: the user, 2026-12-15,
+// "the board does feel so twitchy and fast on Haleiwa (way more so than Pipe)", ~130 deg/s held against Pipe's ~106; taken off.)
 export function performanceBoard(wave, mesh = 'perf60') {
-  return Object.assign(wave, { board: mesh, boardScale: scaleBy('performance', 'fish') });
+  return Object.assign(wave, { board: mesh });
 }
