@@ -1,0 +1,13 @@
+{
+  "appId": "com.braickish.rysradwaves",
+  "appName": "Ry's Rad Waves",
+  "webDir": "www",
+  "backgroundColor": "#0b2a3a",
+  "server": { "hostname": "app.rysradwaves.com", "iosScheme": "capacitor" },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "backgroundColor": "#0b2a3a"
+  }
+}
