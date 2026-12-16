@@ -8,6 +8,8 @@
 	<string>Save your ride videos to Photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Save your ride videos to Photos.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDisplayName</key>
         <string>Ry's Rad Waves</string>
 	<key>CFBundleExecutable</key>

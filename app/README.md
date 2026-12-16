@@ -69,6 +69,24 @@ Store's prices and buy with Apple's sheet, and offer Restore purchases. On the w
 5. Users and Access > Sandbox > Test Accounts: a sandbox Apple ID, to buy with on your iPhone (Settings > Developer >
    Sandbox Apple Account) without paying.
 
+## Privacy and export
+
+- `App/PrivacyInfo.xcprivacy`: what the app collects, as privacy.html says (email, name, user ID, purchases, contest
+  waves and replays, saved breaks), all linked to the account, for the game itself; no tracking. App Store Connect's App
+  Privacy answers should say the same. Keep the three in step.
+- `ITSAppUsesNonExemptEncryption` is false in Info.plist (HTTPS only), so uploads skip the export-compliance question.
+- Ride videos and replays leave the app through Photos and the share sheet (src/native.js), never a download link.
+
+## Uploading a build
+
+Raise `CURRENT_PROJECT_VERSION` (the build number) for each upload, then from `ios/App`:
+`xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath <dir>/App.xcarchive archive DEVELOPMENT_TEAM=4997P4A979 -allowProvisioningUpdates`
+and `xcodebuild -exportArchive -archivePath <dir>/App.xcarchive -exportOptionsPlist <ExportOptions.plist> -exportPath <dir> -allowProvisioningUpdates`
+with ExportOptions `method` app-store-connect, `destination` upload, `teamID` 4997P4A979. It needs Xcode signed in to the
+developer Apple ID (Xcode > Settings > Accounts).
+
 ## Still to do
 
-Icon and launch screen, the App Store listing, TestFlight.
+The App Store listing (description, keywords, category Games > Sports, age rating, support URL, App Privacy answers),
+screenshots for the 6.9" iPhone and 13" iPad, a review account and review notes, then submit with the three in-app
+purchases attached.
