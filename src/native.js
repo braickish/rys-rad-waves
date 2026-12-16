@@ -46,3 +46,38 @@ export function resumeIfUpdated() {
   location.replace(to);
   return true;
 }
+
+// Ride videos in the app (the user, 2026-12-16: Save video did nothing on the iPhone). The web view can't download a file,
+// so the video is written to the app's cache (Filesystem, in base64 pieces, a phone's memory permitting) and then Save
+// puts it in Photos (@capacitor-community/media, add-only access) and Share opens the share sheet with it (@capacitor/share).
+// An app built before these plugins: has() is false and src/video.js goes on as on the website.
+const has = (name) => inApp && !!cap.isPluginAvailable?.(name);
+export const nativeVideo = { save: () => has('Filesystem') && has('Media'), share: () => has('Filesystem') && has('Share') };
+function b64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function videoFile(blob, name) {
+  const fs = cap.Plugins.Filesystem, path = `videos/${name}`;
+  try { await fs.rmdir({ path: 'videos', directory: 'CACHE', recursive: true }); } catch {} // (the last one's: a share sheet may have used it until now)
+  const bytes = new Uint8Array(await blob.arrayBuffer()), piece = 3 * 512 * 1024; // (a multiple of 3: each piece's base64 stands alone)
+  for (let i = 0; i < bytes.length; i += piece) {
+    const data = b64(bytes.subarray(i, i + piece));
+    if (i === 0) await fs.writeFile({ path, data, directory: 'CACHE', recursive: true });
+    else await fs.appendFile({ path, data, directory: 'CACHE' });
+  }
+  return (await fs.getUri({ path, directory: 'CACHE' })).uri;
+}
+// 'saved' (in Photos) | throws (no access, or it failed: the caller says so)
+export async function saveVideoToPhotos(blob, name) {
+  const uri = await videoFile(blob, name);
+  await cap.Plugins.Media.saveVideo({ path: uri });
+  return 'saved';
+}
+// 'shared' | 'cancelled'
+export async function shareVideoFile(blob, name, title) {
+  const uri = await videoFile(blob, name);
+  try { await cap.Plugins.Share.share({ title, files: [uri] }); return 'shared'; }
+  catch (e) { if (/cancel/i.test(e?.message || '')) return 'cancelled'; throw e; }
+}

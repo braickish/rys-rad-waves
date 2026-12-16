@@ -881,10 +881,15 @@ $('video').addEventListener('pointerdown', (e) => e.stopPropagation());
 $('video-close').addEventListener('click', (e) => { e.stopPropagation(); closeVideo(); });
 $('video-share').addEventListener('click', async (e) => {
   e.stopPropagation(); if (!madeVideo) return;
-  const r = await shareVideo(madeVideo.blob, madeVideo.name, madeVideo.title);
+  const r = await shareVideo(madeVideo.blob, madeVideo.name, madeVideo.title).catch((err) => { $('video-note').textContent = `Couldn't share it: ${err?.message || err}`; });
   if (r === 'saved') $('video-note').textContent = 'Saved to your downloads: post it from there';
 });
-$('video-save').addEventListener('click', (e) => { e.stopPropagation(); if (madeVideo) saveVideo(madeVideo.blob, madeVideo.name); });
+$('video-save').addEventListener('click', async (e) => {
+  e.stopPropagation(); if (!madeVideo) return;
+  const note = $('video-note');
+  try { if ((await saveVideo(madeVideo.blob, madeVideo.name)) === 'photos') note.textContent = 'Saved to Photos ✓'; }
+  catch (err) { note.textContent = /denied|access|permission|authoriz/i.test(err?.message || '') ? "Couldn't save: allow Ry's Rad Waves to add to Photos in Settings" : `Couldn't save it: ${err?.message || err}`; }
+});
 function saveReplay(r = lastRecording) {
   if (!r) return;
   const a = document.createElement('a');

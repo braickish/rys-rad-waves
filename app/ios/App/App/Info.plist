@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your ride videos to Photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Save your ride videos to Photos.</string>
 	<key>CFBundleDisplayName</key>
         <string>Ry's Rad Waves</string>
 	<key>CFBundleExecutable</key>
