@@ -22,6 +22,7 @@ import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, con
   heatSeconds, RIDE_GRACE_S, timeLeft, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
 import { sendMagicLink } from './account.js';
 import { codeForm } from './code-entry.js';
+import { updateNow } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (id, text) => { const e = $(id); e.textContent = text || ''; e.hidden = !text; };
@@ -55,7 +56,7 @@ export function initLobby(showStep, { inHeat: heat = false, joinStep: js } = {})
   $('lobby-cancel').addEventListener('click', () => { if (confirm('Cancel this contest for everyone?')) act(() => cancelContest(L.id)); });
   $('lobby-share').addEventListener('click', share);
   const q = new URLSearchParams(location.search);
-  if (q.get('contest') && !inHeat) openLobby(q.get('contest').toUpperCase());
+  if (q.get('contest') && !inHeat) updateNow().then(() => openLobby(q.get('contest').toUpperCase())); // (the iOS app: on today's game before the heat; src/native.js)
   else if (q.get('host')) openHost(q.get('host'));
 }
 

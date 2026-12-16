@@ -15,11 +15,16 @@
   },
   "plugins": {
     "CapacitorUpdater": {
-      "autoUpdate": true,
+      "autoUpdate": "onLaunch",
       "updateUrl": "https://lyttzshnxspdugvonjea.supabase.co/functions/v1/app-update",
       "statsUrl": "",
       "channelUrl": "",
-      "appReadyTimeout": 20000
+      "appReadyTimeout": 20000,
+      "autoSplashscreen": true
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#0b2a3a"
     }
   },
   "experimental": {

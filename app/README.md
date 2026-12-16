@@ -26,8 +26,11 @@ The [Capgo updater](https://github.com/Cap-go/capacitor-updater) plugin, served 
   which zips what `build-web.mjs` copies and posts it to the `app-publish` Edge Function, as bundle `1.0.<run number>`.
   The function checks the run's GitHub OIDC token (this repo, main, that commit), so there's no shared secret. Bundles
   go in the public Storage bucket `app-bundles`, newest first in `ios/latest.json` (the last 20 are kept).
-- The app asks `app-update` at launch and when it comes back to the front. It downloads a newer bundle in the background
-  and switches to it the next time it goes to the background and back.
+- The app asks `app-update` at launch and when it comes back to the front. On a cold start it applies a newer bundle
+  at once, behind the splash screen (`autoUpdate: "onLaunch"`, `@capacitor/splash-screen`); otherwise it downloads it in
+  the background and switches the next time it goes to the background and back.
+- Contests: opening a contest lobby, and starting a heat, first switch an app on an older bundle to the newest one
+  (`updateNow` in `src/native.js`), then come back to the same address, so everyone surfs the same physics.
 - The game calls `notifyAppReady` once it has started (`src/native.js`, from `main()`). A bundle that doesn't get there
   within 20 s is rolled back to the last one that did.
 - `bundle.json`'s `minApp` is the oldest App Store version of the app the game's bundles need. Raise it (to the new
@@ -38,5 +41,5 @@ The [Capgo updater](https://github.com/Cap-go/capacitor-updater) plugin, served 
 
 ## Still to do
 
-Sign-in by emailed code, a minimum-version gate for contests, in-app purchase, icon and
+In-app purchase, icon and
 launch screen, the App Store listing.

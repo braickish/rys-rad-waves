@@ -2,6 +2,8 @@
 // handed to the game the way the builder's DROP IN does (?wave=built&play#built=...). Every other link starts the game at
 // once (supabase-js is only loaded here for a break link). `&pick` (Free surf's list of your breaks) loads it without
 // dropping in.
+import { resumeIfUpdated, updateNow } from './native.js';
+if (resumeIfUpdated()) await new Promise(() => {}); // (the iOS app, back from updating before a heat: to where it was)
 const q = new URLSearchParams(location.search), id = q.get('break');
 let note = null;
 if (id && !/built=/.test(location.hash)) {
@@ -23,6 +25,11 @@ if (id && !/built=/.test(location.hash)) {
 // gives back the start you already made), the clock runs from your own start, and nobody else is on your board.
 const code = q.get('contest');
 if (code && (q.has('go') || q.has('heat'))) {
+  await updateNow((t) => { // (the iOS app on an older game: update first, so the heat runs today's physics)
+    const el = Object.assign(document.createElement('div'), { textContent: t });
+    el.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;z-index:99;background:#0b2a3acc;color:#fff;font:700 20px Rubik,sans-serif';
+    document.body.append(el);
+  });
   q.delete('go');
   let hash = location.hash, live = false;
   try {
