@@ -25,7 +25,7 @@ import { myBreaks } from './breaks.js';
 import { openPaywall, startPaywall } from './paywall.js';
 import { initLobby, leaveLobby } from './lobby.js';
 import { startPerf } from './perf.js';
-import { appReady } from './native.js';
+import { appReady, inApp, canShareFiles, shareFile } from './native.js';
 import { startStore } from './store.js';
 
 const params = new URLSearchParams(location.search);
@@ -890,11 +890,22 @@ $('video-save').addEventListener('click', async (e) => {
   try { if ((await saveVideo(madeVideo.blob, madeVideo.name)) === 'photos') note.textContent = 'Saved to Photos ✓'; }
   catch (err) { note.textContent = /denied|access|permission|authoriz/i.test(err?.message || '') ? "Couldn't save: allow Ry's Rad Waves to add to Photos in Settings" : `Couldn't save it: ${err?.message || err}`; }
 });
-function saveReplay(r = lastRecording) {
+// Save replay: the ride's .json. A download on the website; in the iOS app, where a web view can't download, the share sheet
+// with the file (Save to Files, AirDrop...: src/native.js), or on an app built before that, the web view's own share sheet.
+async function saveReplay(r = lastRecording) {
   if (!r) return;
+  const blob = new Blob([encodeRecording(r)], { type: 'application/json' });
+  const name = `rys-rad-waves-${r.wave}-${r.seed}-${r.n}-${new Date().toISOString().slice(0, 16).replace(/[:T-]/g, '')}.json`;
+  if (inApp) {
+    const title = `My ride at ${WAVE.name} · Ry's Rad Waves (replay)`;
+    try {
+      if (canShareFiles()) { await shareFile(blob, name, title); return; }
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
+    } catch (err) { if (!/cancel|abort/i.test(`${err?.name} ${err?.message}`)) console.warn('save replay', err); return; }
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([encodeRecording(r)], { type: 'application/json' }));
-  a.download = `rys-rad-waves-${r.wave}-${r.seed}-${r.n}-${new Date().toISOString().slice(0, 16).replace(/[:T-]/g, '')}.json`;
+  a.href = URL.createObjectURL(blob); a.download = name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 for (const b of document.querySelectorAll('.replay-btns button[data-act]')) { // (the end card's and the sheet's; the results card's has its own)

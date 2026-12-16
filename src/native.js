@@ -47,20 +47,22 @@ export function resumeIfUpdated() {
   return true;
 }
 
-// Ride videos in the app (the user, 2026-12-16: Save video did nothing on the iPhone). The web view can't download a file,
-// so the video is written to the app's cache (Filesystem, in base64 pieces, a phone's memory permitting) and then Save
-// puts it in Photos (@capacitor-community/media, add-only access) and Share opens the share sheet with it (@capacitor/share).
-// An app built before these plugins: has() is false and src/video.js goes on as on the website.
+// Files out of the app (the user, 2026-12-16: Save video did nothing on the iPhone; "have it open share sheet so they all work
+// on ios"). The web view can't download a file, so it's written to the app's cache (Filesystem, in base64 pieces, a phone's
+// memory permitting) and then a video's Save puts it in Photos (@capacitor-community/media, add-only access) and everything
+// else (a video's Share, Save replay's .json) opens the share sheet with it (@capacitor/share: Save to Files, AirDrop, Mail...).
+// An app built before these plugins: has() is false and the callers go on as on the website.
 const has = (name) => inApp && !!cap.isPluginAvailable?.(name);
 export const nativeVideo = { save: () => has('Filesystem') && has('Media'), share: () => has('Filesystem') && has('Share') };
+export const canShareFiles = nativeVideo.share;
 function b64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
-async function videoFile(blob, name) {
-  const fs = cap.Plugins.Filesystem, path = `videos/${name}`;
-  try { await fs.rmdir({ path: 'videos', directory: 'CACHE', recursive: true }); } catch {} // (the last one's: a share sheet may have used it until now)
+async function cacheFile(blob, name) {
+  const fs = cap.Plugins.Filesystem, path = `out/${name}`;
+  try { await fs.rmdir({ path: 'out', directory: 'CACHE', recursive: true }); } catch {} // (the last one's: a share sheet may have used it until now)
   const bytes = new Uint8Array(await blob.arrayBuffer()), piece = 3 * 512 * 1024; // (a multiple of 3: each piece's base64 stands alone)
   for (let i = 0; i < bytes.length; i += piece) {
     const data = b64(bytes.subarray(i, i + piece));
@@ -71,13 +73,13 @@ async function videoFile(blob, name) {
 }
 // 'saved' (in Photos) | throws (no access, or it failed: the caller says so)
 export async function saveVideoToPhotos(blob, name) {
-  const uri = await videoFile(blob, name);
+  const uri = await cacheFile(blob, name);
   await cap.Plugins.Media.saveVideo({ path: uri });
   return 'saved';
 }
 // 'shared' | 'cancelled'
-export async function shareVideoFile(blob, name, title) {
-  const uri = await videoFile(blob, name);
+export async function shareFile(blob, name, title) {
+  const uri = await cacheFile(blob, name);
   try { await cap.Plugins.Share.share({ title, files: [uri] }); return 'shared'; }
   catch (e) { if (/cancel/i.test(e?.message || '')) return 'cancelled'; throw e; }
 }

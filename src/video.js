@@ -4,7 +4,7 @@
 // share sheet (Instagram, TikTok, YouTube ...) or downloaded. Nothing goes through a server.
 // Mediabunny (one self-contained module, ~720 KB) is fetched only when you make a video.
 
-import { nativeVideo, saveVideoToPhotos, shareVideoFile } from './native.js';
+import { inApp, nativeVideo, saveVideoToPhotos, shareFile } from './native.js';
 
 const MEDIABUNNY = 'https://cdn.jsdelivr.net/npm/mediabunny@1.65.0/dist/bundles/mediabunny.min.mjs';
 export const VIDEO = {
@@ -54,7 +54,7 @@ export async function createVideo(src, { bitrate = VIDEO.bitrate } = {}) {
 // Hand the video to the share sheet where the browser can share files (phones), else download it. Must run from a tap.
 // In the iOS app: the native share sheet with the file (src/native.js), the web view's own can't be counted on.
 export async function shareVideo(blob, name, title) {
-  if (nativeVideo.share()) return shareVideoFile(blob, name, title);
+  if (nativeVideo.share()) return shareFile(blob, name, title);
   const file = new File([blob], name, { type: 'video/mp4' });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancelled'; }
@@ -65,6 +65,11 @@ export async function shareVideo(blob, name, title) {
 // Save it: a download on the website; in the iOS app, where a web view can't download, into Photos ('photos').
 export async function saveVideo(blob, name) {
   if (nativeVideo.save()) return saveVideoToPhotos(blob, name).then(() => 'photos');
+  if (inApp) { // (an app built before the Photos plugin: the share sheet, where Save Video is; never a download, it does nothing there)
+    if (nativeVideo.share()) return shareFile(blob, name, name);
+    const file = new File([blob], name, { type: 'video/mp4' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return 'shared'; } catch { return 'cancelled'; } }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
