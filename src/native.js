@@ -4,6 +4,13 @@
 const cap = window.Capacitor;
 export const inApp = !!cap?.isNativePlatform?.();
 
+// iOS zooms in on a typing field or menu under 16px when it's tapped, and in the app nothing zooms back out: no zoom.
+// (The website keeps pinch zoom.)
+if (inApp) {
+  const vp = document.querySelector('meta[name=viewport]');
+  if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1';
+}
+
 // Once the game has started (or found it can't draw here, which an older bundle wouldn't fix either).
 export function appReady() {
   if (!inApp) return;

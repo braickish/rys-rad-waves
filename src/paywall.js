@@ -48,7 +48,7 @@ const CSS = `
 .pw .pw-offer:not(.pw-main) .pw-buy, .pw .pw-buy.pw-alt { background: rgba(255,255,255,.08); color: #eaf6fa; border-color: var(--pw-line); }
 .pw button:disabled { opacity: .55; cursor: default; }
 .pw form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pw form input { flex: 1 1 200px; font: 500 15px Rubik, sans-serif; color: var(--pw-ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 9px 12px; min-width: 0; }
+.pw form input { flex: 1 1 200px; font: 500 16px Rubik, sans-serif; color: var(--pw-ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 9px 12px; min-width: 0; }
 .pw form button { font: 700 14px Rubik, sans-serif; color: var(--pw-ink); background: #ffd426; border: 2px solid #fff; border-radius: 20px; padding: 9px 16px; cursor: pointer; }
 .pw .pw-ask { font-weight: 700; margin: 16px 0 0; }
 .pw .pw-msg { margin: 12px 0 0; font-weight: 700; color: #ff9a9a; }

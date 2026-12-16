@@ -40,6 +40,7 @@
     --pink: #ff3d8b; --yellow: #ffd426; --teal: #00c2c7; --ink: #0b1a24;
   }
   * { box-sizing: border-box; }
+  html:not(.landing) { overscroll-behavior: none; } /* (the app scrolls pages like Safari: the game itself never moves) */
   html, body { margin: 0; height: 100%; overflow: hidden; background: #b3d6eb; font-family: Rubik, system-ui, sans-serif; color: #fff; }
   /* (a game, not a page: a swipe to turn that started on or crossed the HUD's words selected them like text, the user,
      2026-12-05; no long-press callout or grey tap flash either. Typing fields stay selectable.) */
@@ -194,7 +195,7 @@
   .join-form button { font: 400 16px Bungee, sans-serif; color: var(--ink); background: var(--yellow); border: 3px solid #fff; border-radius: 24px; padding: 8px 18px; cursor: pointer; }
   .cform { display: grid; gap: 6px; max-width: 320px; margin: 0 auto; text-align: left; }
   .cform label { font: 700 13px Rubik, sans-serif; margin-top: 6px; text-shadow: 0 1px 0 rgba(0,0,0,.4); }
-  .cform select, .cform input[type=text], .cform #host-name { font: 500 15px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 10px; }
+  .cform select, .cform input[type=text], .cform #host-name { font: 500 16px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 10px; }
   .cform .check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
   .cform .start { justify-self: center; margin-top: 12px; }
   .lobby { max-width: 360px; margin: 0 auto; display: grid; gap: 10px; justify-items: center; }
@@ -245,7 +246,7 @@
   .account [hidden] { display: none !important; }
   .acct-link { font: 700 13px Rubik, sans-serif; color: #fff; background: none; border: 0; padding: 4px 6px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-shadow: inherit; }
   .acct-form { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-  .acct-form input { font: 500 14px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 18px; padding: 6px 12px; width: min(220px, 60vw); }
+  .acct-form input { font: 500 16px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 18px; padding: 6px 12px; width: min(220px, 60vw); }
   .acct-form button { font: 700 13px Rubik, sans-serif; color: var(--ink); background: var(--yellow); border: 2px solid #fff; border-radius: 18px; padding: 6px 12px; cursor: pointer; }
   .acct-form button:disabled { opacity: .6; cursor: default; }
   .acct-who { font-weight: 700; opacity: .95; }

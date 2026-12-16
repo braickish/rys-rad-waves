@@ -19,7 +19,7 @@ label { display: block; font-weight: 700; font-size: 13px; margin: 14px 0 6px; }
 label:first-of-type { margin-top: 0; }
 label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: 14px; line-height: 1.4; }
 label.check input { margin-top: 3px; flex: none; }
-input[type=text], input[type=email] { font: 500 15px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 12px; width: 100%; }
+input[type=text], input[type=email] { font: 500 16px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 12px; width: 100%; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .row input { flex: 1 1 200px; width: auto; }
 button { font: 700 14px Rubik, sans-serif; color: var(--ink); background: var(--teal); border: 2px solid #fff; border-radius: 18px; padding: 7px 16px; cursor: pointer; }
@@ -44,7 +44,7 @@ button.quiet { background: rgba(255,255,255,.07); color: var(--text); border-col
 .suggest button + button { border-top: 1px solid #e3edf1; }
 .suggest button:hover, .suggest button:focus { background: #e6f8f9; outline: none; }
 .suggest small { color: #4a6a7a; }
-select { font: 500 15px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 10px; width: 100%; margin-top: 8px; }
+select { font: 500 16px Rubik, sans-serif; color: var(--ink); background: #fff; border: 2px solid #fff; border-radius: 12px; padding: 8px 10px; width: 100%; margin-top: 8px; }
 .where { color: var(--dim); margin: 4px 0 0; font-size: 15px; }
 /* A surfer's page (task 14): breaks to surf, contest results */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

@@ -4,6 +4,7 @@
 //
 // Which Supabase: the hosted project, except on 127.0.0.1 / localhost, which uses the local stack (`npm run db:start`).
 // `?sb=cloud` / `?sb=local` picks one by hand. Both keys here are publishable (public by design; RLS guards the data).
+import './native.js'; // (in the app: no zoom on typing fields, on every page that has an account)
 
 const SUPABASE_JS = 'https://esm.sh/@supabase/supabase-js@2.117.3';
 const CLOUD = { url: 'https://lyttzshnxspdugvonjea.supabase.co', key: 'sb_publishable_jTjfuZ-FNEYF_uGoBnVlBg_uPJQ9TYU' };
