@@ -5,11 +5,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import { applyTransaction, verifyAppleJws } from '../_shared/apple.ts';
 
-const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+// The app's page (capacitor://app.rysradwaves.com) calls from another origin: answer the browser's CORS preflight.
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 // (Xcode's StoreKit testing: on the local stack, whose functions reach the API at http://kong:8000, never in the cloud)
 const allowXcode = Deno.env.get('APPLE_ALLOW_XCODE') === '1' || /^http:\/\/kong[:/]/.test(Deno.env.get('SUPABASE_URL') ?? '');
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return answer(405, { error: 'POST only' });
   const url = Deno.env.get('SUPABASE_URL')!;
   const me = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });

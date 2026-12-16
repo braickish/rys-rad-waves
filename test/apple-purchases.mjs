@@ -97,6 +97,9 @@ r = await call('apple-purchase', { jws: [xcode(pass)] }, gs.access_token);
 check(r.status === 403, 'a guest can\'t (sign in with your email first)');
 r = await call('apple-purchase', { jws: [xcode(pass)] });
 check(r.status === 401, 'nor can the signed out');
+// The app's page is another origin (capacitor://app.rysradwaves.com): its browser asks first.
+const pre = await fetch(`${API}/functions/v1/apple-purchase`, { method: 'OPTIONS', headers: { origin: 'capacitor://app.rysradwaves.com', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,apikey,content-type' } });
+check(pre.ok && pre.headers.get('access-control-allow-origin') === '*' && /authorization/.test(pre.headers.get('access-control-allow-headers') || ''), 'the app\'s page may call it (CORS)');
 
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);
