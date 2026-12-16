@@ -19,6 +19,7 @@ import { loadSkinnedGLB } from './glb.js';
 import { createBody } from './body.js';
 import { startAccountUI } from './account-ui.js';
 import { cachedProfile, onPlan, waveLocked, onAccount, SALES_OPEN, currentUser, initAccount, describeAuthError } from './account.js';
+import { codeForm } from './code-entry.js';
 import { myBreaks } from './breaks.js';
 import { openPaywall, startPaywall } from './paywall.js';
 import { initLobby, leaveLobby } from './lobby.js';
@@ -895,7 +896,9 @@ $('results-claim').addEventListener('submit', async (e) => {
     const c = await initAccount();
     const { error } = await c.auth.updateUser({ email }, { emailRedirectTo: new URL('account.html', location.href).href });
     if (error) throw error;
-    $('claim-msg').textContent = `Check ${email}: the link keeps your scores and signs you in.`;
+    $('claim-msg').textContent = `Check ${email}: the link keeps your scores and signs you in, or enter its code here.`;
+    $('results-claim').parentElement.querySelector('.code-form')?.remove();
+    $('results-claim').after(codeForm(email, { type: 'email_change', onDone: () => { location.href = 'account.html'; } })); // (as the link: pick a handle there)
   } catch (err) { $('claim-msg').textContent = describeAuthError(err); }
   btn.disabled = false;
 });

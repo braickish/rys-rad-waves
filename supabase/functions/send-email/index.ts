@@ -47,12 +47,13 @@ async function messages(user: User, d: EmailData) {
       for (const a of [next, now]) if (a && code && (await tokenHash(a, code)) === hash) to = a;
       if (!to) to = pairs.length === 1 ? next : i === 0 ? next : now; // (as Auth documents it, should the hash not tell)
       if (!to) continue;
-      out.push({ to, kind: to === next ? 'email_change_new' : 'email_change_current', link: verifyLink(hash, 'email_change', d.redirect_to) });
+      // (a guest adding an email, "Keep your scores": no current address, so the new one's code signs them in too)
+      out.push({ to, kind: to === next ? 'email_change_new' : 'email_change_current', link: verifyLink(hash, 'email_change', d.redirect_to), code: now ? undefined : code });
     }
     return out;
   }
   if (type === 'reauthentication') return [{ to: user.email || '', kind: 'reauthentication', code: d.token }];
-  return [{ to: user.email || '', kind: type, link: verifyLink(d.token_hash || '', type, d.redirect_to) }];
+  return [{ to: user.email || '', kind: type, link: verifyLink(d.token_hash || '', type, d.redirect_to), code: d.token }];
 }
 
 const send = sendMail;

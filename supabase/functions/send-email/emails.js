@@ -2,6 +2,7 @@
 // JavaScript with no imports, so the send-email Edge Function (Deno) and the tests (Node) share it.
 //
 // buildEmail({ kind, link, code, email, newEmail }) -> { subject, html, text }
+//   A link email with a code too shows the code under the button ("Or enter this code").
 //   kind: 'magiclink' (sign in), 'signup' (the first sign-in), 'email_change_current' / 'email_change_new' (both
 //   addresses confirm a change), 'reauthentication' (a code), or anything else (a plain sign-in link).
 
@@ -107,11 +108,12 @@ export function buildEmail(e) {
   const w = (WORDS[e.kind] || fallback)(e);
   if (e.kind === 'contest_results' && e.recap) e = { ...e, link: e.recap }; // (the results email's button: the recap)
   const ignore = w.ignore || "If you didn't ask for this, you can ignore this email.";
-  const expiry = w.expiry ?? (w.code ? 'The code works for an hour.' : 'The link works once, and for an hour.');
+  const also = !w.code && e.code ? e.code : ''; // (a sign-in link's code too: for the iOS app, or another device)
+  const expiry = w.expiry ?? (w.code ? 'The code works for an hour.' : also ? 'The link and code work once, and for an hour.' : 'The link works once, and for an hour.');
   const text = [
     w.title, '',
     ...w.lines, '',
-    ...(w.code ? [w.code] : [`${w.button}: ${e.link}`]), ...(w.link2 ? [`${w.link2.text}: ${w.link2.href}`] : []), '',
+    ...(w.code ? [w.code] : [`${w.button}: ${e.link}`]), ...(also ? ['', `Or enter this code: ${also}`] : []), ...(w.link2 ? [`${w.link2.text}: ${w.link2.href}`] : []), '',
     expiry, ignore, '',
     "Ry's Rad Waves · rysradwaves.com",
   ].join('\n');
@@ -131,6 +133,8 @@ export function buildEmail(e) {
     <h1 style="margin:0 0 12px;font:700 24px/1.25 Arial,Helvetica,sans-serif;color:${INK}">${esc(w.title)}</h1>
     ${w.lines.map((l) => `<p style="margin:0 0 10px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${INK}">${esc(l)}</p>`).join('\n    ')}
     ${action}
+    ${also ? `<p style="margin:0 0 4px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${INK}">Or enter this code:</p>
+    <p style="margin:0 0 24px;font:700 26px/1 'Courier New',monospace;letter-spacing:5px;color:${INK}">${esc(also)}</p>` : ''}
     ${w.link2 ? `<p style="margin:0 0 20px;font:700 16px Arial,Helvetica,sans-serif"><a href="${esc(w.link2.href)}" style="color:#0b7a80">${esc(w.link2.text)} →</a></p>` : ''}
     <p style="margin:0 0 24px;font:13px/1.5 Arial,Helvetica,sans-serif;color:${DIM}">${esc(expiry)} ${esc(ignore)}</p>
     <p style="margin:0;font:12px Arial,Helvetica,sans-serif;color:${DIM}">Ry's Rad Waves · rysradwaves.com</p>

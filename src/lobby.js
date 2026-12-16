@@ -21,6 +21,7 @@ import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, con
   leaveContest, startContest, cancelContest, readContest, contestChannel, describeContestError, ROUND_HOURS, SIGNUP_HOURS, roundsFor,
   heatSeconds, RIDE_GRACE_S, timeLeft, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
 import { sendMagicLink } from './account.js';
+import { codeForm } from './code-entry.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (id, text) => { const e = $(id); e.textContent = text || ''; e.hidden = !text; };
@@ -413,7 +414,12 @@ async function join() {
     const email = $('lobby-nick').value.trim();
     if (!looksLikeEmail(email)) say('lobby-msg', 'Open contests need an account: put in your email for a sign-in link (free).');
     else {
-      try { await sendMagicLink(email); say('lobby-msg', `Check ${email}: the link signs you in and brings you back here to join.`); }
+      try {
+        await sendMagicLink(email);
+        say('lobby-msg', `Check ${email}: the link signs you in and brings you back here to join, or enter its code here.`);
+        $('lobby-msg').parentElement.querySelector('.code-form')?.remove();
+        $('lobby-msg').after(codeForm(email, { onDone: () => join() }));
+      }
       catch (e) { say('lobby-msg', describeContestError(e)); }
     }
     btn.disabled = false; return;

@@ -49,6 +49,14 @@ export async function sendMagicLink(email, back = location.origin + location.pat
   if (error) throw error;
 }
 
+// The code from a sign-in email (the same email as the link: the iOS app can't take the link, which opens Safari).
+// type: 'email' for a sign-in, 'email_change' for a guest adding their email ("Keep your scores").
+export async function verifyEmailCode(email, code, type = 'email') {
+  const c = await initAccount();
+  const { error } = await c.auth.verifyOtp({ email, token: String(code).replace(/\D/g, ''), type });
+  if (error) throw error;
+}
+
 export async function signOut() {
   const c = await initAccount();
   const { error } = await c.auth.signOut();
@@ -60,6 +68,7 @@ export function describeAuthError(e) {
   const m = e?.message || '';
   if (e?.status === 429 || /rate limit|security purposes|seconds/i.test(m)) return 'Too many emails just now. Wait a minute and try again.';
   if (/invalid.*email|email.*invalid/i.test(m)) return "That email doesn't look right.";
+  if (/token|otp|expired/i.test(m)) return "That code didn't work. Check it, or send yourself a new email.";
   if (!navigator.onLine || /failed to fetch|networkerror|load failed|import/i.test(m)) return "Can't reach the server. Check your connection.";
   return m || 'Something went wrong. Try again.';
 }

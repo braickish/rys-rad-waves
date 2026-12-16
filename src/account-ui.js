@@ -2,6 +2,7 @@
 // signs you in on return. The first time, you pick a handle; after that it shows @handle (your page), Account and
 // "Sign out". Loads after the game is up.
 import { initAccount, onAccount, sendMagicLink, signOut, describeAuthError, myProfile, saveProfile, handleProblem, describeProfileError } from './account.js';
+import { codeForm } from './code-entry.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,7 +16,7 @@ export function startAccountUI() {
   const open = $('acct-open'), form = $('acct-form'), email = $('acct-email'), send = $('acct-send');
   const hForm = $('acct-handle-form'), hInput = $('acct-handle'), hSave = $('acct-handle-save');
   const who = $('acct-who'), name = $('acct-name'), out = $('acct-out'), msg = $('acct-msg');
-  const say = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
+  const say = (t) => { msg.textContent = t || ''; msg.hidden = !t; msg.parentElement.querySelector('.code-form')?.remove(); };
   let sent = false, shownFor = null;
 
   const showProfile = (p) => {
@@ -43,7 +44,8 @@ export function startAccountUI() {
     try {
       await sendMagicLink(email.value.trim());
       sent = true; form.hidden = true;
-      say(`Check ${email.value.trim()} for your sign-in link.`);
+      say(`Check ${email.value.trim()} for your sign-in link, or enter its code here.`);
+      msg.after(codeForm(email.value.trim(), { onDone: () => say('') }));
     } catch (err) { say(describeAuthError(err)); }
     send.disabled = false;
   });

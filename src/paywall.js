@@ -13,6 +13,7 @@
 //
 // SALES_OPEN (account.js) hides every buy button until payments are live, so nobody pays the Stripe sandbox.
 import { initAccount, onAccount, currentUser, currentPlan, freeProEnds, myPlan, sendMagicLink, describeAuthError, supabaseTarget, SALES_OPEN } from './account.js';
+import { codeForm } from './code-entry.js';
 
 export const PRICES = { wave_pass: '$5', pro: '$3', pro_year: '$20' };
 // (the Wave Pass comes with a free month of Pro, and Pro is $3 a month or $20 a year: the user, 2026-12-13)
@@ -155,7 +156,8 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
       sheet.append(box);
     }
     if (!member) {
-      if (sent) sheet.append(h('p', { className: 'pw-msg pw-good', id: 'pw-sent', textContent: `Check ${sent} for your sign-in link. It brings you right back here.` }));
+      if (sent) sheet.append(h('p', { className: 'pw-msg pw-good', id: 'pw-sent', textContent: `Check ${sent} for your sign-in link (it brings you right back here), or enter its code.` }),
+        codeForm(sent)); // (a right code: signed in here, and the sheet shows the buy buttons)
       else {
         sheet.append(h('p', { className: 'pw-ask', textContent: 'First, sign in with your email (no password).' }));
         const input = h('input', { type: 'email', id: 'pw-email', required: true, autocomplete: 'email', placeholder: 'you@example.com', ariaLabel: 'Email' });
