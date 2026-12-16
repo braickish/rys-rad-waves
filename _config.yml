@@ -1,0 +1,8 @@
+# GitHub Pages builds this repo with Jekyll. The site is plain static files; this only keeps the iOS app shell out.
+# app/ios holds a Capacitor symlink into node_modules (not committed), and Jekyll fails the whole build on the broken link.
+exclude:
+  - app
+  - node_modules
+  - vendor
+  - Gemfile
+  - Gemfile.lock
