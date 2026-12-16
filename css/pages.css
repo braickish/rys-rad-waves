@@ -6,7 +6,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Rubik, system-ui, sans-serif; }
 html, body, button, input, label { touch-action: manipulation; }
-main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+main { max-width: 640px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); } /* (the iPhone app draws under the status bar) */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 22px; }
 .brand { font-family: Bungee, sans-serif; color: var(--yellow); text-decoration: none; font-size: 18px; text-shadow: 2px 2px 0 var(--pink); }
 a { color: var(--teal); }

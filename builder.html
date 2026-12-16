@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Build a Break</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,6 +16,7 @@
   html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Rubik, system-ui, sans-serif; }
   /* (no double-tap zoom on the page: tapping a zoom button or any control twice zoomed the whole screen on phones; pinch-zoom still works) */
   html, body, button, input, label, .panel { touch-action: manipulation; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } /* (the iPhone app draws under the status bar) */
   .app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto 1fr; grid-template-areas: "head panel" "map panel" "extras panel"; gap: 20px; padding: 20px; min-height: 100vh; }
   /* (wide: the curl's legend and the start / reset buttons under the map, the panel beside them; the user, 2026-11-29) */
   .head { grid-area: head; } .mapcol { grid-area: map; } .panel { grid-area: panel; } .extras { grid-area: extras; align-self: start; display: flex; flex-direction: column; gap: 12px; }
