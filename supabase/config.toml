@@ -480,3 +480,7 @@ verify_jwt = true
 
 [functions.apple-notifications]
 verify_jwt = false
+
+# App Review's account (app/README.md): its fixed code is the check; the reviewer isn't signed in yet.
+[functions.review-sign-in]
+verify_jwt = false

@@ -58,6 +58,16 @@ export async function verifyEmailCode(email, code, type = 'email') {
   if (error) throw error;
 }
 
+// App Review's account (supabase/functions/review-sign-in, app/README.md): when the emailed code is refused, the code may be
+// that account's fixed one. True if it was, and you're signed in to it; false for anyone else (the normal error stands).
+export async function reviewSignIn(email, code) {
+  const c = await initAccount();
+  const { data, error } = await c.functions.invoke('review-sign-in', { body: { email, code } }).catch((e) => ({ error: e }));
+  if (error || !data?.token_hash) return false;
+  const r = await c.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' }); // (a magic link's hash, verified as 'email': 'magiclink' is refused as expired)
+  return !r.error;
+}
+
 export async function signOut() {
   const c = await initAccount();
   const { error } = await c.auth.signOut();

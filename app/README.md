@@ -77,6 +77,18 @@ Store's prices and buy with Apple's sheet, and offer Restore purchases. On the w
 - `ITSAppUsesNonExemptEncryption` is false in Info.plist (HTTPS only), so uploads skip the export-compliance question.
 - Ride videos and replays leave the app through Photos and the share sheet (src/native.js), never a download link.
 
+## App Review's account
+
+Reviewers can't read the sign-in email, so one account takes a fixed code (the user, 2026-12-16): sign in with
+`hello+appreview@braickish.com` and type the code from the review notes in the code box. The code form tries the emailed
+code first, then `supabase/functions/review-sign-in`, which checks the cloud project's secrets `REVIEW_EMAIL` and
+`REVIEW_CODE` (10 digits; never in the repo) and signs that account in. Any other email or code is refused as before.
+- Change the code: `npx supabase secrets set --project-ref lyttzshnxspdugvonjea REVIEW_CODE=<new>`, and update the notes
+  in App Store Connect. Turn it off: unset either secret.
+- Before each submission, clear what the last review bought, so the reviewer sees the paywall (SQL editor, cloud):
+  `delete from public.entitlements where user_id = (select id from auth.users where email = 'hello+appreview@braickish.com');`
+- Test: `REVIEW_CODE=<the code> node test/review-sign-in-browser.mjs` (the real code form, against the cloud).
+
 ## Uploading a build
 
 Raise `CURRENT_PROJECT_VERSION` (the build number) for each upload, then from `ios/App`:
