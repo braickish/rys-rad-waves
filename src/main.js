@@ -6,6 +6,7 @@ import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
 import { canMakeVideo, createVideo, shareVideo, saveVideo, VIDEO } from './video.js';
+import { drawRideOverlay } from './recap-overlay.js';
 import { createRecording, recordStep, finishRecording, encodeRecording, decodeRecording, createPlayer, playerStep, playerEnd } from './replay.js';
 import { applyBuilt } from './waves/built.js';
 import { JERSEYS, parseHeatParam, createHeat, stepHeat, canCatch, addWave, addRivalWave, checkOver, standings, judgeSeed, clockText, you as heatYou } from './heat.js';
@@ -664,7 +665,7 @@ function startReplay(rec) {
   for (const id of ['title', 'over', 'judge', 'results']) $(id).hidden = true;
   $('replay-badge').hidden = false;
   $('replay-exit').textContent = replayFrom === 'results' ? '✕ Back to results' : '✕ Stop';
-  if (!recap) flash('Replay', `${WAVE.name} · ${(rec.steps * rec.step).toFixed(1)}s`); // (a recap has its own graphics)
+  if (!recap && !vid) flash('Replay', `${WAVE.name} · ${(rec.steps * rec.step).toFixed(1)}s`); // (a recap has its own graphics; a video doesn't open on it)
 }
 // After a replay: did it ride the same as the recording?
 function showReplayEnd(s) {
@@ -810,7 +811,8 @@ async function startVideo(from = lastRecording) {
   let enc;
   try { enc = await createVideo(canvas); } catch (err) { videoPanel("Couldn't make a video", { note: err.message, cancel: 'Close' }); vid = null; madeVideo = null; $('video').dataset.back = back; return; }
   if ($('video').hidden) { enc.cancel(); return; } // (closed while it got ready)
-  vid = { enc, rec, back, ending: false, p: null, outro: null, total: Math.min(VIDEO.maxSeconds, rec.steps * rec.step) + VIDEO_OUTRO };
+  vid = { enc, rec, back, ending: false, p: null, outro: null, total: Math.min(VIDEO.maxSeconds, rec.steps * rec.step) + VIDEO_OUTRO, heat: heatVideo(enc, from) };
+  lastFlash = null;
   startReplay(rec);
   $('replay-badge').hidden = true;
   for (const id of ['over', 'judge', 'results']) $(id).hidden = true;
@@ -822,12 +824,27 @@ async function startVideo(from = lastRecording) {
 // and the logo eases in over VIDEO_LOGO_EASE s in the middle, then out by the last frame.
 const VIDEO_OUTRO = 1.5, VIDEO_LOGO_EASE = 0.45;
 const outroAlpha = (t) => { const f = Math.min(1, Math.max(0, Math.min(t, VIDEO_OUTRO - t) / VIDEO_LOGO_EASE)); return f * f * (3 - 2 * f); };
+// A heat wave's video (the user, 2026-12-16): the move callouts drawn in as they pop on screen, and over the outro a lower third
+// with the wave's score (if it's one of your heat's waves); no standings, no other surfers (the recap has those). Free surf: none,
+// the ride on its own.
+function heatVideo(enc, ride) {
+  if (!H) return null;
+  const cv = Object.assign(document.createElement('canvas'), { width: enc.w, height: enc.h });
+  const me = heatYou(H), i = me.waves.findIndex((w) => w.ride === ride);
+  const caption = i >= 0 && Number.isFinite(me.waves[i].score) ? { name: me.name, color: me.jersey?.color, waveNo: i + 1, score: me.waves[i].score } : null;
+  return { cv, ctx: cv.getContext('2d'), caption, seen: new Set(), captioned: 0 };
+}
 // Called each frame while making one, right after the frame is drawn (the canvas is only readable in this task).
 function videoFrame() {
   const v = vid;
   if (!v.recap && v.outro == null && v.enc.seconds >= VIDEO.maxSeconds) v.ending = true; // (a long ride: the video stops here, mid-ride, no outro)
   if (v.outro != null && v.outro >= VIDEO_OUTRO - 0.5 / VIDEO.fps) v.ending = true;
-  v.p = v.enc.capture(v.recap ? recap.overlay : null, v.outro != null ? outroAlpha(v.outro + 0.5 / VIDEO.fps) : 0);
+  if (v.heat) {
+    drawRideOverlay(v.heat.ctx, v.enc.w, v.enc.h, { callout: lastFlash, css: innerWidth, caption: v.heat.caption && { ...v.heat.caption, t: v.outro } });
+    if (lastFlash && lastFlash.age < lastFlash.life) v.heat.seen.add(lastFlash.text); // (test/video.mjs)
+    if (v.heat.caption && v.outro != null) v.heat.captioned++;
+  }
+  v.p = v.enc.capture(v.recap ? recap.overlay : v.heat?.cv ?? null, v.outro != null ? outroAlpha(v.outro + 0.5 / VIDEO.fps) : 0);
   $('video-bar').style.width = `${Math.min(100, Math.round(100 * v.enc.seconds / v.total))}%`;
   if (v.ending) v.p = v.p.then(() => finishVideo(v));
   return v.p.catch((err) => videoFailed(v, err));
@@ -839,7 +856,8 @@ async function finishVideo(v) {
   vid = null; player = null; state = 'over';
   const name = v.recap ? `rys-rad-waves-recap-${params.get('recap')}.mp4` : `rys-rad-waves-${v.rec.wave}-${new Date().toISOString().slice(0, 16).replace(/[:T-]/g, '')}.mp4`;
   madeVideo = { blob, name, title: v.recap ? `${recapData.contest.name} · Ry's Rad Waves` : `My ride at ${WAVE.name} · Ry's Rad Waves` };
-  window.__video = { size: blob.size, frames: v.enc.frames, w: v.enc.w, h: v.enc.h, seconds: v.enc.seconds, blob }; // (test/video.mjs)
+  window.__video = { size: blob.size, frames: v.enc.frames, w: v.enc.w, h: v.enc.h, seconds: v.enc.seconds, blob, // (test/video.mjs)
+    heat: v.heat ? { callouts: [...v.heat.seen], caption: v.heat.caption, captioned: v.heat.captioned } : null };
   $('video').dataset.back = v.back;
   videoPanel('Your video is ready', { ready: true, note: `${v.enc.seconds.toFixed(1)} s · ${(blob.size / 1e6).toFixed(1)} MB`, cancel: '✕ Close' });
   if (v.recap && !recapData.heatOnly && recapData.contest.host && currentUser()?.id === recapData.contest.host) keepRecap(blob, v.enc.seconds); // (the host's: kept with the contest; a round's recap (&heat=) isn't the contest's)
@@ -1085,7 +1103,9 @@ function flash(text, sub = '') {
   void $('msg').offsetWidth;
   $('msg').classList.add('pop');
   msgTimer = 1.6;
+  if (!vid || (player && vid.outro == null)) lastFlash = { text, sub, age: 0, life: msgTimer }; // (a heat wave's video draws it in, videoFrame: only the replayed ride's, not the heat clock's over the outro)
 }
+let lastFlash = null;
 
 function handleEvents() {
   for (const e of rider.events) {
@@ -1872,6 +1892,7 @@ async function main() {
     // HUD.
     msgTimer -= dt;
     if (msgTimer <= 0) $('msg').classList.remove('pop');
+    if (lastFlash) lastFlash.age += dt;
     // The end of the wave coming (the user, 2026-11-28): a countdown over its last 3 s, saying whether it's a closeout or a
     // weak shoulder and how to get out of it (rider.js endChoice / backingOff).
     const end = state === 'play' && rider.mode !== 'wipe' ? waveEnd() : null, left = end ? end.at - RIDE.time : 0;

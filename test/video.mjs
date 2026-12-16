@@ -4,6 +4,8 @@
 //   3. The MP4 is the ride: the right number of frames at 30 fps, the canvas's size (even), and a browser <video> plays it
 //      (its length, its size, and a frame from the middle that isn't blank). Saved to test/out/ride.mp4 to look at.
 // node test/video.mjs   (serves the game itself; WAVE=reef to try another wave; MOBILE=1 a phone held upright)
+//   HEAT=1: a practice heat's wave instead: its move callouts are drawn into the video and, over the outro, the wave's score;
+//   free surf (the default) has neither (the user, 2026-12-16)
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,7 +45,8 @@ const base = `http://127.0.0.1:${webPort}/`;
 
 // 1. Ride.
 if (process.env.MOBILE) await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
-await send('Page.navigate', { url: `${base}?play&auto&judge&wave=${WAVE}&seed=4` });
+const HEAT = !!process.env.HEAT;
+await send('Page.navigate', { url: `${base}?play&auto&judge&wave=${WAVE}&seed=4${HEAT ? '&heat=5w' : ''}` });
 if (!(await waitFor(`window.__dbg && window.__dbg.state === 'play'`, 20000))) { check(false, 'the game started'); await done(); }
 await sleep(3000);
 await evaluate('window.__manual = true');
@@ -70,6 +73,11 @@ const cw = await evaluate(`[document.getElementById('gfx').width, document.getEl
 check(v.share && /ready/.test(v.title), `made in ${took.toFixed(1)} s (${(secs / took).toFixed(1)}x real time): "${v.title}", ${v.w}x${v.h}, ${v.frames} frames, ${(v.size / 1e6).toFixed(2)} MB`);
 const want = (secs < 90 ? secs + 1.5 : 90) * 30; // (+ the 1.5 s outro with the logo, main.js VIDEO_OUTRO, after a ride that ended)
 check(Math.abs(v.frames - want) <= 2, `${v.frames} frames for a ${secs.toFixed(2)} s ride + its 1.5 s outro at 30 fps (want ~${want.toFixed(0)})`);
+if (HEAT) {
+  const hv = v.heat;
+  check(hv && hv.callouts.length > 0, `the heat wave's callouts are drawn in: ${hv ? JSON.stringify(hv.callouts) : 'no overlay'}`);
+  check(hv && hv.caption && hv.captioned >= 40, `the wave's score over the outro: ${hv?.caption ? `${hv.caption.name}, wave ${hv.caption.waveNo}, ${hv.caption.score.toFixed(2)}, ${hv.captioned} frames` : 'none'}`);
+} else check(!v.heat, 'free surf: no callouts or score drawn in');
 check(v.w % 2 === 0 && v.h % 2 === 0 && Math.abs(v.w / v.h - cw[0] / cw[1]) < 0.01, `${v.w}x${v.h}: even, the canvas's shape (${cw[0]}x${cw[1]})`);
 
 // 3. Plays in a <video>.

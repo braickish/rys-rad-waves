@@ -814,6 +814,11 @@ the tap) where the browser can share files, else downloads; **⬇ Save video** d
 its shadows and tilt, font 6% of the short side).
 Runs about real time on a laptop. `window.__video` is for tests; `node test/video.mjs` (MOBILE=1 for a phone) rides, makes
 the video, checks frames/size and that a `<video>` plays it, and saves test/out/ride.mp4.
+What's drawn over the ride (the user, 2026-12-16): **free surf**: nothing, the ride on its own. **A heat's wave** (practice or
+contest, from the score sheet or the results' best wave): the move callouts as they pop on screen (`#msg` is HTML, so
+`heatVideo` + `drawRideOverlay` in src/recap-overlay.js redraw it into each frame: name and subtext, no arcade points, the
+same pop), and over the outro a lower third with your name, "Wave N" and the wave's score (upright videos: 72% down, clear of
+Reels' caption). No standings or other surfers: those are the contest recap's. `HEAT=1 node test/video.mjs` checks it.
 
 ## Competition judging (`?judge`, src/judging.js; the user, 2026-11-22: a start, later heats against other players)
 
