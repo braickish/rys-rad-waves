@@ -9,7 +9,7 @@ const NP = () => window.Capacitor?.Plugins?.NativePurchases;
 export const appStore = inApp && !!NP();
 
 // The App Store products (supabase/functions/_shared/apple.ts has the same list).
-const IDS = { wave_pass: 'rys_rad_waves_wave_pass', pro_month: 'rys_rad_waves_pro_monthly', pro_year: 'rys_rad_waves_pro_yearly' };
+const IDS = { wave_pass: 'wave_pass', pro_month: 'pro_monthly', pro_year: 'pro_annual' };
 const SUBS = new Set([IDS.pro_month, IDS.pro_year]);
 
 // Prices as the App Store shows them in your country ({ wave_pass: '$4.99', pro_month: '$2.99', pro_year: '$19.99' }),

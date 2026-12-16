@@ -60,10 +60,10 @@ Store's prices and buy with Apple's sheet, and offer Restore purchases. On the w
 
 1. Apps > + > New App: iOS, name Ry's Rad Waves, bundle ID `com.braickish.rysradwaves` (register it under
    Certificates, Identifiers & Profiles first if it isn't offered), SKU `rys-rad-waves`.
-2. Monetization > In-App Purchases > +: Non-Consumable, reference name Wave Pass, product ID `rys_rad_waves_wave_pass`,
+2. Monetization > In-App Purchases > +: Non-Consumable, reference name Wave Pass, product ID `wave_pass`,
    price $4.99, with a display name and description.
-3. Monetization > Subscriptions > + group named Pro, then two subscriptions in it: `rys_rad_waves_pro_monthly` (1 month,
-   $2.99) and `rys_rad_waves_pro_yearly` (1 year, $19.99), each with a display name and description.
+3. Monetization > Subscriptions > + group named Pro, then two subscriptions in it: `pro_monthly` (1 month,
+   $2.99) and `pro_annual` (1 year, $19.99), each with a display name and description.
 4. App Information > App Store Server Notifications: Version 2, the same URL for Production and Sandbox:
    `https://lyttzshnxspdugvonjea.supabase.co/functions/v1/apple-notifications`
 5. Users and Access > Sandbox > Test Accounts: a sandbox Apple ID, to buy with on your iPhone (Settings > Developer >

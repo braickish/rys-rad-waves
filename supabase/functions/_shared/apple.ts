@@ -20,9 +20,9 @@ const OID_WWDR = '1.2.840.113635.100.6.2.1', OID_RECEIPT_SIGNER = '1.2.840.11363
 export const BUNDLE_ID = 'com.braickish.rysradwaves';
 // The App Store products (App Store Connect), and what each one is here.
 export const PRODUCTS: Record<string, 'wave_pass' | 'pro'> = {
-  rys_rad_waves_wave_pass: 'wave_pass',
-  rys_rad_waves_pro_monthly: 'pro',
-  rys_rad_waves_pro_yearly: 'pro',
+  wave_pass: 'wave_pass',
+  pro_monthly: 'pro',
+  pro_annual: 'pro',
 };
 
 // Is `cert` signed by `issuer`'s key? (ECDSA, any of SHA-256/384/512, on P-256 or P-384)

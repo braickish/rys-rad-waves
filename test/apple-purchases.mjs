@@ -45,7 +45,7 @@ const ids = () => { const t = String(++n); return { transactionId: t, originalTr
 const a = await member('a'), b = await member('b');
 
 // 1. the Wave Pass
-const pass = { ...ids(), productId: 'rys_rad_waves_wave_pass', type: 'Non-Consumable', purchaseDate: now, originalPurchaseDate: now, appAccountToken: a.id };
+const pass = { ...ids(), productId: 'wave_pass', type: 'Non-Consumable', purchaseDate: now, originalPurchaseDate: now, appAccountToken: a.id };
 let r = await call('apple-purchase', { jws: [xcode(pass)] }, a.token);
 check(r.status === 200 && r.body.results?.[0]?.kind === 'wave_pass', `a Wave Pass is taken (${JSON.stringify(r.body)})`);
 let p = await plan(a);
@@ -61,7 +61,7 @@ r = await call('apple-purchase', { jws: [xcode(noToken)] }, b.token);
 check(r.body.results?.[0]?.code === 'other_account', '... even without its account token: it\'s already the first one\'s');
 
 // 3. Pro by the month
-const pro = { ...ids(), productId: 'rys_rad_waves_pro_monthly', type: 'Auto-Renewable Subscription', purchaseDate: now, originalPurchaseDate: now, expiresDate: now + 30 * day, appAccountToken: a.id };
+const pro = { ...ids(), productId: 'pro_monthly', type: 'Auto-Renewable Subscription', purchaseDate: now, originalPurchaseDate: now, expiresDate: now + 30 * day, appAccountToken: a.id };
 r = await call('apple-purchase', { jws: [xcode(pro)] }, a.token);
 p = await plan(a);
 check(p.pro && p.pro_paid && p.pro_store === 'apple', `Pro by the month: paid, billed by Apple (${JSON.stringify({ pro_paid: p.pro_paid, pro_store: p.pro_store })})`);
@@ -82,7 +82,7 @@ const after = await rows(a.id);
 check(after.filter((e) => e.external_id === pass.originalTransactionId).every((e) => e.status === 'refunded'), 'a refunded Wave Pass: the pass and its free month end');
 
 // 5. a notice for a purchase never sent from the app
-const lost = { ...ids(), productId: 'rys_rad_waves_pro_yearly', type: 'Auto-Renewable Subscription', purchaseDate: now, originalPurchaseDate: now, expiresDate: now + 365 * day, appAccountToken: b.id.toUpperCase() };
+const lost = { ...ids(), productId: 'pro_annual', type: 'Auto-Renewable Subscription', purchaseDate: now, originalPurchaseDate: now, expiresDate: now + 365 * day, appAccountToken: b.id.toUpperCase() };
 r = await call('apple-notifications', { signedPayload: note('SUBSCRIBED', lost, { status: 1 }) });
 check((await plan(b)).pro_paid, `a notice names the account it was bought for: Pro for them (${JSON.stringify(r.body)})`);
 const forged = `${enc({ alg: 'ES256', x5c: ['a', 'b', 'c'] })}.${enc({ environment: 'Production', bundleId: 'com.braickish.rysradwaves', ...pass })}.c2ln`;
