@@ -7,6 +7,7 @@
 // Signed in (with an email; not a guest), none of it: the sections are taken out of the page before their pictures load, and
 // the title screen is the game's as before (the user, 2026-12-13: quick loads for players).
 import { onAccount } from './account.js';
+import { appStore, storePrices } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
@@ -60,3 +61,10 @@ for (const a of document.querySelectorAll('[data-go]')) {
 const below = () => html.classList.toggle('below-hero', html.classList.contains('landing') && window.scrollY > window.innerHeight - 8);
 window.addEventListener('scroll', below, { passive: true });
 window.addEventListener('resize', below);
+
+// The iOS app: the plans at the App Store's prices (src/store.js).
+if (appStore) storePrices().then((p) => {
+  const [pass, pro] = document.querySelectorAll('.l-plan .l-price');
+  if (pass) pass.innerHTML = `${p.wave_pass} <small>once</small>`;
+  if (pro) pro.innerHTML = `${p.pro_month} <small>a month, or ${p.pro_year} a year</small>`;
+});

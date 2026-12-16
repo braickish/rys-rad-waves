@@ -25,6 +25,7 @@ import { openPaywall, startPaywall } from './paywall.js';
 import { initLobby, leaveLobby } from './lobby.js';
 import { startPerf } from './perf.js';
 import { appReady } from './native.js';
+import { startStore } from './store.js';
 
 const params = new URLSearchParams(location.search);
 // Competition judging (?judge; the user, 2026-11-22): every wave scored by a five-judge panel (judging.js), the score sheet
@@ -1586,6 +1587,7 @@ async function main() {
     return;
   }
   appReady(); // (the iOS app: this bundle starts, so keep it; src/native.js)
+  startStore(); // (the iOS app: App Store transactions that arrive outside a purchase)
   // Show GPU errors on screen (useful on phones, where there's no console).
   renderer.device.addEventListener('uncapturederror', (ev) => showError(ev.error.message));
   renderer.device.lost.then((info) => showError(`GPU device lost: ${info.message}`));

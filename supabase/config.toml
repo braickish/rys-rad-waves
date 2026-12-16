@@ -473,3 +473,10 @@ verify_jwt = false
 
 [functions.app-publish]
 verify_jwt = false
+
+# In-app purchases (supabase/functions/_shared/apple.ts): the app signed in, and Apple's server, which isn't.
+[functions.apple-purchase]
+verify_jwt = true
+
+[functions.apple-notifications]
+verify_jwt = false

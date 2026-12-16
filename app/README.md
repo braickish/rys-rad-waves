@@ -39,7 +39,36 @@ The [Capgo updater](https://github.com/Cap-go/capacitor-updater) plugin, served 
   the bundle built into it, until the next check.
 - Native changes (`app/ios`, plugins, `capacitor.config.json`) still need an App Store build.
 
+## In-app purchases
+
+The app sells the Wave Pass and Pro through the App Store (`src/store.js`, the `@capgo/native-purchases` plugin on
+StoreKit 2), not Stripe: App Store rules. The paywall, the account page and the home page's plans show the App
+Store's prices and buy with Apple's sheet, and offer Restore purchases. On the website nothing changes.
+
+- Each purchase goes with the account's id (`appAccountToken`), and what StoreKit hands back, signed by Apple, goes to
+  the `apple-purchase` Edge Function. That checks Apple's signature and certificate chain up to Apple Root CA - G3
+  (`supabase/functions/_shared/apple.ts`) and writes the entitlement (source `apple`; a Wave Pass brings its free month
+  of Pro, as from Stripe). A purchase already on another account stays there.
+- Apple reports renewals, billing trouble, cancellations and refunds to `apple-notifications`.
+- No App Store Server API key is needed: the server only checks what Apple signed.
+- Sandbox purchases (TestFlight, and App Review's own) count like real ones, since App Review must be able to buy.
+- Pro bought during the Wave Pass's free month starts billing at once in the App Store (Stripe starts it when the free
+  month ends). Pro billed by Stripe is managed on the website; Manage billing in the app says so.
+- Tested: `test/apple-purchases.mjs` (local stack, with Xcode-style test transactions, which only the local stack takes).
+
+### App Store Connect setup
+
+1. Apps > + > New App: iOS, name Ry's Rad Waves, bundle ID `com.braickish.rysradwaves` (register it under
+   Certificates, Identifiers & Profiles first if it isn't offered), SKU `rys-rad-waves`.
+2. Monetization > In-App Purchases > +: Non-Consumable, reference name Wave Pass, product ID `rys_rad_waves_wave_pass`,
+   price $4.99, with a display name and description.
+3. Monetization > Subscriptions > + group named Pro, then two subscriptions in it: `rys_rad_waves_pro_monthly` (1 month,
+   $2.99) and `rys_rad_waves_pro_yearly` (1 year, $19.99), each with a display name and description.
+4. App Information > App Store Server Notifications: Version 2, the same URL for Production and Sandbox:
+   `https://lyttzshnxspdugvonjea.supabase.co/functions/v1/apple-notifications`
+5. Users and Access > Sandbox > Test Accounts: a sandbox Apple ID, to buy with on your iPhone (Settings > Developer >
+   Sandbox Apple Account) without paying.
+
 ## Still to do
 
-In-app purchase, icon and
-launch screen, the App Store listing.
+Icon and launch screen, the App Store listing, TestFlight.

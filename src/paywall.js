@@ -14,6 +14,7 @@
 // SALES_OPEN (account.js) hides every buy button until payments are live, so nobody pays the Stripe sandbox.
 import { initAccount, onAccount, currentUser, currentPlan, freeProEnds, myPlan, sendMagicLink, describeAuthError, supabaseTarget, SALES_OPEN } from './account.js';
 import { codeForm } from './code-entry.js';
+import { appStore, storePrices, storeBuy, storeRestore, FALLBACK } from './store.js';
 
 export const PRICES = { wave_pass: '$5', pro: '$3', pro_year: '$20' };
 // (the Wave Pass comes with a free month of Pro, and Pro is $3 a month or $20 a year: the user, 2026-12-13)
@@ -111,6 +112,11 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
   const kinds = want === 'pro' || plan.wave_pass ? ['pro'] : ['wave_pass', 'pro'];
   const keep = want === 'pro' && freeProEnds(plan); // (free Pro now: keep it after, billing from when it ends)
   let msg = null, busy = false, sent = null;
+  // (the iOS app: the App Store's prices and sheet instead of Stripe's; src/store.js)
+  let sp = appStore ? FALLBACK : null;
+  if (appStore) storePrices().then((p) => { sp = p; if (open?.el === el) render(); });
+  const offer = (k) => !sp ? OFFERS[k] : k === 'wave_pass' ? { ...OFFERS[k], price: sp.wave_pass }
+    : { ...OFFERS[k], price: sp.pro_month, line: `Every wave, plus building and saving your breaks, hosting contests and styling your surfer. Or ${sp.pro_year} a year. Cancel any time.` };
   const sheet = h('div', { className: 'pw', role: 'dialog', ariaModal: 'true', ariaLabel: OFFERS[want].name });
   const el = h('div', { className: 'pw-back', id: 'paywall' }, sheet);
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === el) closePaywall(); });
@@ -118,8 +124,13 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
 
   async function buy(kind, period) {
     busy = true; msg = null; render();
-    try { await goToStripe(kind, back || location.href, period); }
-    catch (e) {
+    try {
+      if (!appStore) await goToStripe(kind, back || location.href, period);
+      else if (await storeBuy(kind, period)) { // (bought: on to where Checkout would have come back to, as from Stripe)
+        const u = new URL(back || location.href); u.searchParams.set('checkout', 'done'); u.searchParams.set('bought', kind);
+        closePaywall(); location.assign(u.href); return;
+      } else { busy = false; render(); } // (cancelled in Apple's sheet)
+    } catch (e) {
       busy = false; msg = { text: e.message };
       if (/^have_/.test(e.code)) { await myPlan().catch(() => {}); msg = { text: e.message, good: true }; }
       render();
@@ -142,16 +153,16 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
     sheet.append(h('button', { className: 'pw-x', type: 'button', textContent: '✕', ariaLabel: 'Close', onclick: closePaywall }));
     sheet.append(h('h2', { textContent: keep ? 'Keep Pro' : want === 'pro' ? 'Go Pro' : 'Wave Pass' }));
     if (why) sheet.append(h('p', { className: 'pw-why', textContent: why }));
-    if (keep) sheet.append(h('p', { className: 'pw-why', textContent: `Your free Pro runs to ${day(keep)}. Subscribe now and your first payment comes then.` }));
+    if (keep) sheet.append(h('p', { className: 'pw-why', textContent: appStore ? `Your free Pro runs to ${day(keep)}. Subscribing in the App Store starts Pro, and its billing, now.` : `Your free Pro runs to ${day(keep)}. Subscribe now and your first payment comes then.` }));
     for (const k of kinds) {
-      const o = OFFERS[k];
+      const o = offer(k);
       const box = h('div', { className: `pw-offer ${k === kinds[0] ? 'pw-main' : ''}`, id: `pw-${k}` },
         h('div', { className: 'pw-name', textContent: o.name }),
         h('div', { className: 'pw-price' }, o.price, h('small', { textContent: o.per })),
         h('div', { className: 'pw-line', textContent: o.line }));
       if (member && k === 'pro') box.append(h('div', { className: 'pw-buys' },
-        h('button', { className: 'pw-buy', type: 'button', id: 'pw-pro-month', textContent: `${keep ? 'Keep Pro' : o.buy} · $3/mo`, disabled: busy, onclick: () => buy('pro', 'month') }),
-        h('button', { className: 'pw-buy pw-alt', type: 'button', id: 'pw-pro-year', textContent: '$20/yr', disabled: busy, onclick: () => buy('pro', 'year') })));
+        h('button', { className: 'pw-buy', type: 'button', id: 'pw-pro-month', textContent: `${keep ? 'Keep Pro' : o.buy} · ${sp ? sp.pro_month : '$3'}/mo`, disabled: busy, onclick: () => buy('pro', 'month') }),
+        h('button', { className: 'pw-buy pw-alt', type: 'button', id: 'pw-pro-year', textContent: `${sp ? sp.pro_year : '$20'}/yr`, disabled: busy, onclick: () => buy('pro', 'year') })));
       else if (member) box.append(h('button', { className: 'pw-buy', type: 'button', textContent: `${o.buy} · ${o.price}`, disabled: busy, onclick: () => buy(k) }));
       sheet.append(box);
     }
@@ -166,10 +177,16 @@ export function openPaywall({ want = 'wave_pass', why = '', back } = {}) {
       }
     }
     if (msg) sheet.append(h('p', { className: `pw-msg ${msg.good ? 'pw-good' : ''}`, id: 'pw-msg', textContent: msg.text }));
-    sheet.append(h('p', { className: 'pw-small' },
-      'Prices include tax. Paid securely through Stripe; your receipt comes from Link. ',
-      h('a', { href: page('terms.html'), target: '_blank', textContent: 'Terms' }), ' · ',
-      h('a', { href: page('privacy.html'), target: '_blank', textContent: 'Privacy' })));
+    const links = [h('a', { href: page('terms.html'), target: '_blank', textContent: 'Terms' }), ' · ', h('a', { href: page('privacy.html'), target: '_blank', textContent: 'Privacy' })];
+    if (!appStore) sheet.append(h('p', { className: 'pw-small' }, 'Prices include tax. Paid securely through Stripe; your receipt comes from Link. ', ...links));
+    else sheet.append(h('p', { className: 'pw-small' }, // (what the App Store asks a subscription sheet to say)
+      'Paid through your Apple ID. Pro renews each month or year at the same price until you cancel it in your Apple ID\'s Subscriptions, at least a day before it renews. ',
+      ...links, ' · ',
+      h('a', { href: '#', id: 'pw-restore', textContent: 'Restore purchases', onclick: async (e) => {
+        e.preventDefault(); busy = true; msg = null; render();
+        try { msg = { text: await storeRestore(), good: true }; } catch (err) { msg = { text: err.message }; }
+        busy = false; if (has(currentPlan(), want)) { closePaywall(); toast(msg.text); return; } render();
+      } })));
   }
 
   render();

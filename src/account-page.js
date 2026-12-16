@@ -9,6 +9,7 @@ import { searchTowns } from './places.js';
 import { myContests, cancelContest, spotName, describeContestError } from './contests.js';
 import { PALETTE, PATTERNS, PARTS, CUTS, BODIES, STANCES, hex, cleanStyling, cleanBody, cleanStance } from './styling.js';
 import { openPaywall, startPaywall, goToStripe } from './paywall.js';
+import { appStore, storePrices, storeRestore, manageAppStore, FALLBACK } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const hint = (id, text, kind = '') => { const e = $(id); e.textContent = text || ''; e.className = `hint ${kind}`; };
@@ -140,13 +141,19 @@ $('buy-pass').addEventListener('click', () => openPaywall({ want: 'wave_pass' })
 $('buy-pro').addEventListener('click', () => openPaywall({ want: 'pro' }));
 $('billing').addEventListener('click', async () => {
   $('billing').disabled = true; hint('plan-msg', '');
+  if (appStore) { // (the iOS app: Pro bought in the App Store is managed in Apple's page; Stripe's portal stays on the website)
+    if (currentPlan().pro_store === 'stripe') hint('plan-msg', 'Your Pro is billed through the website: manage it at rysradwaves.com/account.html.');
+    else await manageAppStore().catch((err) => hint('plan-msg', err?.message || "Couldn't open the App Store.", 'bad'));
+    $('billing').disabled = false; return;
+  }
   try { await goToStripe('portal'); } catch (err) {
     hint('plan-msg', err.code === 'no_customer' ? "Your plan was given to you, so there's no billing to manage." : err.message, 'bad');
   }
   $('billing').disabled = false;
 });
 const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-onPlan((p) => {
+let sp = FALLBACK; // (the iOS app: the App Store's prices, once it answers)
+const showPlan = (p) => {
   const freePro = freeProEnds(p); // (a Wave Pass's free month, or Pro given for a while: keep it by subscribing)
   $('plan-now').innerHTML = freePro && p.wave_pass
     ? `<b>Wave Pass</b>: every wave, for life. <b>Pro</b> is yours free until ${day(freePro)}: building and saving your breaks, hosting contests and styling your surfer.`
@@ -157,8 +164,19 @@ onPlan((p) => {
     : '<b>Free</b>: Raglan and Queens, the wave builder to try, and any contest you\'re invited to.';
   $('buy-pass').hidden = !SALES_OPEN || p.wave_pass || p.pro;
   $('buy-pro').hidden = !SALES_OPEN || (p.pro && !freePro);
-  $('buy-pro').textContent = freePro ? 'Keep Pro after it · $3/mo or $20/yr' : 'Go Pro · $3/mo or $20/yr';
+  const pr = appStore ? sp : { wave_pass: '$5', pro_month: '$3', pro_year: '$20' };
+  $('buy-pass').textContent = `Get the Wave Pass · ${pr.wave_pass}`;
+  $('buy-pro').textContent = `${freePro ? 'Keep Pro after it' : 'Go Pro'} · ${pr.pro_month}/mo or ${pr.pro_year}/yr`;
   $('billing').hidden = !(p.wave_pass || p.pro);
+  $('restore').hidden = !appStore;
+};
+onPlan(showPlan);
+// The iOS app: Restore purchases (App Store rules ask for it).
+if (appStore) storePrices().then((p) => { sp = p; showPlan(currentPlan()); });
+$('restore').addEventListener('click', async () => {
+  $('restore').disabled = true; hint('plan-msg', '');
+  try { hint('plan-msg', await storeRestore(), 'good'); } catch (err) { hint('plan-msg', err.message, 'bad'); }
+  $('restore').disabled = false;
 });
 startPaywall().catch((e) => console.warn('paywall', e));
 
