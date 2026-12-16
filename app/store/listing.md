@@ -14,7 +14,7 @@ notes are in `review-notes.md`.
 | SKU | rys-rad-waves | |
 | Primary category | Games, subcategory Sports (second subcategory: Simulation) | |
 | Secondary category | Sports (optional) | |
-| Copyright | 2026 Braickish | |
+| Copyright | 2026 Braickish LLC | |
 | Price | Free, with in-app purchases: Wave Pass (non-consumable), Pro monthly and Pro annual (auto-renewing) | |
 | Support URL | https://rysradwaves.com/support.html | |
 | Marketing URL | https://rysradwaves.com | |
