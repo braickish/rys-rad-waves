@@ -40,11 +40,17 @@ try {
     for (const seed of [3, 5]) {
       await b.go(b.base + `?play&auto&startview=barrel&wave=reef&seed=${seed}`);
       await b.waitFor("window.__dbg && window.__dbg.state === 'play'", 60000);
-      for (let i = 0; i < 18; i++) { await sleep(300); await snap(join(out, `barrel-${seed}-${String(i).padStart(2, '0')}.png`)); if (await b.evaluate('window.__dbg?.state') !== 'play') break; }
+      for (let i = 0; i < 60; i++) { // (every ~0.1 s, named by how high on the face she is: the low ones, h ~0.1, ~4 s in, are under the lip; the user, 2026-12-16)
+        const d = await b.evaluate('JSON.stringify(window.__dbg)').then((v) => JSON.parse(v || '{}'));
+        if (d.state !== 'play' || d.mode === 'wipe') break;
+        if (i > 15 && d.view) await snap(join(out, `barrel-${seed}-${String(i).padStart(2, '0')}-h${d.h.toFixed(2)}.png`));
+        await sleep(80);
+      }
     }
     console.log('barrel');
     // hang ten at Queens: the autopilot drops in, then the page takes over (window.__manual): Up walks to the nose, and the
-    // arrows hold a line mid-face in the pocket (as test/hang10.mjs) until she steps up (rider.js tenPocket ...)
+    // arrows hold a line mid-face in the pocket (as test/hang10.mjs) until she steps up (rider.js tenPocket ...). Walking up 3 s in,
+    // once the wave ahead has stood up, keeps the nose over the clean face, not the crumbling whitewater (the user, 2026-12-16)
     for (const seed of [3, 5]) {
       await b.go(b.base + `?play&auto&wave=queens&seed=${seed}`);
       await b.waitFor("window.__dbg && window.__dbg.state === 'play' && window.__dbg.mode === 'surf'", 60000);
@@ -52,17 +58,17 @@ try {
       await b.evaluate(`(() => {
         window.__manual = true;
         const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code }));
-        let held = null, presses = 0, last = 0;
+        let held = null, presses = 0, last = 0; const t0 = performance.now();
         setInterval(() => {
           const d = window.__dbg; if (!d || d.state !== 'play') return;
-          if (d.foot < 0.99 && presses < 6 && performance.now() - last > 700) { key('keydown', 'ArrowUp'); key('keyup', 'ArrowUp'); presses++; last = performance.now(); }
-          const want = Math.max(-0.5, Math.min(0.5, (0.55 - d.h) * 3)) * 57.3;
+          if (performance.now() - t0 > 3000 && d.foot < 0.99 && presses < 6 && performance.now() - last > 700) { key('keydown', 'ArrowUp'); key('keyup', 'ArrowUp'); presses++; last = performance.now(); }
+          const want = Math.max(-0.5, Math.min(0.5, (0.38 - d.h) * 3)) * 57.3; // (settles ~0.5 up the face)
           const s = Math.abs(want - d.phi) < 3.5 ? 0 : -Math.sign(want - d.phi); // (Queens is a right: Left turns down)
           const code = s > 0 ? 'ArrowLeft' : s < 0 ? 'ArrowRight' : null;
           if (code !== held) { if (held) key('keyup', held); if (code) key('keydown', code); held = code; }
         }, 16);
       })()`);
-      for (let t = 0, n = 0; t < 80 && n < 6; t++) {
+      for (let t = 0, n = 0; t < 140 && n < 6; t++) {
         const d = await b.evaluate('JSON.stringify(window.__dbg)').then((v) => JSON.parse(v || '{}'));
         if (d.state !== 'play' || d.mode !== 'surf') break;
         if (d.ten >= 0.95) await snap(join(out, `hangten-${seed}-${n++}.png`));
