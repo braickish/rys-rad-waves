@@ -6,6 +6,7 @@
 // so a missed message only means the next read catches up; the lobby also reads every 15 s).
 import { initAccount, currentUser } from './account.js';
 import { standings } from './heat.js';
+import { blockedEntrants, BLOCKED_NAME } from './safety.js';
 
 export const WAVE_NAMES = { point: 'Raglan', raglanPlus: 'Raglan+', reef: 'Pipe', queens: 'Queens', trestles: 'Trestles', dynamic: 'Dynamic', haleiwa: 'Haleiwa', tunas: 'Tunas', hazards: 'Hazards' };
 // The waves a new contest can be held on (the title screen's list, src/waves/index.js WAVES); older contests keep their names above.
@@ -104,6 +105,13 @@ export const cancelContest = (id) => rpc('cancel_contest', { contest_id: id });
 // (not in it, and it isn't public).
 // Condensed (step 7): `heats` is the bracket; `path` is yours while it runs: your round 1 heat, then your session for each
 // round after (heats.session_of: you), and `heat` the one to surf next (or the last).
+// (someone you've blocked reads "Blocked surfer" in every contest you see: src/safety.js)
+async function hideBlocked(d) {
+  if (!d?.contest?.id) return d;
+  const hide = await blockedEntrants(d.contest.id).catch(() => new Set());
+  if (hide.size) d.entrants = d.entrants.map((e) => (hide.has(e.id) ? { ...e, name: BLOCKED_NAME, blocked: true } : e));
+  return d;
+}
 export async function readContest(id) {
   const c = await initAccount();
   const [{ data: contest, error }, { data: entrants }, { data: heats }] = await Promise.all([
@@ -130,8 +138,8 @@ export async function readContest(id) {
   // the scored waves, so a live heat's totals show before it closes (heat_entries.total is written at the close)
   const ids = [...all, ...sessions.filter((h) => h.session_of === me?.id)].map((h) => h.id);
   const { data: rides } = ids.length ? await c.from('rides').select('heat_id, entrant_id, wave_no, score, caught_at, replay_path').in('heat_id', ids) : { data: [] };
-  return { contest, entrants: entrants || [], heats: all, rides: rides || [], heat, condensed, path,
-    final: !!heat && (path.length ? heat.round === rounds : inRound(heat.round) === 1), rounds };
+  return hideBlocked({ contest, entrants: entrants || [], heats: all, rides: rides || [], heat, condensed, path,
+    final: !!heat && (path.length ? heat.round === rounds : inRound(heat.round) === 1), rounds });
 }
 
 // Watching a contest you're not in (the lobby, once it's started): anyone with the code, signed in or not, read-only.
@@ -141,7 +149,7 @@ export async function watchContest(code) {
   const { data, error } = await c.rpc('watch_contest', { code });
   if (error) throw error;
   if (!data) return null;
-  return { ...data, watching: true, heat: null, final: false, rounds: Math.max(0, ...data.heats.map((h) => h.round)) };
+  return hideBlocked({ ...data, watching: true, heat: null, final: false, rounds: Math.max(0, ...data.heats.map((h) => h.round)) });
 }
 
 // A contest for whoever's looking (its page, its recap): the full read for its host and the people in it, else watching
@@ -233,6 +241,7 @@ const WORDS = {
   emailed_already: 'They were emailed in the last day already.',
   too_many_emails: "That's enough invite emails for today. Try again tomorrow.",
   send_failed: "Couldn't send the email. Try again in a minute.",
+  cant_invite: "They can't be invited to your contests.",
 };
 export function describeContestError(e) {
   const code = e?.hint || e?.message;

@@ -5,6 +5,7 @@
 import { initAccount, describeAuthError, currentUser } from './account.js';
 import { contestByCode, contestFor, spotName, lengthName } from './contests.js';
 import { JERSEYS } from './heat.js';
+import { openReport, blockedHandles } from './safety.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) if (k != null) e.append(k); return e; };
@@ -36,10 +37,11 @@ try {
     $('missing-why').textContent = !preview ? `There's no contest with the code ${code || 'given'}.` : "Couldn't load it. Check your connection and try again.";
   } else {
     const k = d.contest;
+    const hostBlocked = !!preview.host_handle && (await blockedHandles().catch(() => new Set())).has(preview.host_handle);
     $('contest').hidden = false;
     document.title = `${k.name} · Ry's Rad Waves`;
     $('c-name').textContent = k.name;
-    $('c-what').textContent = `${spotName(k)} · ${lengthName(k)} a heat${preview.host_handle ? ` · hosted by @${preview.host_handle}` : ''} · ${d.entrants.length} surfers`;
+    $('c-what').textContent = `${spotName(k)} · ${lengthName(k)} a heat${preview.host_handle ? ` · hosted by ${hostBlocked ? 'a surfer you blocked' : `@${preview.host_handle}`}` : ''} · ${d.entrants.length} surfers`;
     const last = d.heats[d.heats.length - 1], win = k.state === 'done' && last?.heat_entries.find((x) => x.place === 1);
     const name = (id) => d.entrants.find((e) => e.id === id)?.name || '?';
     $('c-state').textContent = k.state === 'done' ? `${win ? `🏆 Won by ${name(win.entrant_id)} · ` : ''}${day(k.ended_at || k.created_at)}`
@@ -59,7 +61,10 @@ try {
     // who's a member (their page) and every wave
     const users = d.entrants.map((e) => e.user_id).filter(Boolean);
     const { data: profiles } = users.length ? await c.from('profiles').select('id, handle').in('id', users) : { data: [] };
-    const handleOf = (entrantId) => profiles?.find((p) => p.id === d.entrants.find((e) => e.id === entrantId)?.user_id)?.handle;
+    const handleOf = (entrantId) => { const e = d.entrants.find((x) => x.id === entrantId); return e?.blocked ? null : profiles?.find((p) => p.id === e?.user_id)?.handle; }; // (not someone you've blocked)
+    // Report this contest (src/safety.js): anyone but its host
+    $('report-foot').hidden = !!k.host && currentUser()?.id === k.host;
+    $('report-contest').addEventListener('click', () => openReport({ kind: 'contest', contestId: k.id }, `the contest “${k.name}”`));
     const rides = [...(d.rides || [])].sort((a, b) => a.wave_no - b.wave_no);
     // the host: score checks
     const host = !!k.host && currentUser()?.id === k.host; // (a watcher's view has no host id)

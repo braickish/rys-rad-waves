@@ -14,15 +14,16 @@
 </head>
 <body>
 <main>
-  <div class="top"><a class="brand" href="./">Ry's Rad Waves</a><a id="edit" href="account.html" hidden>Edit your profile</a></div>
+  <div class="top"><a class="brand" href="./">Ry's Rad Waves</a><a id="edit" href="account.html" hidden>Edit your profile</a><span id="more-slot" hidden></span></div>
   <div id="loading" class="sub">Loading…</div>
   <div id="missing" hidden><h1>No surfer here</h1><p class="sub">There's no one called <b id="missing-handle"></b>. <a href="./">Go surf</a>.</p></div>
   <div id="profile" hidden>
     <h1 id="p-name"></h1>
     <p class="sub"><span id="p-dot" class="dot"></span><span id="p-handle"></span> · surfing since <span id="p-since"></span></p>
     <p id="p-where" class="where" hidden></p>
-    <section class="panel"><h2>Breaks</h2><div id="p-breaks" class="cards"></div><p id="p-breaks-none" class="empty" hidden>No public breaks yet.</p></section>
-    <section class="panel"><h2>Contest results</h2><div id="p-results" class="results"></div><p id="p-results-none" class="empty" hidden>No public contests yet.</p></section>
+    <section id="blocked" class="panel" hidden><p class="empty">You've blocked this surfer: you don't see their breaks or results, and their name in contests reads "Blocked surfer".</p><p><button type="button" class="quiet" id="unblock">Unblock</button></p></section>
+    <section class="panel own-stuff"><h2>Breaks</h2><div id="p-breaks" class="cards"></div><p id="p-breaks-none" class="empty" hidden>No public breaks yet.</p></section>
+    <section class="panel own-stuff"><h2>Contest results</h2><div id="p-results" class="results"></div><p id="p-results-none" class="empty" hidden>No public contests yet.</p></section>
     <p class="foot"><a href="map.html">Where everyone surfs from</a></p>
   </div>
 </main>

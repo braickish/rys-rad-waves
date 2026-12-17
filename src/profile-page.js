@@ -5,6 +5,7 @@ import { JERSEYS } from './heat.js';
 import { publicBreaks, thumbUrl, surfLink } from './breaks.js';
 import { countryName, flag } from './countries.js';
 import { WAVE_NAMES } from './contests.js';
+import { myBlocks, surferMenu, confirmBlock, openReport, moreButton } from './safety.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) if (k != null) e.append(k); return e; };
@@ -23,7 +24,16 @@ try {
     $('p-dot').style.background = JERSEYS.find((j) => j.id === p.jersey)?.color || '#888';
     $('p-since').textContent = new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     document.title = `${p.display_name || '@' + p.handle} · Ry's Rad Waves`;
-    onAccount((s) => { $('edit').hidden = s?.user?.id !== p.id; });
+    const label = `@${p.handle}`;
+    // Report and Block (src/safety.js): the ⋯ menu on someone else's page; blocked, their breaks and results aren't shown
+    const blockedView = async () => {
+      const blocked = (await myBlocks()).has(p.id);
+      $('blocked').hidden = !blocked;
+      for (const el of document.querySelectorAll('.own-stuff')) el.hidden = blocked;
+    };
+    $('more-slot').append(moreButton(`Report or block ${label}`, () => surferMenu(p.id, label, blockedView)));
+    $('unblock').addEventListener('click', async () => { if (await confirmBlock(p.id, label)) blockedView(); });
+    onAccount((s) => { const own = s?.user?.id === p.id; $('edit').hidden = !own; $('more-slot').hidden = own; if (!own) blockedView(); });
     // where they surf from
     const where = [p.city, p.country && countryName(p.country)].filter(Boolean).join(', ');
     if (where) { $('p-where').hidden = false; $('p-where').textContent = `${flag(p.country)} Surfs from ${where}`.trim(); }
@@ -32,7 +42,10 @@ try {
     $('p-breaks-none').hidden = breaks.length > 0;
     for (const b of breaks) {
       const img = thumbUrl(b) ? h('img', { src: thumbUrl(b), alt: '', loading: 'lazy' }) : h('div', { className: 'nothumb' });
-      $('p-breaks').append(h('a', { className: 'card', href: surfLink(b.id) }, img, h('b', { textContent: b.name }), h('span', { textContent: 'Surf it →' })));
+      const flag = h('button', { type: 'button', className: 'card-flag', textContent: 'Report', title: `Report the break “${b.name}”` });
+      flag.addEventListener('click', () => openReport({ kind: 'break', breakId: b.id }, `the break “${b.name}”`));
+      onAccount((s) => { flag.hidden = s?.user?.id === p.id; });
+      $('p-breaks').append(h('div', { className: 'card-wrap' }, h('a', { className: 'card', href: surfLink(b.id) }, img, h('b', { textContent: b.name }), h('span', { textContent: 'Surf it →' })), flag));
     }
     // contest results (public contests that are over)
     const { data: results } = await c.rpc('profile_results', { handle: p.handle });

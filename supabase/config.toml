@@ -482,5 +482,9 @@ verify_jwt = true
 verify_jwt = false
 
 # App Review's account (app/README.md): its fixed code is the check; the reviewer isn't signed in yet.
+# Report and Block: a player reports a surfer, break or contest (as themselves); it's saved and emailed to us.
+[functions.report]
+verify_jwt = true
+
 [functions.review-sign-in]
 verify_jwt = false

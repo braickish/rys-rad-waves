@@ -52,6 +52,10 @@ select { font: 500 16px Rubik, sans-serif; color: var(--ink); background: #fff; 
 .card img, .card .nothumb { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #123a52; }
 .card b { display: block; padding: 8px 10px 2px; font-size: 14px; }
 .card span { display: block; padding: 0 10px 9px; font-size: 12px; color: var(--teal); font-weight: 700; }
+/* (Report on a break's card: src/safety.js) */
+.card-wrap { position: relative; }
+.card-flag { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 3px 9px; background: rgba(11,26,36,.72); color: var(--text); border: 1px solid var(--line); }
+.report-link { background: none; border: 0; padding: 0; color: var(--dim); font: 500 13px Rubik, sans-serif; text-decoration: underline; cursor: pointer; }
 .results { display: grid; gap: 8px; }
 .result { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; background: rgba(255,255,255,.05); border-radius: 12px; padding: 9px 12px; color: var(--text); text-decoration: none; }
 .result .pl { font: 400 20px Bungee, sans-serif; color: var(--yellow); grid-row: span 2; min-width: 2.2em; text-align: center; }
@@ -96,3 +100,5 @@ main.wide { max-width: 980px; }
 .pattern-btn.on { background: var(--teal); color: var(--ink); border-color: #fff; }
 #style-form.locked .swatches, #style-form.locked .pattern-row { opacity: .45; pointer-events: none; }
 .recap video { display: block; width: 100%; border-radius: 12px; background: #000; margin-bottom: 10px; }
+.blocks { display: grid; gap: 8px; margin-bottom: 8px; }
+.block-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: rgba(255,255,255,.05); border-radius: 12px; padding: 7px 8px 7px 12px; }

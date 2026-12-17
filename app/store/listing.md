@@ -111,13 +111,17 @@ Answer the questionnaire as the game is:
   (A wipeout is a splash and a tumble in the whitewater, nothing more.)
 - **Contests**: None. Apple means sweepstakes with prizes; the game's surf contests have no prizes or entry fees.
 - **User-generated content: Yes.** Players pick a handle and name (shown on their page, contest boards and the map)
-  and can share breaks they build. Handles and names go through a blocked-words check; there's no chat or messaging.
+  and can share breaks they build. Every name goes through a blocked-words check; there's no chat or messaging. Players
+  can report and block (below).
 - **Unrestricted web access: No.** **In-app purchases: Yes.**
 - Expect 4+ or 9+. Answer as above and let Apple's form set it.
 
-Guideline 1.2 asks apps with user content for a way to report it and to block abusive users, as well as the filter and
-a contact address the game has. The game has no Report or Block button yet, so a review could ask for one (handles,
-names and shared breaks are what other players see).
+Guideline 1.2 asks apps with user content for a filter, a way to report it, a way to block abusive users, and a contact
+address. All four are in (2026-12-17): a blocked-words check on every name players write (handles, names, cities,
+breaks, contests, nicknames); Report on a surfer's profile (⋯), on each public break, and on a contest (its page and its
+lobby); Block on a surfer's profile and in a contest lobby (blocked surfers read "Blocked surfer" and can't invite you;
+unblock on the account page); reports emailed to howdy@rysradwaves.com to act on within a day (app/README.md
+"Reports"); and the terms' no-tolerance clause. The review notes say where they are.
 
 ## App Privacy ("nutrition label")
 

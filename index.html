@@ -212,6 +212,7 @@
   .lobby-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
   .lobby-list li { display: flex; justify-content: space-between; gap: 10px; background: rgba(11,26,36,.55); border-radius: 10px; padding: 7px 12px; font-weight: 700; font-size: 14px; }
   .lobby-list li .here { font-weight: 500; font-size: 12px; opacity: .75; }
+  .lobby-list li .lobby-right { display: flex; gap: 12px; align-items: center; }
   .lobby-list li.away .here { opacity: .45; }
   .lobby-more { display: flex; gap: 14px; }
   .lobby-recap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -415,7 +416,7 @@
         <a id="lobby-heat-recap" class="start lobby-heat-recap" href="./" hidden>▶ Watch your heat's recap</a>
         <div id="lobby-msg" class="heat-note" hidden></div>
         <div id="lobby-recap" class="lobby-recap" hidden><a id="lobby-recap-play" class="start" href="./">▶ Watch the recap</a><div class="lobby-more"><a id="lobby-recap-make" class="acct-link" href="./" hidden>Make the recap video</a><a id="lobby-results" class="acct-link" href="./">All the results</a></div></div>
-        <div class="lobby-more"><button id="lobby-leave" type="button" class="acct-link" hidden>Leave</button><button id="lobby-cancel" type="button" class="acct-link" hidden>Cancel contest</button></div>
+        <div class="lobby-more"><button id="lobby-leave" type="button" class="acct-link" hidden>Leave</button><button id="lobby-cancel" type="button" class="acct-link" hidden>Cancel contest</button><button id="lobby-report" type="button" class="acct-link" hidden>Report this contest</button></div>
       </div>
       <div id="waves" class="waves"></div>
       <div id="boards-wrap" hidden><div class="list-head">Board</div><div id="boards" class="waves"></div></div>

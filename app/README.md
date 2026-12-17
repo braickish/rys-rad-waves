@@ -97,6 +97,23 @@ and `xcodebuild -exportArchive -archivePath <dir>/App.xcarchive -exportOptionsPl
 with ExportOptions `method` app-store-connect, `destination` upload, `teamID` 4997P4A979. It needs Xcode signed in to the
 developer Apple ID (Xcode > Settings > Accounts).
 
+## Reports
+
+Report and Block (App Store Guideline 1.2; `src/safety.js`, migration `20261217000000_report_block.sql`): players
+report a surfer, a break or a contest; each report is saved in `public.reports` and emailed to howdy@rysradwaves.com
+(the `report` Edge Function; `REPORTS_TO` changes where). Apple expects action **within a day**. In the cloud's SQL
+editor:
+
+- Open reports (also any whose email failed): `select * from public.reports where handled_at is null order by created_at;`
+- Act on what's wrong, for example:
+  - a name: `update public.profiles set display_name = null where id = '<user id>';` (a bad handle: give them a plain
+    one, `update public.profiles set handle = 'surfer_<6 digits>' where id = '<user id>';`)
+  - a break: `update public.breaks set visibility = 'private' where id = '<break id>';` (or delete it)
+  - a contest: `update public.contests set name = 'Contest' where id = '<contest id>';` (or cancel it)
+  - an abusive player: Authentication > Users > the user > Ban user (a long time), or delete them.
+- Then mark it done: `update public.reports set handled_at = now(), handled_note = '<what you did>' where id = '<report id>';`
+- Add a word the filter should refuse: `insert into private.blocked_words (word, whole) values ('<word>', false);`
+
 ## Still to do
 
 The App Store listing (description, keywords, category Games > Sports, age rating, support URL, App Privacy answers),

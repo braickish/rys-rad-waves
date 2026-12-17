@@ -23,6 +23,7 @@ import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, con
 import { sendMagicLink } from './account.js';
 import { codeForm } from './code-entry.js';
 import { updateNow } from './native.js';
+import { surferMenu, openReport, blockedHandles } from './safety.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (id, text) => { const e = $(id); e.textContent = text || ''; e.hidden = !text; };
@@ -54,6 +55,7 @@ export function initLobby(showStep, { inHeat: heat = false, joinStep: js } = {})
   $('lobby-start').addEventListener('click', () => act(() => startContest(L.id)));
   $('lobby-leave').addEventListener('click', () => act(() => leaveContest(L.id)));
   $('lobby-cancel').addEventListener('click', () => { if (confirm('Cancel this contest for everyone?')) act(() => cancelContest(L.id)); });
+  $('lobby-report').addEventListener('click', () => L && openReport({ kind: 'contest', contestId: L.id }, `the contest “${L.preview?.name || 'this contest'}”`));
   $('lobby-share').addEventListener('click', share);
   const q = new URLSearchParams(location.search);
   if (q.get('contest') && !inHeat) updateNow().then(() => openLobby(q.get('contest').toUpperCase())); // (the iOS app: on today's game before the heat; src/native.js)
@@ -184,6 +186,7 @@ async function refresh() {
   const data = !inIt && preview && preview.state !== 'lobby' ? await watchContest(me.code).catch(() => read) : read;
   if (L !== me) return;
   me.preview = preview || me.preview; me.data = data;
+  me.hostBlocked = !!me.preview?.host_handle && (await blockedHandles().catch(() => new Set())).has(me.preview.host_handle);
   me.invites = me.preview?.mode === 'open' && me.preview.state === 'lobby' && read ? await readInvites(me.id).catch(() => []) : [];
   if (L !== me) return;
   render();
@@ -197,13 +200,17 @@ function render() {
   const mine = uid ? d?.entrants.find((e) => e.user_id === uid) : undefined; // (a watcher's view has no user ids)
   $('lobby-name').textContent = p.name;
   const open = p.mode === 'open';
-  $('lobby-what').textContent = `${open ? 'Open · ' : ''}${spotName(p)} · ${open ? `${p.end_minutes ? `${Number(p.end_minutes)} min` : `${p.end_waves} wave`} heats · ${p.open_format === 'condensed' ? `every round in ${roundsText(p.round_hours).replace(' a round', '')}` : roundsText(p.round_hours)}` : lengthName(p)}${p.host_handle ? ` · hosted by @${p.host_handle}` : ''}`;
+  $('lobby-what').textContent = `${open ? 'Open · ' : ''}${spotName(p)} · ${open ? `${p.end_minutes ? `${Number(p.end_minutes)} min` : `${p.end_waves} wave`} heats · ${p.open_format === 'condensed' ? `every round in ${roundsText(p.round_hours).replace(' a round', '')}` : roundsText(p.round_hours)}` : lengthName(p)}${p.host_handle ? ` · hosted by ${me.hostBlocked ? 'a surfer you blocked' : `@${p.host_handle}`}` : ''}`;
   // who's in
   const list = $('lobby-list'); list.innerHTML = '';
   if (d) {
     for (const e of d.entrants) {
       const here = me.present.includes(e.user_id);
-      list.append(h('li', { className: here ? '' : 'away' }, h('span', { textContent: e.name + (e.user_id === uid ? ' (you)' : '') }), h('span', { className: 'here', textContent: here ? 'here' : 'away' })));
+      const right = h('span', { className: 'lobby-right' }, h('span', { className: 'here', textContent: here ? 'here' : 'away' }));
+      const row = h('li', { className: here ? '' : 'away' }, h('span', { textContent: e.name + (e.user_id === uid ? ' (you)' : '') }), right);
+      // (Report or block someone else in it: src/safety.js; a watcher's view has no user ids)
+      if (e.user_id && e.user_id !== uid) right.append(h('button', { type: 'button', className: 'lobby-x', textContent: '⋯', title: `Report or block ${e.name}`, onclick: () => surferMenu(e.user_id, e.blocked ? 'this surfer' : e.name, () => refresh().catch(() => {})) }));
+      list.append(row);
     }
     for (const i of (me.invites || []).filter((x) => !x.accepted_at)) {
       const who = i.handle ? `@${i.handle}` : i.email; // (an invite by email: the host sees the address; the invitee, their own)
@@ -236,6 +243,7 @@ function render() {
   $('lobby-start').disabled = count < 2; // (a heat is 2 to 4 surfers: the host can't start alone, the user 2026-11-26)
   $('lobby-leave').hidden = !(lobby && mine);
   $('lobby-cancel').hidden = !(isHost && (lobby || state === 'running'));
+  $('lobby-report').hidden = isHost;
   $('lobby-recap').hidden = state !== 'done';
   clearInterval(me.count); me.count = null;
   $('lobby-surf').hidden = true; say('lobby-when', ''); $('lobby-heat-recap').hidden = true;

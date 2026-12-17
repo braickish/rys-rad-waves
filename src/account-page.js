@@ -7,6 +7,7 @@ import { handleFromEmail } from './account-ui.js';
 import { countriesByName, flag } from './countries.js';
 import { searchTowns } from './places.js';
 import { myContests, cancelContest, spotName, describeContestError } from './contests.js';
+import { myBlocks, unblock } from './safety.js';
 import { PALETTE, PATTERNS, PARTS, CUTS, BODIES, STANCES, hex, cleanStyling, cleanBody, cleanStance } from './styling.js';
 import { openPaywall, startPaywall, goToStripe } from './paywall.js';
 import { appStore, storePrices, storeRestore, manageAppStore, FALLBACK } from './store.js';
@@ -315,6 +316,26 @@ async function drawContests() {
   }
 }
 
+// Blocked surfers (src/safety.js): each with Unblock
+async function drawBlocks() {
+  const ids = [...await myBlocks()], el = $('my-blocks'); el.innerHTML = '';
+  $('my-blocks-none').hidden = ids.length > 0;
+  if (!ids.length) return;
+  const c = await initAccount();
+  const { data: who } = await c.from('profiles').select('id, handle').in('id', ids);
+  for (const id of ids) {
+    const p = who?.find((x) => x.id === id);
+    const row = document.createElement('div'); row.className = 'block-row';
+    const name = document.createElement(p ? 'a' : 'span');
+    name.textContent = p ? `@${p.handle}` : 'A guest';
+    if (p) name.href = `profile.html?u=${encodeURIComponent(p.handle)}`;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'quiet'; b.textContent = 'Unblock';
+    b.addEventListener('click', async () => { b.disabled = true; try { await unblock(id); drawBlocks(); } catch (e) { b.disabled = false; alert(describeAuthError(e)); } });
+    row.append(name, b); el.append(row);
+  }
+}
+
 try {
   await initAccount();
   let shownFor;
@@ -328,5 +349,6 @@ try {
     shownFor = u.id;
     try { profile = await myProfile(); fill(); } catch (err) { hint('save-msg', describeAuthError(err), 'bad'); }
     drawContests();
+    drawBlocks().catch((e) => console.warn('blocks', e));
   });
 } catch (err) { $('loading').textContent = describeAuthError(err); }
