@@ -81,12 +81,12 @@ frames in `app/store/raw/` (kept out of git), and `... raw iphone|ipad <dir>` ca
 
 | # | Caption | Subline | Frame |
 |---|---|---|---|
-| 1 | Surf real waves | Built from maps of the real reefs | Pipe: under the lip, the barrel throwing |
-| 2 | Snap off the top | Snaps, floaters, re-entries and airs | Raglan: a vertical snap called out |
+| 1 | Rad Waves | Built from maps of the real reefs | Pipe: under the lip, the barrel throwing |
+| 2 | Realistic Moves | Snaps, floaters, re-entries and airs | Raglan: a vertical snap called out |
 | 3 | Compete in heats | A panel of judges scores every wave | A practice heat: a 6.93 "Very good" with the five judges |
 | 4 | Build a break | Reef blocks and swell, then surf it | The builder |
-| 5 | Longboard Queens | A small, peeling right in Waikiki | Queens: a re-entry on the longboard |
-| 6 | Heavy ledges too | Pipe, Haleiwa, Tunas and Hazards | Tunas: a snap under the lip |
+| 5 | Walk the nose | Hang ten on the longboard at Queens | Queens: a hang ten |
+| 6 | Barrels too | Pull in deep at Pipe | Pipe: inside the barrel (the barrel view) |
 
 - iPhone 6.9" (1320 x 2868, the required iPhone set): `screenshots/iphone-1..6.png`
 - iPad 13" (2064 x 2752, required because the app runs on iPad): `screenshots/ipad-1..6.png`

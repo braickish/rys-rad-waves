@@ -1,6 +1,6 @@
 // The App Store screenshots (app/store/listing.md), with headless Chrome and WebGPU (test/browser-lib.mjs serves the repo).
 //   node app/store/capture.mjs raw <iphone|ipad> <out dir> [wave[:seed] ...]   candidate frames: an autopilot ride on each
-//        wave (a frame every 0.5 s), a practice heat's judges' sheet, and the builder. The autopilot's ride differs run to
+//        wave (a frame every 0.5 s), Pipe in the barrel view, a hang ten at Queens, a practice heat's judges' sheet, and the builder. The autopilot's ride differs run to
 //        run, so pick by eye and copy the ones you want to app/store/raw/<device>-<name>.png (the names in scenes.js).
 //   node app/store/capture.mjs frames <iphone|ipad>   app/store/screenshots/<device>-1..6.png: frame.html around each raw.
 // iPhone 6.9" is 1320 x 2868 (440 x 956 at 3x), iPad 13" 2064 x 2752 (1032 x 1376 at 2x). The Wave Pass lock is lifted
@@ -36,6 +36,40 @@ try {
       }
       console.log('ride', spec);
     }
+    // inside the barrel: Pipe from the drop-in in the barrel view (main.js startsInBarrelView); the tube's frames are ~3.5 s in
+    for (const seed of [3, 5]) {
+      await b.go(b.base + `?play&auto&startview=barrel&wave=reef&seed=${seed}`);
+      await b.waitFor("window.__dbg && window.__dbg.state === 'play'", 60000);
+      for (let i = 0; i < 18; i++) { await sleep(300); await snap(join(out, `barrel-${seed}-${String(i).padStart(2, '0')}.png`)); if (await b.evaluate('window.__dbg?.state') !== 'play') break; }
+    }
+    console.log('barrel');
+    // hang ten at Queens: the autopilot drops in, then the page takes over (window.__manual): Up walks to the nose, and the
+    // arrows hold a line mid-face in the pocket (as test/hang10.mjs) until she steps up (rider.js tenPocket ...)
+    for (const seed of [3, 5]) {
+      await b.go(b.base + `?play&auto&wave=queens&seed=${seed}`);
+      await b.waitFor("window.__dbg && window.__dbg.state === 'play' && window.__dbg.mode === 'surf'", 60000);
+      await sleep(600);
+      await b.evaluate(`(() => {
+        window.__manual = true;
+        const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code }));
+        let held = null, presses = 0, last = 0;
+        setInterval(() => {
+          const d = window.__dbg; if (!d || d.state !== 'play') return;
+          if (d.foot < 0.99 && presses < 6 && performance.now() - last > 700) { key('keydown', 'ArrowUp'); key('keyup', 'ArrowUp'); presses++; last = performance.now(); }
+          const want = Math.max(-0.5, Math.min(0.5, (0.55 - d.h) * 3)) * 57.3;
+          const s = Math.abs(want - d.phi) < 3.5 ? 0 : -Math.sign(want - d.phi); // (Queens is a right: Left turns down)
+          const code = s > 0 ? 'ArrowLeft' : s < 0 ? 'ArrowRight' : null;
+          if (code !== held) { if (held) key('keyup', held); if (code) key('keydown', code); held = code; }
+        }, 16);
+      })()`);
+      for (let t = 0, n = 0; t < 80 && n < 6; t++) {
+        const d = await b.evaluate('JSON.stringify(window.__dbg)').then((v) => JSON.parse(v || '{}'));
+        if (d.state !== 'play' || d.mode !== 'surf') break;
+        if (d.ten >= 0.95) await snap(join(out, `hangten-${seed}-${n++}.png`));
+        await sleep(300);
+      }
+    }
+    console.log('hang ten');
     await b.go(b.base + '?play&auto&heat=1m&seed=3&wave=point');
     if (await b.waitFor(`!document.getElementById('judge').hidden && document.getElementById('judge-heat').textContent`, 120000)) {
       for (let i = 0; i < 3; i++) { await sleep(700); await snap(join(out, `heat-${i}.png`)); }
