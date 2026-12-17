@@ -29,7 +29,9 @@ const SPEED_KEYS = ['vPocket', 'vLow', 'softMax', 'maxSpeed', 'minSpeed', 'foamP
 // 0.8 s from the middle: up the face 115 -> ~100 deg, down it 115 -> ~82; from the tail ~25% less)
 // (off the tail low on the face turning back toward it, the bottom turn: not slowed as the tail's turns toward the wall are, and
 // its rail share's drive x `tailUpDrive`; rider.js, the user, 2026-12-10)
-export const LONGBOARD_TURN = { rTop: 2.6, rBottom: 4.6, turn: 2.2, steepTurn: true, pivotRate: 2.6, tailUpDrive: 1.5 };
+// (out on the flats a turn from the middle no slower than `flatsTurn` rad/s, against `minTurn` elsewhere: there it had slowed to
+// 0.8 rad/s, ~2.5 s back to the face; now ~1.9 s. rider.js, the user, 2026-12-16)
+export const LONGBOARD_TURN = { rTop: 2.6, rBottom: 4.6, turn: 2.2, steepTurn: true, pivotRate: 2.6, tailUpDrive: 1.5, flatsTurn: 1.1 };
 // The longboard's speed rules, by the curl's speed so they carry to any wave (the user, 2026-12-13: at Queens she outran the face
 // trimming down it, 1.7x the curl, and the nose couldn't stall her back before she pearled):
 // - `dropTerminalCurl`: gravity down the face stops adding speed at this x the curl's speed where you are (smoothed): drag

@@ -1488,7 +1488,10 @@ function stepSurf(r, input, dt) {
   const tailUp = T.tailUpDrive && swing && r.pivotUp ? Math.max(0, -r.foot) * low : 0;
   const radius = (T.rTop + (T.rBottom - T.rTop) * low) * (r.carveArc ? T.bottomCarveRadius : 1 - (1 - T.hardRadius) * hard) * shufR * steepR;
   const rateCap = T.turn * (1 + (T.hardRate - 1) * hard) * shufT;
-  let rate = tubeTurnK(r, T) * (1 - (T.noseTurnDamp || 0) * r.nose) * clamp(r.speed / radius, T.minTurn, rateCap); // (damped in the barrel: subtler turns the deeper you are)
+  // (`flatsTurn`, the longboard, boards.js: out on the flats the board has slowed and its arc is wide, so a rail turn back to
+  // the face sat on `minTurn`; there its floor rises to `flatsTurn`, fading in from 15% of the face down to 5%. The user, 2026-12-16)
+  const minTurn = T.flatsTurn ? Math.max(T.minTurn, T.minTurn + (T.flatsTurn - T.minTurn) * (1 - sstep(0.05, 0.15, height))) : T.minTurn;
+  let rate = tubeTurnK(r, T) * (1 - (T.noseTurnDamp || 0) * r.nose) * clamp(r.speed / radius, minTurn, rateCap); // (damped in the barrel: subtler turns the deeper you are)
   if (sBack > 0) rate += (rateCap * tubeTurnK(r, T) - rate) * T.backPivot * sBack; // (back foot: a little more pivot, less tied to speed)
   // (energy pocket, shortboards, `skidDriveK`: the share of this turn's rate beyond what a carve at this speed can make,
   // speed / radius, comes from the minimum turn rate and the back foot's pivot: the tail skidding round, not the rail.
