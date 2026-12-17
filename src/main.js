@@ -1,6 +1,7 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, flatsFlow, waterFlowK, camScale, setBoards } from './rider.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
+import { shapeMike, speedoBox, inSpeedo, speedoColor } from './mike.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, endCountdown, sectionAhead, spitNow, RIDGE } from './wave.js';
 import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
 import { WAVES } from './waves/index.js';
@@ -59,7 +60,7 @@ setLayback(params.has('layback')); // (the layback snap, behind ?layback for now
 setRail(params.get('rail') !== '0'); // (rail drive, rider.js RAIL: on unless ?rail=0, the old physics for comparison; a replay reloads with its recording's)
 setFlowBase(Number(params.get('flow')) || 0); // (?flow=0.55: built waves' water rushing up the face whatever its slope, on trial, rider.js FLOW_BASE; a replay reloads with its recording's)
 // The surfer: the skinned MakeHuman body (body.js), the only body since 2026-11-18 (the parts surfer was dropped).
-const BODY_FILES = { guy: 'assets/body/guy.glb', girl: 'assets/body/girl.glb' };
+const BODY_FILES = { guy: 'assets/body/guy.glb', girl: 'assets/body/girl.glb', mike: 'assets/body/guy.glb' }; // (mike: ?mike, src/mike.js)
 const bodies = {}; // which -> { body, loading }
 // Colors per vertex (rgb + shine), painted from the bone each vertex follows and its rest-pose position: skin, and
 // our own clothes and hair (no clothing or hair assets: the user's call to keep to MakeHuman's core assets and make
@@ -92,6 +93,7 @@ const BODY_LOOKS = {
   girl: { skin: [0.84, 0.55, 0.36, 0.35], // (more tan, 2026-11-18, the user)
     hair: [0.43, 0.29, 0.17, 0.25], hairMid: [0.48, 0.33, 0.2], hairHi: [0.56, 0.39, 0.24] }, // (long brown hair: hana-likeness.jpg, 2026-11-18)
 };
+BODY_LOOKS.mike = BODY_LOOKS.guy;
 const WETSUIT = [0.045, 0.047, 0.055, 0.4];
 const TOPPER = [0.06, 0.3, 0.32, 0.3]; // (a dark teal neoprene long-sleeve top: navy matched the blue boardshorts)
 // The competition jersey (heats, the user 2026-11-24): a short-sleeve lycra jersey in the heat colour (short sleeves, not
@@ -120,11 +122,12 @@ function bodyColors(m, which, outfit, jersey = null, style = {}) {
   const c = new Float32Array(m.vertexCount * 4);
   const kneeY = m.rest.calf_l.head[1], waistY = m.rest.spine_01.head[1] + 0.02, neckY = m.rest.neck_01.head[1];
   const hipY = m.rest.thigh_l.head[1];
+  const SPEEDO = which === 'mike' ? speedoBox(m) : null; // (?mike: his pink Speedo, over everything, src/mike.js)
   for (let v = 0; v < m.vertexCount; v++) {
     const bone = dom[v], x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2];
     let col = L.skin;
     const hipBone = /^(pelvis|spine_01|thigh_[lr]|Root)$/.test(bone) || (bone.startsWith('calf') && y > kneeY + 0.06);
-    if (which === 'guy') {
+    if (which === 'mike') { /* (no boardshorts: the Speedo, below) */ } else if (which === 'guy') {
       // (the boardshorts up 3 cm from the waist line: at it, his lower back and the top of the crack showed above them, the user, 2026-12-02)
       const shortsY = waistY + 0.03;
       if (hipBone && y < shortsY && y > kneeY + 0.07) col = y > shortsY - 0.035 ? band : (cloth(x, y, z) || shorts);
@@ -214,6 +217,7 @@ function bodyColors(m, which, outfit, jersey = null, style = {}) {
       const t = ((x - a[0]) * ex + (y - a[1]) * ey + (z - a[2]) * ez) / (ex * ex + ey * ey + ez * ez);
       if (t < 0.45) col = t > 0.39 ? Jtrim : J;
     }
+    if (SPEEDO && inSpeedo(SPEEDO, x, y, z, bone)) col = speedoColor(SPEEDO, x, y, z);
     // hair painted on the scalp: the hairline high at the forehead, above the ears at the sides, low at the nape
     if (outfit === 'hood' && (bone === 'head' || bone === 'neck_01')) {
       // (the hood: all of the head and neck but an oval for the face, from the brow to the chin)
@@ -343,7 +347,7 @@ function shapeGirl(m, k = BUTT) {
 window.__shapeGirl = shapeGirl; // (tests)
 function loadBody(which) {
   const b = bodies[which] ||= { body: null, loading: null };
-  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') shapeGirl(m); fitJoints(m); const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
+  if (!b.body && !b.loading) b.loading = loadSkinnedGLB(BODY_FILES[which]).then((m) => { if (which === 'girl') shapeGirl(m); if (which === 'mike') shapeMike(m); fitJoints(m); const bc = bodyColors(m, which); Object.assign(b, { body: createBody(m), model: m, colors: bc.colors, outfits: { ':': bc.colors }, head: bc.head, which }); }).catch((e) => console.error('body', e));
   return b;
 }
 window.__bodyColors = bodyColors; // (tests: the paint map, test/jersey.mjs)
@@ -374,6 +378,7 @@ function keepLook() {
 }
 // Which surfer (male or female): a replay's rider's, else yours (profiles.surfer, free), else the wave's own.
 function currentBody() {
+  if (params.has('mike')) return 'mike'; // (the easter egg: src/mike.js)
   const pick = player ? cleanBody(player.rec.surfer) : cleanBody(cachedProfile()?.surfer ?? keptLook()?.surfer);
   return pick || (WAVE.surfer === 'girl' ? 'girl' : 'guy');
 }
@@ -1611,7 +1616,7 @@ async function main() {
   try {
     renderer = await createRenderer(canvas, { mistLayer: params.get('mistlayer') === '0' ? false : params.get('mistlayer') === '2' ? 2 : 4, timing: params.has('perf'), adaptive: !params.has('fixedres') }); // (the soft spray at a quarter resolution by default since 2026-11-29: a touch faster than half on a laptop on battery; ?mistlayer=2 at half, ?mistlayer=0 full resolution in the scene to compare; ?perf: the GPU's own time; renderer.js)
     if (params.has('perf')) perf = startPerf(renderer.device, renderer.gpuTimes); // (?perf: where each frame's time goes, perf.js)
-    const first = WAVE.surfer === 'girl' ? 'girl' : 'guy';
+    const first = params.has('mike') ? 'mike' : WAVE.surfer === 'girl' ? 'girl' : 'guy';
     await loadBody(first).loading; // (the surfer is there from the first frame)
     loadBody(first === 'girl' ? 'guy' : 'girl');
   } catch (err) {
