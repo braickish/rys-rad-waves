@@ -6,7 +6,8 @@
 //
 // Here the criteria are made concrete (the user's outline):
 //   difficulty x criticality: each maneuver a base value (airs > snaps > cutbacks > bottom turns; barrels by time and depth),
-//     x where it happened (in the pocket, at the lip, vs out on the shoulder)
+//     x where it happened (in the pocket, at the lip, vs out on the shoulder; a barrel: how you got in, from the drop or
+//     stalling for it, rules 3)
 //   execution: a sketchy landing (backwards) halves it; the speed kept coming out of it; a fall within 0.6 s voids it
 //   combination: different major maneuvers linked within 2 s grow a multiplier (x1.12 per link, up to x1.5); a stall breaks it
 //   variety: repeats of the same maneuver worth 1, 0.7, 0.4, 0.2, then nothing; and of the same kind (FAMILY: snaps, re-entries,
@@ -22,18 +23,23 @@
 
 // ---- the ride log: fed every physics step after stepRider (main.js) ----
 export function createRideLog() {
-  return { time: 0, moves: [], launch: null, tubeIn: null, n: 0, speedRatio: 0, stall: 0, stalled: false, end: null };
+  return { time: 0, moves: [], launch: null, tubeIn: null, n: 0, speedRatio: 0, stall: 0, stalled: false, end: null, up: null, slowAt: -9, stalls: 0, entry: null };
 }
 const MAJOR_EXCLUDE = new Set(['bottomTurn']);
 // r: the rider after this step (its events are this step's); curl: the curl's speed now (PEEL_SPEED)
 export function logStep(log, r, dt, curl) {
   log.time += dt;
+  if (log.up == null && r.mode === 'surf' && !(r.paddle > 0)) log.up = log.time; // (popped up: the ride's start for a barrel from the drop)
+  // (slowing down for the barrel, rules 3: the stall (pushing on the tail) or bogging below 0.6x the curl, out of the tube; bogging
+  // only once the drop has had its second to get you going)
+  if (r.mode === 'surf' && !r.tube && log.up != null && log.time - log.up > 1 && r.speed < 0.6 * curl) log.slowAt = log.time;
   if (r.mode === 'surf') {
     log.n++; log.speedRatio += Math.min(1.6, r.speed / Math.max(1, curl));
     if ((r.idle || 0) > 1.0 || r.speed < 0.6 * curl) { log.stall += dt; log.stalled = true; } // (stalled: no input for a while, or bogged)
   }
   const at = () => { const o = { t: log.time, speed: r.speed, pocket: r.pocket || 0, height: r.height || 0, stalled: log.stalled }; log.stalled = false; return o; }; // (stalled: since the last maneuver)
   for (const e of r.events) {
+    if (e.type === 'stall' && !r.tube) { log.slowAt = log.time; log.stalls++; }
     if (e.type === 'move') log.moves.push({ kind: e.move, ...at(), combo: !!e.combo, tube: !!e.tube });
     else if (e.type === 'launch') log.launch = { ...at(), big: !!e.big };
     else if (e.type === 'airCancel') log.launch = null; // (a turn straight after the launch: the lip's turn, not an air; rider.js stepAir)
@@ -41,17 +47,30 @@ export function logStep(log, r, dt, curl) {
       const L = log.launch || at();
       log.moves.push({ kind: 'air', t: log.time, speed: L.speed, pocket: L.pocket, height: L.height, stalled: !!L.stalled, spins: e.spins || 0, flips: e.flips || 0, big: !!e.big, backwards: !!e.backwards, airTime: e.airTime || 0 });
       log.launch = null;
-    } else if (e.type === 'barrelEnter') log.tubeIn = log.time;
-    else if (e.type === 'barrelExit' && e.time > 0.4) { log.moves.push({ kind: 'barrel', ...at(), time: e.time, depth: e.avgDepth || 0, made: true }); log.tubeIn = null; }
+    } else if (e.type === 'barrelEnter') { log.tubeIn = log.time; log.entry = entryOf(log); }
+    else if (e.type === 'barrelExit' && e.time > 0.4) { log.moves.push({ kind: 'barrel', ...at(), time: e.time, depth: e.avgDepth || 0, made: true, entry: log.entry }); log.tubeIn = null; }
     else if (e.type === 'noseride' && e.time > 0.3) log.moves.push({ kind: 'noseride', ...at(), time: e.time, ten: e.tenTime || 0 });
     else if (e.type === 'wipe' && !log.end) {
-      if (log.tubeIn != null && log.time - log.tubeIn > 1) log.moves.push({ kind: 'barrel', ...at(), time: log.time - log.tubeIn, depth: 0.5, made: false }); // (caught inside)
+      if (log.tubeIn != null && log.time - log.tubeIn > 1) log.moves.push({ kind: 'barrel', ...at(), time: log.time - log.tubeIn, depth: 0.5, made: false, entry: log.entry }); // (caught inside)
       log.end = { t: log.time, fall: !e.ended && !r.stepOff, reason: e.reason };
     }
   }
   // the speed kept 0.6 s after each maneuver (execution)
   for (const m of log.moves) if (m.after == null && log.time - m.t >= 0.6) m.after = r.speed;
 }
+
+// How you got into the barrel (rules 3, the user, 2026-12-18: "better if they are tubed from the drop rather than having to slow
+// down to get into the tube"). 'drop': in within DROP_IN s of popping up, no stall, nothing but bottom turns before it: the takeoff
+// straight into the tube. 'slowed': a stall, or bogged down, within SLOW_IN s before going in: waiting for the curl to catch you.
+// (Stalling once inside, to stay deep, costs nothing here: depth pays for it.)
+export const DROP_IN = 3.5, SLOW_IN = 1.5;
+function entryOf(log) {
+  if (log.time - log.slowAt <= SLOW_IN) return 'slowed';
+  if (log.up != null && log.time - log.up <= DROP_IN && !log.stalls && log.moves.every((m) => m.kind === 'bottomTurn')) return 'drop';
+  return null;
+}
+export const ENTRY = { drop: 1.2, slowed: 0.85 };
+export const DEPTH = { at0: 0.4, per: 1.4, full: 3, tail: 0.5 }; // (rules 3, baseValue: x(at0 + per x depth); past `full` s, seconds near the mouth count `tail`)
 
 // ---- values ----
 // Base values in raw points (a maneuver's worth done well in the pocket): airs above snaps, snaps above cutbacks, cutbacks above
@@ -68,10 +87,15 @@ const FLIP_VALUE = 10;
 const flipName = (m) => (m.flips ? `${Math.abs(m.flips) > 1 ? `${Math.abs(m.flips)}x ` : ''}${m.flips > 0 ? 'backflip' : 'frontflip'}` : '');
 const CATEGORY = (m) => (m.kind === 'air' ? 'air' : m.kind === 'barrel' ? 'barrel' : ['snap', 'verticalSnap', 'reentry', 'slash', 'layback', 'roundhouse', 'rebound', 'rebound180', 'lip180'].includes(m.kind) ? 'power' : 'other');
 const keyOf = (m) => (m.kind === 'air' ? `air${Math.min(720, m.spins)}${m.flips ? `flip${Math.sign(m.flips)}` : ''}` : m.kind === 'slash' && m.tube ? 'barrelSlash' : m.kind);
-function baseValue(m, v2) {
+function baseValue(m, rules) {
+  const v2 = rules >= 2;
   if (m.kind === 'air') return (AIR_VALUES[Math.min(720, m.spins)] + FLIP_VALUE * Math.min(2, Math.abs(m.flips || 0))) * (m.big ? 1.25 : 1);
   if (m.kind === 'barrel') { // (time in the tube, more the deeper; caught inside: a little)
-    const b = (2.5 + 2.6 * m.time) * (0.7 + 0.9 * m.depth);
+    // (rules 3, the user, 2026-12-18: depth to count more. The user's Pipe contest: a 9.6 s tube at the mouth (0.23 deep) scored
+    // 8.73, near the 8.5 s one at 0.68: time alone carried it. Now past DEPTH.full s, a second in the tube counts by how deep it
+    // was: from DEPTH.tail at the mouth to all of it from 0.7 deep; and the value x(at0 + per x depth))
+    const t = rules >= 3 ? Math.min(m.time, DEPTH.full) + Math.max(0, m.time - DEPTH.full) * (DEPTH.tail + (1 - DEPTH.tail) * sstep(0.2, 0.7, m.depth)) : m.time;
+    const b = (2.5 + 2.6 * t) * (rules >= 3 ? DEPTH.at0 + DEPTH.per * m.depth : 0.7 + 0.9 * m.depth);
     // (rules 2, the user, 2026-12-18: a really deep barrel and a clean exit at a wave like Pipe can score high on its own: deep AND
     // long pays more than either (DEEP_LONG), up to 40, not 16, where one barrel at Pipe topped out at 7.9 however deep or long)
     if (!m.made) return Math.min(16, b) * 0.3; // (caught inside: no more for how deep it was)
@@ -81,12 +105,16 @@ function baseValue(m, v2) {
   if (m.kind === 'slash' && m.tube) return 4.5;
   return MOVE_VALUES[m.kind] ?? 0.5;
 }
-// Judging rules (2026-12-18). 1: the first rules; 2: the best few, variety by kind, finishing, commitment, deep barrels. A contest
+// Judging rules (2026-12-18). 1: the first rules; 2: the best few, variety by kind, finishing, commitment, deep barrels; 3: depth a
+// little more, and past 3 s more still (DEPTH), and a barrel from the drop x1.2, one stalled for x0.85 (ENTRY). A contest
 // is judged by the rules in force when it was made (rulesFor its created_at), start to finish: a change never lands mid-contest
 // (the user: "contests that might be mid-run"). Free surf and practice heats: RULES. A recording keeps the rules it was judged by.
-export const RULES = 2;
-export const RULES_2_FROM = '2026-12-18T18:30:00Z';
-export const rulesFor = (createdAt) => (createdAt && Date.parse(createdAt) < Date.parse(RULES_2_FROM) ? 1 : RULES);
+export const RULES = 3;
+export const RULES_2_FROM = '2026-12-18T18:30:00Z', RULES_3_FROM = '2026-12-18T23:00:00Z';
+export const rulesFor = (createdAt) => {
+  const t = createdAt ? Date.parse(createdAt) : NaN;
+  return t < Date.parse(RULES_2_FROM) ? 1 : t < Date.parse(RULES_3_FROM) ? 2 : RULES;
+};
 const DEEP_LONG = 1.2; // (the deep-and-long bonus: x(1 + 1.2 (depth - 0.6)(seconds - 2)): 4 s at 0.85 deep x1.6)
 export const SPIT_FALL = 1.0; // (rules 2: a fall within this long after the barrel's exit: not made, not a clean exit)
 // (2026-12-18, the user: "too easy to get scoring high", and realistic surfing should pay: a long wall of ordinary hits ending in a
@@ -128,9 +156,9 @@ export function scoreRide(log, { size = 1, seed = 1, seen = new Set(), rules = R
   for (const m0 of log.moves) {
     const spat = v2 && m0.kind === 'barrel' && m0.made && log.end && log.end.fall && log.end.t - m0.t < SPIT_FALL; // (out of the barrel and straight down)
     const m = spat ? { ...m0, made: false } : m0;
-    const k = keyOf(m), base = baseValue(m, v2), major = !MAJOR_EXCLUDE.has(m.kind);
+    const k = keyOf(m), base = baseValue(m, rules), major = !MAJOR_EXCLUDE.has(m.kind);
     // criticality: in the pocket and up at the lip vs out on the shoulder (barrels: their depth already says it)
-    const crit = m.kind === 'barrel' ? 1 : 0.6 + 0.45 * m.pocket + 0.25 * sstep(0.55, 0.9, m.height); // (0.6 on the shoulder low down .. 1.3 in the pocket at the lip)
+    const crit = m.kind === 'barrel' ? (rules >= 3 && m.made ? ENTRY[m.entry] || 1 : 1) : 0.6 + 0.45 * m.pocket + 0.25 * sstep(0.55, 0.9, m.height); // (0.6 on the shoulder low down .. 1.3 in the pocket at the lip)
     // execution: done (no fall within 0.6 s), the landing, the speed kept
     const fell = log.end && log.end.fall && log.end.t - m.t < 0.6 && m.kind !== 'barrel';
     const kept = m.after == null ? 1 : Math.min(1.1, m.after / Math.max(1, m.speed));
@@ -181,7 +209,7 @@ export function shorthand(items, end) {
   for (const it of items) {
     const m = it.m;
     let s = m.kind === 'air' ? `${m.flips ? flipName(m) : 'air'}${m.spins ? ` ${m.spins === 180 ? 'rev' : m.spins}` : ''}${m.backwards ? ' (sketchy)' : ''}`
-      : m.kind === 'barrel' ? `tube ${m.time.toFixed(1)}s${m.made ? '' : ' (caught)'}`
+      : m.kind === 'barrel' ? `tube ${m.time.toFixed(1)}s${m.made ? (it.crit > 1 ? ' from the drop' : it.crit < 1 ? ' (stalled in)' : '') : ' (caught)'}`
         : m.kind === 'noseride' ? `nose ${m.time.toFixed(1)}s`
           : m.kind === 'slash' && m.tube ? 'barrel slash' : SHORT[m.kind] || m.kind;
     if (it.fell) s += ' ✗';

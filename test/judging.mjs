@@ -2,7 +2,7 @@
 // criterion moves the score the right way and the scale behaves (9+ rare, grades, best two), then a pump bot on Raglan+
 // is judged from the real ride log.
 //   node test/judging.mjs
-import { createRideLog, logStep, scoreRide, heatTotal, gradeOf, JUDGES, rulesFor, RULES_2_FROM } from '../src/judging.js';
+import { createRideLog, logStep, scoreRide, heatTotal, gradeOf, JUDGES, rulesFor, RULES_2_FROM, RULES_3_FROM } from '../src/judging.js';
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 // a ride: [kind, t, extra]; in the pocket at mid-face unless said, speed kept, ending clean
@@ -74,16 +74,46 @@ check(!power.committed && power.score < 8 && barrel.committed && barrel.score >=
 const nose = S(ride([['noseride', 2, { time: 3, ten: 2 }], ['roundhouse', 5]]));
 check(nose.committed, 'commitment: a hang ten held counts on a longboard');
 // the rules: a contest made before they changed keeps the first rules, start to finish
-check(rulesFor('2026-12-01T00:00:00Z') === 1 && rulesFor(RULES_2_FROM) === 2 && rulesFor(null) === 2, 'rules: a contest made before the change keeps rules 1; after, and free surf, rules 2');
+check(rulesFor('2026-12-01T00:00:00Z') === 1 && rulesFor(RULES_2_FROM) === 2 && rulesFor('2026-12-18T22:00:00Z') === 2 && rulesFor(RULES_3_FROM) === 3 && rulesFor(null) === 3,
+  'rules: a contest keeps the rules of when it was made (1, 2, 3); free surf: rules 3');
 check(S(wall_log(), { rules: 1 }).score > 8.5 && S(wall_log()).score < 7.5, `rules 1 still judges as it did (the long wall ${S(wall_log(), { rules: 1 }).score} under rules 1)`);
 // a wave like Pipe (the user, 2026-12-18): one really deep barrel and a clean exit can score high on its own
-const tube = (time, depth, end = 'out', made = true) => S(ride([['bottomTurn', 1], ['barrel', 3 + time, { time, depth, made, height: 0.5 }]], { end, T: 3 + time + (end === 'fall' ? 0.5 : 4) }), { size: 1.2 });
+const tube = (time, depth, end = 'out', made = true, entry = null, rules) => S(ride([['bottomTurn', 1], ['barrel', 3 + time, { time, depth, made, height: 0.5, entry }]], { end, T: 3 + time + (end === 'fall' ? 0.5 : 4) }), { size: 1.2, rules });
 const t4 = tube(4, 0.85), t5 = tube(5, 0.95), t2 = tube(2, 0.5);
 console.log(`Pipe-sized barrels: 2 s at 0.5 deep ${t2.score}, 4 s at 0.85 ${t4.score}, 5 s at 0.95 ${t5.score}`);
 check(t4.score >= 8.8 && t5.score > t4.score && t2.score < 6.5, 'a deep 4-5 s barrel with a clean exit scores 9-ish on its own; a short shallow one doesn\'t');
 check(tube(4, 0.85, 'fall', false).score < 4, 'caught inside the deep barrel: little');
 const spat = tube(4, 0.85, 'fall', true);
 check(spat.score < 4, `spat out and straight down (a fall within ${1} s of the exit): not a clean exit (${spat.score})`);
+// rules 3 (the user, 2026-12-18): depth counts a little more; from the drop beats stalling to get in
+{
+  const raw = (time, depth, entry, rules) => tube(time, depth, 'out', true, entry, rules).raw;
+  const deep2 = raw(3, 0.9, null, 2) / raw(3, 0.3, null, 2), deep3 = raw(3, 0.9, null, 3) / raw(3, 0.3, null, 3);
+  check(deep3 > deep2 * 1.1, `rules 3: depth counts more (3 s at 0.9 deep vs 0.3: x${deep2.toFixed(2)} -> x${deep3.toFixed(2)})`);
+  check(Math.abs(raw(3, 0.6, null, 3) / raw(3, 0.6, null, 2) - 1) < 0.01, 'rules 3: a 3 s barrel 0.6 deep is worth what it was');
+  // (the user's Pipe contest, 2026-12-18: a 9.6 s tube at the mouth, 0.23 deep, scored 8.73 under rules 2, near an 8.5 s one at 0.68)
+  const mouth = tube(9.6, 0.23, 'out', true, 'drop'), deepL = tube(8.5, 0.68, 'out', true, 'drop'), mouth2 = tube(9.6, 0.23, 'out', true, 'drop', 2);
+  console.log(`long tubes from the drop: 9.6 s at the mouth ${mouth2.score} -> ${mouth.score}, 8.5 s at 0.68 deep ${deepL.score}`);
+  check(mouth.score < mouth2.score - 0.7 && mouth.score < 8 && deepL.score - mouth.score > 1.2, 'rules 3: a long tube at the mouth counts well under a long deep one');
+  const drop = tube(3, 0.7, 'out', true, 'drop'), plain = tube(3, 0.7), slowed = tube(3, 0.7, 'out', true, 'slowed');
+  console.log(`3 s at 0.7 deep: from the drop ${drop.score} "${drop.sheet}", plain ${plain.score}, stalled in ${slowed.score} "${slowed.sheet}"`);
+  check(drop.score > plain.score && plain.score > slowed.score, 'rules 3: a barrel from the drop scores more than one stalled for');
+  check(Math.abs(tube(3, 0.7, 'out', true, 'drop', 2).raw - tube(3, 0.7, 'out', true, null, 2).raw) < 1e-9, 'rules 2 ignores how you got in');
+  check(tube(4, 0.85, 'fall', false, 'drop').score < 4, 'caught inside from the drop: still little');
+  // the ride log: how you got in, from the rider's events
+  const step = (log, ev = [], x = {}) => logStep(log, { mode: 'surf', speed: 10, events: ev, ...x }, 0.1, 10);
+  const run = (plan) => { const log = createRideLog(); for (let i = 0; i < 80; i++) step(log, ...(plan(i / 10) || [])); return log.moves.find((m) => m.kind === 'barrel')?.entry; };
+  const inAt = (t0, extra = () => null) => (t) => extra(t) || (Math.abs(t - t0) < 0.05 ? [[{ type: 'barrelEnter' }], { tube: {} }] : t > t0 && t < t0 + 2 ? [[], { tube: {} }] : Math.abs(t - t0 - 2) < 0.05 ? [[{ type: 'barrelExit', time: 2, avgDepth: 0.7 }]] : null);
+  const paddled = (t0, extra) => (t) => (t < 1 ? [[], { paddle: 1 }] : inAt(t0, extra)(t)); // (popped up at 1 s)
+  check(run(paddled(3.5)) === 'drop', 'log: in 2.5 s after popping up, straight off the drop: from the drop');
+  check(run(paddled(3.5, (t) => (Math.abs(t - 2) < 0.05 ? [[{ type: 'move', move: 'bottomTurn' }]] : null))) === 'drop', 'log: a bottom turn and in: still from the drop');
+  check(run(paddled(3.5, (t) => (Math.abs(t - 2) < 0.05 ? [[{ type: 'move', move: 'snap' }]] : null))) === null, 'log: a snap first: not from the drop');
+  check(run(paddled(5.5)) === null, 'log: in 4.5 s after the pop-up: not from the drop');
+  check(run(paddled(5, (t) => (Math.abs(t - 4) < 0.05 ? [[{ type: 'stall' }]] : null))) === 'slowed', 'log: a stall 1 s before going in: stalled for it');
+  check(run(paddled(5, (t) => (t > 3.5 && t < 4.5 ? [[], { speed: 4 }] : null))) === 'slowed', 'log: bogged down just before going in: stalled for it');
+  check(run(paddled(3.5, (t) => (t >= 1 && t < 1.8 ? [[], { speed: 4 }] : null))) === 'drop', 'log: slow coming off the pop-up is the drop, not a stall');
+  check(run(paddled(3.5, (t) => (Math.abs(t - 4.5) < 0.05 ? [[{ type: 'stall' }], { tube: {} }] : null))) === 'drop', 'log: stalling inside the barrel to stay deep costs nothing');
+}
 // heat: best two
 const h = heatTotal([3.2, 7.83, 6.7, 5.1]);
 check(h.total === 14.53 && h.top.join() === '7.83,6.7', 'heat: the best two waves count');
