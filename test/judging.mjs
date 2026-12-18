@@ -2,7 +2,7 @@
 // criterion moves the score the right way and the scale behaves (9+ rare, grades, best two), then a pump bot on Raglan+
 // is judged from the real ride log.
 //   node test/judging.mjs
-import { createRideLog, logStep, scoreRide, heatTotal, gradeOf, JUDGES, rulesFor, RULES_2_FROM, RULES_3_FROM } from '../src/judging.js';
+import { createRideLog, logStep, scoreRide, heatTotal, gradeOf, JUDGES, rulesFor, RULES_2_FROM, RULES_3_FROM, tubeMeter } from '../src/judging.js';
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 // a ride: [kind, t, extra]; in the pocket at mid-face unless said, speed kept, ending clean
@@ -113,6 +113,18 @@ check(spat.score < 4, `spat out and straight down (a fall within ${1} s of the e
   check(run(paddled(5, (t) => (t > 3.5 && t < 4.5 ? [[], { speed: 4 }] : null))) === 'slowed', 'log: bogged down just before going in: stalled for it');
   check(run(paddled(3.5, (t) => (t >= 1 && t < 1.8 ? [[], { speed: 4 }] : null))) === 'drop', 'log: slow coming off the pop-up is the drop, not a stall');
   check(run(paddled(3.5, (t) => (Math.abs(t - 4.5) < 0.05 ? [[{ type: 'stall' }], { tube: {} }] : null))) === 'drop', 'log: stalling inside the barrel to stay deep costs nothing');
+}
+// the barrel meter (the HUD): the barrel as judged so far; full is a barrel worth ~9 on its own
+{
+  const m = (t, d, entry = null, rules = 3) => tubeMeter(t, d, entry, { size: 1.2, rules });
+  let tFull = 0; while (m(tFull, 0.85) < 1 && tFull < 20) tFull += 0.05;
+  const at = tube(tFull, 0.85, 'out', true, null, 3);
+  console.log(`meter: full after ${tFull.toFixed(1)} s at 0.85 deep (that barrel alone: ${at.score}); after 4 s at the mouth ${m(4, 0.2).toFixed(2)}, deep ${m(4, 0.85).toFixed(2)}`);
+  check(at.score >= 8.7 && at.score <= 9.3 && tFull > 3 && tFull < 6, 'meter: full is a barrel worth ~9');
+  check(m(4, 0.85) > 1.3 * m(4, 0.2) && m(2, 0.85) > m(2, 0.2), 'meter: deeper fills it faster');
+  check(m(9.6, 0.23) < 0.9 && m(9.6, 0.23) < m(9.6, 0.23, null, 2), 'meter: a long tube at the mouth doesn\'t fill it (as rules 2 did)');
+  check(m(3, 0.7, 'drop') > m(3, 0.7) && m(3, 0.7) > m(3, 0.7, 'slowed'), 'meter: from the drop fills more, stalled in less');
+  check(m(3, 0.7, 'drop', 2) === m(3, 0.7, null, 2), 'meter: rules 2 contests ignore how you got in, as their judges do');
 }
 // heat: best two
 const h = heatTotal([3.2, 7.83, 6.7, 5.1]);

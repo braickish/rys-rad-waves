@@ -3,7 +3,7 @@ import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, use
 import { boardOf, BOARD_CHOICES } from './boards.js';
 import { shapeMike, speedoBox, inSpeedo, speedoColor } from './mike.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, endCountdown, sectionAhead, spitNow, RIDGE } from './wave.js';
-import { createRideLog, logStep, scoreRide, heatTotal, RULES } from './judging.js';
+import { createRideLog, logStep, scoreRide, heatTotal, tubeMeter, RULES } from './judging.js';
 // (the judging rules: a contest's own, fixed when it was made (boot.js, judging.js rulesFor); otherwise today's)
 const judgeRules = () => window.__contestHeat?.rules ?? RULES;
 import { WAVES } from './waves/index.js';
@@ -1957,9 +1957,15 @@ async function main() {
     // right where you are (with speed-scaled airs; otherwise once you're fast enough to air there at all).
     $('speed').textContent = Math.floor(groundSpeed(rider) * 2.237); // (whole mph rounded down, so the number never reads past the point the glow starts)
     $('speed').classList.toggle('air', !!TUNE.airs && rider.mode === 'surf' && rider.speed >= (TUNE.airPopPerSpeed > 0 ? bigAirSpeedAt(rider.xs) : airSpeedAt(rider.xs)));
-    const tube = $('tube');
-    tube.style.width = `${Math.min(100, rider.barrelTime * 25)}%`;
-    tube.parentElement.classList.toggle('on', rider.inBarrel);
+    // The barrel meter: the barrel as the judges count it so far (judging.js tubeMeter): deeper fills it faster, past 3 s the mouth
+    // half as fast (rules 3); full is a barrel worth ~9 on its own. From the drop it glows and says so; stalled in, it's dimmer.
+    const tube = $('tube'), tb = rider.tube, bar = tube.parentElement;
+    const meterRules = player ? player.rec.result?.judge?.rules ?? 1 : judgeRules(), entry = meterRules >= 3 && tb ? rideLog.entry : null;
+    const fill = tb ? tubeMeter(tb.time, tb.depthSum / Math.max(tb.time, 1e-3), entry, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, rules: meterRules }) : 0;
+    tube.style.width = `${Math.min(100, fill * 100)}%`;
+    bar.classList.toggle('on', rider.inBarrel);
+    bar.classList.toggle('full', fill >= 1);
+    bar.dataset.entry = rider.inBarrel ? entry || '' : '';
     // Barrel depth meter: exit on the left, the pinch on the right.
     const bm = $('balance');
     bm.hidden = !rider.tube;

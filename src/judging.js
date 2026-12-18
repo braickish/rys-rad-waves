@@ -146,6 +146,18 @@ export const gradeOf = (s) => GRADES.find(([lim]) => s < lim)[1];
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) / 4294967296); }; }
 function gauss(rand) { const u = Math.max(1e-9, rand()), v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
+// The curve's middle (raw points for a 5) by the wave's size: smaller waves score high on less
+const r0Of = (size, rules) => (rules >= 2 ? 9 : 9.4) * Math.min(1.3, Math.max(0.75, 0.7 + 0.3 * size));
+// The barrel meter (the HUD's bar, the user, 2026-12-18: it filled at a steady 25%/s, full by 4 s, deep or not): the barrel you're
+// in as the judges would count it so far, by the rules this wave is judged by: its time and depth so far, and (rules 3) how you got
+// in. By score: the barrel alone on the 0-10 curve, over 9, so half full is ~4.5 and full a barrel worth ~9 (past that, a little
+// more than 1). depth: the average depth so far (0 the exit .. 1 the pinch).
+export function tubeMeter(time, depth, entry, { size = 1, rules = RULES } = {}) {
+  const v = baseValue({ kind: 'barrel', time, depth, made: true }, rules) * (rules >= 3 ? ENTRY[entry] || 1 : 1);
+  const x = (v / r0Of(size, rules)) ** 1.75;
+  return 10 * x / (1 + x) / 9;
+}
+
 // Score a ride. ctx: { size (the wave's size against a normal one, 1), seed, seen (Set of maneuver keys used earlier this
 // session: innovation), rules (1 or 2: RULES unless a contest says otherwise) }. Returns the parts, each judge's score, the result and the sheet's shorthand.
 export function scoreRide(log, { size = 1, seed = 1, seen = new Set(), rules = RULES } = {}) {
@@ -183,7 +195,7 @@ export function scoreRide(log, { size = 1, seed = 1, seen = new Set(), rules = R
   // Fitted on a normal wave (R0 9.4 then; 9 since the best few, 2026-12-18, as bottom turns past them no longer add): snap - cutback - snap in the pocket (raw ~9.4) 5.0, the start of good; a floater and a snap (~6.5) ~3.4 fair; a straight air, a snap, a floater and a
   // second air (~17) ~7.3 very good; a 360 air, a deep barrel and three linked hits (~50) ~9.5 excellent. (Exponentials gave
   // two maneuvers "good" or the big ride under 9.) R0 by the conditions: smaller waves score high on less.
-  const R0 = (v2 ? 9 : 9.4) * Math.min(1.3, Math.max(0.75, 0.7 + 0.3 * size));
+  const R0 = r0Of(size, rules);
   const bold = !v2 || items.some(committed);
   const curve = (R) => { const x = (Math.max(0, R) / R0) ** 1.75, s = 10 * x / (1 + x); return bold || s <= GATE ? s : GATE + (s - GATE) * GATE_RATE; };
   const total = (vals) => (v2 ? bestOf(vals) : vals.reduce((a, v) => a + v, 0));
