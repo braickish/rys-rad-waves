@@ -1958,14 +1958,13 @@ async function main() {
     $('speed').textContent = Math.floor(groundSpeed(rider) * 2.237); // (whole mph rounded down, so the number never reads past the point the glow starts)
     $('speed').classList.toggle('air', !!TUNE.airs && rider.mode === 'surf' && rider.speed >= (TUNE.airPopPerSpeed > 0 ? bigAirSpeedAt(rider.xs) : airSpeedAt(rider.xs)));
     // The barrel meter: the barrel as the judges count it so far (judging.js tubeMeter): deeper fills it faster, past 3 s the mouth
-    // half as fast (rules 3); full is a barrel worth ~9 on its own. From the drop it glows and says so; stalled in, it's dimmer.
-    const tube = $('tube'), tb = rider.tube, bar = tube.parentElement;
-    const meterRules = player ? player.rec.result?.judge?.rules ?? 1 : judgeRules(), entry = meterRules >= 3 && tb ? rideLog.entry : null;
-    const fill = tb ? tubeMeter(tb.time, tb.depthSum / Math.max(tb.time, 1e-3), entry, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, rules: meterRules }) : 0;
+    // half as fast (rules 3); full is a barrel worth ~9 on its own. (How you got in, from the drop or stalled, isn't shown: the
+    // user, 2026-12-18; nor any glow: the bar looks as it did.)
+    const tube = $('tube'), tb = rider.tube;
+    const meterRules = player ? player.rec.result?.judge?.rules ?? 1 : judgeRules();
+    const fill = tb ? tubeMeter(tb.time, tb.depthSum / Math.max(tb.time, 1e-3), { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, rules: meterRules }) : 0;
     tube.style.width = `${Math.min(100, fill * 100)}%`;
-    bar.classList.toggle('on', rider.inBarrel);
-    bar.classList.toggle('full', fill >= 1);
-    bar.dataset.entry = rider.inBarrel ? entry || '' : '';
+    tube.parentElement.classList.toggle('on', rider.inBarrel);
     // Barrel depth meter: exit on the left, the pinch on the right.
     const bm = $('balance');
     bm.hidden = !rider.tube;

@@ -149,11 +149,11 @@ function gauss(rand) { const u = Math.max(1e-9, rand()), v = rand(); return Math
 // The curve's middle (raw points for a 5) by the wave's size: smaller waves score high on less
 const r0Of = (size, rules) => (rules >= 2 ? 9 : 9.4) * Math.min(1.3, Math.max(0.75, 0.7 + 0.3 * size));
 // The barrel meter (the HUD's bar, the user, 2026-12-18: it filled at a steady 25%/s, full by 4 s, deep or not): the barrel you're
-// in as the judges would count it so far, by the rules this wave is judged by: its time and depth so far, and (rules 3) how you got
-// in. By score: the barrel alone on the 0-10 curve, over 9, so half full is ~4.5 and full a barrel worth ~9 (past that, a little
+// in as the judges would count it so far, by the rules this wave is judged by: its time and depth so far (not how you got in: the
+// user, 2026-12-18). By score: the barrel alone on the 0-10 curve, over 9, so half full is ~4.5 and full a barrel worth ~9 (past that, a little
 // more than 1). depth: the average depth so far (0 the exit .. 1 the pinch).
-export function tubeMeter(time, depth, entry, { size = 1, rules = RULES } = {}) {
-  const v = baseValue({ kind: 'barrel', time, depth, made: true }, rules) * (rules >= 3 ? ENTRY[entry] || 1 : 1);
+export function tubeMeter(time, depth, { size = 1, rules = RULES } = {}) {
+  const v = baseValue({ kind: 'barrel', time, depth, made: true }, rules);
   const x = (v / r0Of(size, rules)) ** 1.75;
   return 10 * x / (1 + x) / 9;
 }
