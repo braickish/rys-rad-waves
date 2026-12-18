@@ -37,7 +37,7 @@ const v = await evaluate(`(() => ({ bar: !document.getElementById('view-bar').hi
   palette: [...document.querySelectorAll('#palette button')].every((x) => x.disabled),
   save: !document.getElementById('view-save').disabled }))()`);
 check(v.bar && v.name === 'Queens' && v.view, "a read-only view of Queens' reef, with the bar over the map");
-check(v.H === 1 && v.blocks === 4, `Queens' reef and swell (swell ${v.H} m, ${v.blocks} blocks)`);
+check(v.H === 1.15 && v.blocks === 4, `Queens' reef and swell (swell ${v.H} m, ${v.blocks} blocks)`);
 check(v.locked && v.palette, 'the swell, the presets and the blocks palette are locked');
 check(v.save, 'Save as new is there');
 // (dragging a coastline handle does nothing: a real drag, through the browser's input)
@@ -57,4 +57,16 @@ check(after.open, '... everything editable');
 check(after.kept === 4, '... and the copy is your design now (Queens\' 4 blocks)');
 check(/log in|sign up|Saving|Save/i.test(after.top), `... with saving to My breaks offered (signed out: "${after.top.slice(0, 60)}")`);
 await shot('after-save-new');
+
+// (the user, 2026-12-17: a copy of Tunas started from what the last design had open: its wave pick, the shoulder takeoff. A view is a new
+// break, with the game's own settings: Tunas takes off deep)
+await evaluate(`localStorage.setItem('rys-rad-waves-builder', JSON.stringify({ blocks: [], swell: { H: 2, T: 12, dir: 0 }, pick: 1, pickKey: { tier: 'outside', x: 641, y: 192 }, takeoff: 'peak', ending: 'shoulder', board: 'gun', loop: { on: true, side: 'left' } }))`);
+await go(b.base + 'builder.html?view=tunas');
+await waitFor('window.__builder && window.__builder.blocks && window.__builder.blocks.length && window.__builder.wave', 20000);
+await sleep(1500);
+await evaluate("document.getElementById('view-save').click()");
+await sleep(800);
+const t = await evaluate(`(() => { const s = window.__builder; return { pick: s.pick, key: s.pickKey, takeoff: s.takeoff, ending: s.ending, board: s.board, loop: s.loop.on, side: s.loop.side }; })()`);
+check(t.pick === 0 && Math.abs(t.key.x - 452) < 5 && Math.abs(t.key.y - 620) < 5, `the copy of Tunas rides Tunas' main wave, not the last design's pick (${JSON.stringify(t.key)})`);
+check(t.takeoff === 'deep' && t.ending === null && t.board === 'shortboard' && !t.loop && t.side === 'right', `... with the game's settings: deep takeoff, full ride, the right (${JSON.stringify(t)})`);
 await b.done();

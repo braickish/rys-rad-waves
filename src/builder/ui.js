@@ -792,9 +792,17 @@ $('beach').onclick = () => {
   state.coast = defaultCoast(); state.coast.face = 20; showCoast(); state.blocks = beachPreset(); state.sel = null;
   state.swell.T = 12; syncSwell(); state.loop.a = state.loop.b = null; state.dirty = true; showSel(); schedule();
 };
+// A preset (or a listed wave's view, VIEWS) is a new break: the ride settings start fresh, not left over from the design you had
+// open (the user, 2026-12-17: a copy of Tunas kept the last design's wave pick and took off on the shoulder; the game's Tunas and
+// Pipe take off deep, rider.js TAKEOFF).
+const freshRide = (takeoff = 'shoulder') => {
+  state.pick = 0; state.pickKey = null; state.takeoff = takeoff; state.ending = null; state.board = 'shortboard'; state.fun = true;
+  state.edges = 'sharp'; state.scale = 1; state.loop.on = false; state.loop.a = state.loop.b = null;
+};
 // Pipeline (blocks.js PIPELINE: First, Second and Third Reef laid out from the lidar, on a steep beach with deep water off it; the
 // game's Pipe is First Reef's left, test/pipeline.mjs)
 const startPipeline = () => {
+  freshRide('deep');
   state.coast = Object.assign(defaultCoast(), PIPELINE.coast); state.blocks = pipelinePreset(); state.sel = null; state.water = 78;
   Object.assign(state.swell, PIPELINE.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true; // (the game's Pipe is its left)
 };
@@ -802,6 +810,7 @@ $('pipeline').onclick = () => { startPipeline(); syncSwell(); showCoast(); showS
 // Haleiwa (blocks.js HALEIWA: the V-shaped reef between the harbor channel and the west channel, laid out from the lidar; the
 // game's Haleiwa wave is this reef's right: test/haleiwa.mjs). Warm water.
 const startHaleiwa = () => {
+  freshRide();
   state.coast = Object.assign(defaultCoast(), HALEIWA.coast); state.blocks = haleiwaPreset(); state.sel = null; state.water = 78;
   Object.assign(state.swell, HALEIWA.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
@@ -809,6 +818,7 @@ $('haleiwa').onclick = () => { startHaleiwa(); syncSwell(); showCoast(); showSel
 // Raglan (blocks.js RAGLAN: the coast traced from aerial photos, Whale Bay to Manu Bay point; its boulder bank is the reef; an ~800 m
 // left, test/raglan.mjs). Cold water: a wetsuit.
 const startRaglan = () => {
+  freshRide();
   state.coast = structuredClone(RAGLAN.coast); state.blocks = raglanPreset(); state.sel = null; state.water = 60;
   Object.assign(state.swell, RAGLAN.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true;
 };
@@ -816,6 +826,7 @@ $('raglan').onclick = () => { startRaglan(); syncSwell(); showCoast(); showSel()
 // Queens (blocks.js QUEENS: the Waikiki reef off Kuhio Beach, fitted to the lidar; the game's Queens is its right, test/queens-reef.mjs).
 // Warm water, and the longboard's slow, soft wave.
 const startQueens = () => {
+  freshRide();
   state.coast = structuredClone(QUEENS.coast); state.blocks = queensPreset(); state.sel = null; state.water = 78;
   Object.assign(state.swell, QUEENS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
@@ -823,6 +834,7 @@ $('queens').onclick = () => { startQueens(); syncSwell(); showCoast(); showSel()
 // Tunas (blocks.js TUNAS: a ledge on the edge of Maunalua Bay's reef flat, the lagoon inside; the game's Tunas is its right,
 // test/tunas.mjs). Warm water.
 const startTunas = () => {
+  freshRide('deep');
   state.coast = Object.assign(defaultCoast(), structuredClone(TUNAS.coast)); state.blocks = tunasPreset(); state.sel = null; state.water = 78;
   Object.assign(state.swell, TUNAS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'right'; state.dirty = true;
 };
@@ -830,6 +842,7 @@ $('tunas').onclick = () => { startTunas(); syncSwell(); showCoast(); showSel(); 
 // Hazards (blocks.js HAZARDS: the reef shelf by Hazard Canyon, Montana de Oro, fitted to the CoNED topobathy; the game's Hazards is its
 // left, test/hazards.mjs). Cold water: a wetsuit.
 const startHazards = () => {
+  freshRide();
   state.coast = Object.assign(defaultCoast(), structuredClone(HAZARDS.coast)); state.blocks = hazardsPreset(); state.sel = null; state.water = 56;
   Object.assign(state.swell, HAZARDS.swell); state.loop.a = state.loop.b = null; state.loop.side = 'left'; state.dirty = true;
 };

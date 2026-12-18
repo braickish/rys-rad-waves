@@ -21,7 +21,7 @@ check(await b.evaluate(`${btn('Closeout')}.classList.contains('on')`), 'Closeout
 await b.shot('panel');
 const saved = await b.evaluate("JSON.parse(localStorage.getItem('rys-rad-waves-builder') || '{}').ending");
 check(saved === 'closeout', `kept with the design (${saved})`);
-await b.go(b.base + 'builder.html?preset=pipeline');
+await b.go(b.base + 'builder.html'); // (a preset starts a new break: the reload opens the design kept here)
 await b.waitFor(`!!${btn('Closeout')}`, 60000);
 check(await b.evaluate(`${btn('Closeout')}.classList.contains('on')`), '... and still picked after a reload');
 await b.evaluate(`${btn('Shoulder (reef)')}.click()`); await sleep(300);
