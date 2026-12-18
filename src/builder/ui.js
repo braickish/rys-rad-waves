@@ -852,6 +852,12 @@ $('clear').onclick = () => { state.blocks = []; state.sel = null; state.dirty = 
 // Reset coast (was Straighten in the coast panel): the coastline straight again, keeping the beach's slope and the offshore water.
 $('reset-coast').onclick = () => { const face = state.coast.face, deep = state.coast.deep, mid = state.coast.mid; state.coast = defaultCoast(); const fd = state.coast.faceDepth; state.coast.face = face; state.coast.deep = deep; if (mid) state.coast.mid = true; if (fd != null) state.coast.faceDepth = fd; state.dirty = true; showCoast(); schedule(); };
 window.addEventListener('resize', () => { layout(); draw(); });
+// (the map's own size, not only the window's: on the iPhone the page settled after the first layout, and the canvas, sized for its
+// first box, was stretched into the real one, big and blurry, until something resized it; the user, 2026-12-17)
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
+  if (!view) return; const r = canvas.getBoundingClientRect();
+  if (Math.abs(r.width - view.W) > 0.5 || Math.abs(r.height - view.H) > 0.5) { const fresh = view.z <= zMin() + 1e-6; layout(); if (fresh) { view.z = zMin(); view.panX = view.panY = 0; clampPan(); } draw(); }
+}).observe(canvas);
 
 // View only (the user, 2026-12-01: "View reef and swell settings" on the game's end card for a wave made in the builder, index.html):
 // the reef and swell a listed wave is made from, at the size the game rides it; nothing on it can be changed, and your own design in

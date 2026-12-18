@@ -104,7 +104,9 @@
   /* (plain solid white icons, the user, 2026-11-30: text symbols like ▶ came out as colored emoji on phones) */
   .ico { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin-right: 0.4em; fill: currentColor; }
   #video { background: rgba(11,26,36,.35); z-index: 20; }
-  #video .card { background: rgba(11,26,36,.85); padding: 20px 22px; border-radius: 14px; width: min(360px, 100%); }
+  #video .card { background: rgba(11,26,36,.85); padding: 20px 22px; border-radius: 14px; width: min(380px, 100%); box-sizing: border-box; }
+  /* (its three buttons wrap rather than push the card off to the right: the user, 2026-12-17, the iPhone's video-ready card off centre) */
+  #video .replay-btns { flex-wrap: wrap; margin-bottom: 0; }
   #video-title { font-family: Bungee, sans-serif; font-size: 18px; margin-bottom: 12px; }
   .vbar { height: 10px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; margin-bottom: 12px; }
   #video-bar { height: 100%; width: 0; background: var(--teal); }
@@ -555,7 +557,7 @@
     <div id="video-title">Making your video…</div>
     <div class="vbar"><div id="video-bar"></div></div>
     <div id="video-note" class="replay-note"></div>
-    <div class="replay-btns"><button id="video-share" class="share-btn" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share</button><button id="video-save" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save video</button><button id="video-close">✕ Cancel</button></div>
+    <div class="replay-btns"><button id="video-share" class="share-btn" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 7h3.5v7h3V7H17zM4 12v9h16v-9h-3v6H7v-6z"/></svg>Share</button><button id="video-save" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3h3v8H17l-5 5-5-5h3.5zM4 18h16v3H4z"/></svg>Save<span class="lg"> video</span></button><button id="video-close">✕ Cancel</button></div>
   </div>
 </div>
 
