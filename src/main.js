@@ -1687,11 +1687,13 @@ async function main() {
     // (only a wave that isn't on the list: the listed built waves (Raglan, Queens, Haleiwa) carry the builder's `hidden` flag from
     // createBuiltWave, and showed twice when picked, the user, 2026-12-01)
     if (!WAVES.some((w) => w.id === WAVE.id) && !mine) picker.appendChild(card(WAVE.name, true));
+    let edit = null;
     if (WAVE.id === 'built') {
       const lab = document.createElement('span'); lab.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z"/></svg>Edit this break'; // (a plain white icon: the ✎ glyph could come out as emoji)
       const e = card(lab, false, ' edit');
       e.addEventListener('click', (ev) => { ev.stopPropagation(); location.href = mine ? `builder.html?break=${mine.id}` : 'builder.html'; });
-      picker.appendChild(e);
+      edit = e;
+      if (!mine) picker.appendChild(e); // (yours: next to it in Your breaks, below; the user, 2026-12-17)
     }
     const boards = $('boards'); boards.innerHTML = '';
     for (const [b, label] of BOARD_CHOICES) {
@@ -1712,6 +1714,7 @@ async function main() {
         location.href = new URL(`index.html?break=${encodeURIComponent(br.id)}&pick`, location.href).href;
       });
       list.appendChild(b);
+      if (edit && br.id === mine?.id) list.appendChild(edit);
     }
     $('my-breaks-wrap').hidden = step !== 'surf' || !saved.length;
   };
