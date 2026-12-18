@@ -9,7 +9,12 @@
 //     x where it happened (in the pocket, at the lip, vs out on the shoulder)
 //   execution: a sketchy landing (backwards) halves it; the speed kept coming out of it; a fall within 0.6 s voids it
 //   combination: different major maneuvers linked within 2 s grow a multiplier (x1.12 per link, up to x1.5); a stall breaks it
-//   variety: repeats of the same maneuver worth 1, 0.7, 0.4, 0.2, then nothing
+//   variety: repeats of the same maneuver worth 1, 0.7, 0.4, 0.2, then nothing; and of the same kind (FAMILY: snaps, re-entries,
+//     rebounds and slashes are all vertical hits) 1, 0.85, 0.6, 0.35, 0.15, then nothing
+//   the best few: a wave is judged on its best maneuvers, not how many (BEST: the top three in full, the rest fading fast)
+//   commitment: past GATE (7.5), a wave with no committed maneuver (an air landed clean, a barrel made of 1.5 s or more, a hang ten
+//     held 1.5 s, a rare one) climbs at GATE_RATE: an excellent wave takes more than a run of good turns
+//   finishing: a ride that ends in a fall (not the wave ending, not a kick-out) loses FALL_COST of its points
 //   innovation: x1.1 for a maneuver new this session, and x1.1 for a rare one
 //   flow: the ride's average speed against the curl's, less the time spent stalled, x0.8-1.15 over the whole ride
 // The raw points go through an S curve onto 0-10 (R0 by the wave's size), so 9+ takes a lot; five judges with their own
@@ -63,13 +68,39 @@ const FLIP_VALUE = 10;
 const flipName = (m) => (m.flips ? `${Math.abs(m.flips) > 1 ? `${Math.abs(m.flips)}x ` : ''}${m.flips > 0 ? 'backflip' : 'frontflip'}` : '');
 const CATEGORY = (m) => (m.kind === 'air' ? 'air' : m.kind === 'barrel' ? 'barrel' : ['snap', 'verticalSnap', 'reentry', 'slash', 'layback', 'roundhouse', 'rebound', 'rebound180', 'lip180'].includes(m.kind) ? 'power' : 'other');
 const keyOf = (m) => (m.kind === 'air' ? `air${Math.min(720, m.spins)}${m.flips ? `flip${Math.sign(m.flips)}` : ''}` : m.kind === 'slash' && m.tube ? 'barrelSlash' : m.kind);
-function baseValue(m) {
+function baseValue(m, v2) {
   if (m.kind === 'air') return (AIR_VALUES[Math.min(720, m.spins)] + FLIP_VALUE * Math.min(2, Math.abs(m.flips || 0))) * (m.big ? 1.25 : 1);
-  if (m.kind === 'barrel') return Math.min(16, (2.5 + 2.6 * m.time) * (0.7 + 0.9 * m.depth)) * (m.made ? 1 : 0.3); // (time in the tube, more the deeper; caught inside: a little)
+  if (m.kind === 'barrel') { // (time in the tube, more the deeper; caught inside: a little)
+    const b = (2.5 + 2.6 * m.time) * (0.7 + 0.9 * m.depth);
+    // (rules 2, the user, 2026-12-18: a really deep barrel and a clean exit at a wave like Pipe can score high on its own: deep AND
+    // long pays more than either (DEEP_LONG), up to 40, not 16, where one barrel at Pipe topped out at 7.9 however deep or long)
+    if (!m.made) return Math.min(16, b) * 0.3; // (caught inside: no more for how deep it was)
+    return v2 ? Math.min(40, b * (1 + DEEP_LONG * Math.max(0, m.depth - 0.6) * Math.max(0, m.time - 2))) : Math.min(16, b);
+  }
   if (m.kind === 'noseride') return Math.min(6, 0.8 * m.time + 0.8 * m.ten);
   if (m.kind === 'slash' && m.tube) return 4.5;
   return MOVE_VALUES[m.kind] ?? 0.5;
 }
+// Judging rules (2026-12-18). 1: the first rules; 2: the best few, variety by kind, finishing, commitment, deep barrels. A contest
+// is judged by the rules in force when it was made (rulesFor its created_at), start to finish: a change never lands mid-contest
+// (the user: "contests that might be mid-run"). Free surf and practice heats: RULES. A recording keeps the rules it was judged by.
+export const RULES = 2;
+export const RULES_2_FROM = '2026-12-18T18:30:00Z';
+export const rulesFor = (createdAt) => (createdAt && Date.parse(createdAt) < Date.parse(RULES_2_FROM) ? 1 : RULES);
+const DEEP_LONG = 1.2; // (the deep-and-long bonus: x(1 + 1.2 (depth - 0.6)(seconds - 2)): 4 s at 0.85 deep x1.6)
+export const SPIT_FALL = 1.0; // (rules 2: a fall within this long after the barrel's exit: not made, not a clean exit)
+// (2026-12-18, the user: "too easy to get scoring high", and realistic surfing should pay: a long wall of ordinary hits ending in a
+// fall had scored 9.2. A wave is its best few maneuvers, one kind of hit over and over is one kind, and finishing counts.)
+const FAMILY = { snap: 'vertical', verticalSnap: 'vertical', reentry: 'vertical', rebound: 'vertical', slash: 'vertical', layback: 'vertical',
+  lip180: 'spin', rebound180: 'spin', revert: 'spin', topTurn: 'small', check: 'small', hang5: 'nose', hang10: 'nose', noseride: 'nose' };
+const familyOf = (m, k) => (m.kind === 'air' ? 'air' : k === 'barrelSlash' ? k : FAMILY[m.kind] || m.kind);
+const KEY_REPEAT = [1, 0.7, 0.4, 0.2], FAMILY_REPEAT = [1, 0.85, 0.6, 0.35, 0.15];
+export const BEST = [1, 1, 1, 0.5, 0.25, 0.1]; // (the ride's maneuvers by value: the best three in full, then less; past these, BEST_REST)
+const BEST_REST = 0.05;
+export const FALL_COST = 0.15;
+export const GATE = 7.5, GATE_RATE = 0.4;
+const committed = (it) => it.exec > 0 && it.variety > 0 && ((it.m.kind === 'air' && !it.m.backwards) || (it.m.kind === 'barrel' && it.m.made && it.m.time >= 1.5) || (it.m.kind === 'noseride' && it.m.ten >= 1.5) || RARE.has(it.key)); // (a longboard's: a hang ten held)
+const bestOf = (values) => values.slice().sort((a, b) => b - a).reduce((a, v, i) => a + v * (BEST[i] ?? BEST_REST), 0);
 const sstep = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 // The judges (biases on the categories and on flow; spread: their random variation)
@@ -88,22 +119,26 @@ function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^
 function gauss(rand) { const u = Math.max(1e-9, rand()), v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
 // Score a ride. ctx: { size (the wave's size against a normal one, 1), seed, seen (Set of maneuver keys used earlier this
-// session: innovation) }. Returns the parts, each judge's score, the result and the sheet's shorthand.
-export function scoreRide(log, { size = 1, seed = 1, seen = new Set() } = {}) {
-  const items = [], counts = {}, firsts = new Set();
+// session: innovation), rules (1 or 2: RULES unless a contest says otherwise) }. Returns the parts, each judge's score, the result and the sheet's shorthand.
+export function scoreRide(log, { size = 1, seed = 1, seen = new Set(), rules = RULES } = {}) {
+  const v2 = rules >= 2;
+  const items = [], counts = {}, fams = {}, firsts = new Set();
   let chain = 0, lastMajor = -9, lastKey = '';
   const flowRatio = log.n ? log.speedRatio / log.n : 0, stallFrac = log.time > 0 ? log.stall / log.time : 0;
-  for (const m of log.moves) {
-    const k = keyOf(m), base = baseValue(m), major = !MAJOR_EXCLUDE.has(m.kind);
+  for (const m0 of log.moves) {
+    const spat = v2 && m0.kind === 'barrel' && m0.made && log.end && log.end.fall && log.end.t - m0.t < SPIT_FALL; // (out of the barrel and straight down)
+    const m = spat ? { ...m0, made: false } : m0;
+    const k = keyOf(m), base = baseValue(m, v2), major = !MAJOR_EXCLUDE.has(m.kind);
     // criticality: in the pocket and up at the lip vs out on the shoulder (barrels: their depth already says it)
     const crit = m.kind === 'barrel' ? 1 : 0.6 + 0.45 * m.pocket + 0.25 * sstep(0.55, 0.9, m.height); // (0.6 on the shoulder low down .. 1.3 in the pocket at the lip)
     // execution: done (no fall within 0.6 s), the landing, the speed kept
     const fell = log.end && log.end.fall && log.end.t - m.t < 0.6 && m.kind !== 'barrel';
     const kept = m.after == null ? 1 : Math.min(1.1, m.after / Math.max(1, m.speed));
     const exec = fell ? 0 : (m.backwards ? 0.5 : 1) * (0.7 + 0.3 * sstep(0.5, 1, kept));
-    // variety: repeats worth less
+    // variety: repeats worth less, of the maneuver and of its kind
     const rep = counts[k] || 0; counts[k] = rep + 1;
-    const variety = [1, 0.7, 0.4, 0.2][rep] ?? 0; // (a second critical snap is normal in a good ride; a third adds little, a fifth nothing)
+    const fam = familyOf(m, k), frep = fams[fam] || 0; fams[fam] = frep + 1;
+    const variety = Math.min(KEY_REPEAT[rep] ?? 0, v2 ? FAMILY_REPEAT[frep] ?? 0 : 1); // (a second critical snap is normal in a good ride; a third adds little, a fifth nothing)
     // innovation: new this session, and rare
     const isNew = !seen.has(k) && !firsts.has(k) && base >= 2; if (!seen.has(k)) firsts.add(k);
     const innov = (isNew ? 1.1 : 1) * (RARE.has(k) || m.flips || (m.kind === 'barrel' && m.depth > 0.5 && m.made) ? 1.1 : 1);
@@ -115,15 +150,18 @@ export function scoreRide(log, { size = 1, seed = 1, seen = new Set() } = {}) {
     items.push({ m, key: k, base, crit, exec, variety, innov, combo, value, fell, cat: CATEGORY(m) });
   }
   const flow = Math.min(1.15, Math.max(0.8, 0.85 + 0.3 * (flowRatio - 0.8) / 0.5 - 0.15 * stallFrac));
+  const finish = v2 && log.end && log.end.fall ? 1 - FALL_COST : 1; // (eaten: not a finished wave)
   // the curve: an S (s / (10 - s) = (R / R0)^1.75): slow over the first maneuver or two, steep as a ride builds, flat toward 10.
-  // Fitted on a normal wave: snap - cutback - snap in the pocket (raw ~9.4) 5.0, the start of good; a floater and a snap (~6.5) ~3.4 fair; a straight air, a snap, a floater and a
+  // Fitted on a normal wave (R0 9.4 then; 9 since the best few, 2026-12-18, as bottom turns past them no longer add): snap - cutback - snap in the pocket (raw ~9.4) 5.0, the start of good; a floater and a snap (~6.5) ~3.4 fair; a straight air, a snap, a floater and a
   // second air (~17) ~7.3 very good; a 360 air, a deep barrel and three linked hits (~50) ~9.5 excellent. (Exponentials gave
   // two maneuvers "good" or the big ride under 9.) R0 by the conditions: smaller waves score high on less.
-  const R0 = 9.4 * Math.min(1.3, Math.max(0.75, 0.7 + 0.3 * size));
-  const curve = (R) => { const x = (Math.max(0, R) / R0) ** 1.75; return 10 * x / (1 + x); };
+  const R0 = (v2 ? 9 : 9.4) * Math.min(1.3, Math.max(0.75, 0.7 + 0.3 * size));
+  const bold = !v2 || items.some(committed);
+  const curve = (R) => { const x = (Math.max(0, R) / R0) ** 1.75, s = 10 * x / (1 + x); return bold || s <= GATE ? s : GATE + (s - GATE) * GATE_RATE; };
+  const total = (vals) => (v2 ? bestOf(vals) : vals.reduce((a, v) => a + v, 0));
   const rand = rng(seed * 2654435761 + Math.round(log.time * 1000));
   const judges = JUDGES.map((J) => {
-    const R = items.reduce((a, it) => a + it.value * (J.bias[it.cat] || 1), 0) * flow ** (J.flow || 1);
+    const R = total(items.map((it) => it.value * (J.bias[it.cat] || 1))) * flow ** (J.flow || 1) * finish;
     const s = Math.min(10, Math.max(0, curve(R) + gauss(rand) * J.spread));
     return { name: J.name, likes: J.likes, score: Math.round(s * 10) / 10 };
   });
@@ -132,8 +170,8 @@ export function scoreRide(log, { size = 1, seed = 1, seen = new Set() } = {}) {
   judges[order[0]].dropped = true; judges[order[4]].dropped = true;
   const kept = judges.filter((j) => !j.dropped);
   const score = Math.round(kept.reduce((a, j) => a + j.score, 0) / 3 * 100) / 100;
-  const raw = items.reduce((a, it) => a + it.value, 0) * flow;
-  return { score, grade: gradeOf(score), judges, raw, flow, items, sheet: shorthand(items, log.end), newMoves: [...firsts] };
+  const raw = total(items.map((it) => it.value)) * flow * finish;
+  return { score, grade: gradeOf(score), rules: v2 ? 2 : 1, judges, raw, flow, finish, committed: bold, items, sheet: shorthand(items, log.end), newMoves: [...firsts] };
 }
 
 // The judge's shorthand for the sheet: "BT - snap - cutback - air rev - out"

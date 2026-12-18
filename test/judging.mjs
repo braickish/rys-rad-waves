@@ -2,7 +2,7 @@
 // criterion moves the score the right way and the scale behaves (9+ rare, grades, best two), then a pump bot on Raglan+
 // is judged from the real ride log.
 //   node test/judging.mjs
-import { createRideLog, logStep, scoreRide, heatTotal, gradeOf, JUDGES } from '../src/judging.js';
+import { createRideLog, logStep, scoreRide, heatTotal, gradeOf, JUDGES, rulesFor, RULES_2_FROM } from '../src/judging.js';
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 // a ride: [kind, t, extra]; in the pocket at mid-face unless said, speed kept, ending clean
@@ -53,6 +53,37 @@ check(S(ride([['snap', 2], ['roundhouse', 3.5]]), { size: 0.4 }).score > S(ride(
 // judges' biases: the air judge likes airs
 const airy = S(ride([['air', 2, { spins: 180 }], ['air', 6, { spins: 0 }]]));
 check(airy.judges[0].score >= Math.max(...airy.judges.slice(1).map((j) => j.score)) - 0.3, 'J1 (airs) scores an air ride at or near the top');
+// (2026-12-18, the user: too easy to score high) the best few, not how many: a long wall of ordinary hits ending in a fall
+// scored 9.2 in a contest
+const wall_log = () => ride([['bottomTurn', 1], ['snap', 2.5], ['bottomTurn', 4], ['snap', 5.5], ['bottomTurn', 7], ['air', 8.5, { spins: 0 }], ['bottomTurn', 10], ['roundhouse', 11.5], ['rebound', 13], ['bottomTurn', 14.5], ['reentry', 16], ['snap', 17.5], ['bottomTurn', 19], ['lip180', 19.3]], { end: 'fall', T: 20 });
+const wall = S(wall_log());
+console.log(`a long wall of hits, eaten: ${wall.score} ${wall.grade} "${wall.sheet}"`);
+check(wall.score < 7.5, 'a long wall of ordinary hits ending in a fall is not excellent');
+const few = S(ride([['air', 2, { spins: 180 }], ['snap', 3.5], ['roundhouse', 5]])), many = S(ride([['air', 2, { spins: 180 }], ['snap', 3.5], ['roundhouse', 5], ['bottomTurn', 9], ['floater', 10], ['topTurn', 14], ['check', 18], ['revert', 22]], { T: 25 }));
+check(many.raw - few.raw < 0.15 * few.raw, `the best few: five lesser moves after the good ones add little (${few.raw.toFixed(1)} -> ${many.raw.toFixed(1)})`);
+// variety by kind: snap, re-entry, rebound, vert snap are all vertical hits
+const vert = S(ride([['snap', 1], ['reentry', 5], ['rebound', 9], ['verticalSnap', 13]])).raw, kinds = S(ride([['snap', 1], ['roundhouse', 5], ['floater', 9], ['lip180', 13]])).raw;
+check(vert < kinds, `variety by kind: four different vertical hits (${vert.toFixed(1)}) less than four kinds of move (${kinds.toFixed(1)})`);
+// finishing: eaten costs FALL_COST over and above the last move
+const out = S(ride([['snap', 2], ['roundhouse', 4]])), eaten = S(ride([['snap', 2], ['roundhouse', 4]], { end: 'fall' }));
+check(Math.abs(eaten.raw / out.raw - 0.85) < 0.01 && eaten.score < out.score, `finishing: getting eaten costs (${out.score} -> ${eaten.score})`);
+// commitment: power surfing alone tops out under excellent; an air or a barrel can get there
+const power = S(ride([['snap', 1], ['roundhouse', 2.5], ['verticalSnap', 4], ['floater', 5.5], ['lip180', 7], ['reentry', 8.5]], { flow: 1.25 }));
+const barrel = S(ride([['barrel', 3, { time: 2, depth: 0.7, made: true }], ['snap', 5], ['roundhouse', 6.5]], { flow: 1.25 }));
+check(!power.committed && power.score < 8 && barrel.committed && barrel.score >= 8, `commitment: six linked hits at the lip ${power.score}, a 2 s barrel and two hits ${barrel.score}`);
+const nose = S(ride([['noseride', 2, { time: 3, ten: 2 }], ['roundhouse', 5]]));
+check(nose.committed, 'commitment: a hang ten held counts on a longboard');
+// the rules: a contest made before they changed keeps the first rules, start to finish
+check(rulesFor('2026-12-01T00:00:00Z') === 1 && rulesFor(RULES_2_FROM) === 2 && rulesFor(null) === 2, 'rules: a contest made before the change keeps rules 1; after, and free surf, rules 2');
+check(S(wall_log(), { rules: 1 }).score > 8.5 && S(wall_log()).score < 7.5, `rules 1 still judges as it did (the long wall ${S(wall_log(), { rules: 1 }).score} under rules 1)`);
+// a wave like Pipe (the user, 2026-12-18): one really deep barrel and a clean exit can score high on its own
+const tube = (time, depth, end = 'out', made = true) => S(ride([['bottomTurn', 1], ['barrel', 3 + time, { time, depth, made, height: 0.5 }]], { end, T: 3 + time + (end === 'fall' ? 0.5 : 4) }), { size: 1.2 });
+const t4 = tube(4, 0.85), t5 = tube(5, 0.95), t2 = tube(2, 0.5);
+console.log(`Pipe-sized barrels: 2 s at 0.5 deep ${t2.score}, 4 s at 0.85 ${t4.score}, 5 s at 0.95 ${t5.score}`);
+check(t4.score >= 8.8 && t5.score > t4.score && t2.score < 6.5, 'a deep 4-5 s barrel with a clean exit scores 9-ish on its own; a short shallow one doesn\'t');
+check(tube(4, 0.85, 'fall', false).score < 4, 'caught inside the deep barrel: little');
+const spat = tube(4, 0.85, 'fall', true);
+check(spat.score < 4, `spat out and straight down (a fall within ${1} s of the exit): not a clean exit (${spat.score})`);
 // heat: best two
 const h = heatTotal([3.2, 7.83, 6.7, 5.1]);
 check(h.total === 14.53 && h.top.join() === '7.83,6.7', 'heat: the best two waves count');

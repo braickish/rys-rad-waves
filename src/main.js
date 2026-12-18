@@ -3,7 +3,9 @@ import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, use
 import { boardOf, BOARD_CHOICES } from './boards.js';
 import { shapeMike, speedoBox, inSpeedo, speedoColor } from './mike.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, endCountdown, sectionAhead, spitNow, RIDGE } from './wave.js';
-import { createRideLog, logStep, scoreRide, heatTotal } from './judging.js';
+import { createRideLog, logStep, scoreRide, heatTotal, RULES } from './judging.js';
+// (the judging rules: a contest's own, fixed when it was made (boot.js, judging.js rulesFor); otherwise today's)
+const judgeRules = () => window.__contestHeat?.rules ?? RULES;
 import { WAVES } from './waves/index.js';
 import { SEA, nextWave, stepSea, seedSea, goToWave } from './sea.js';
 import { canMakeVideo, createVideo, shareVideo, saveVideo, VIDEO } from './video.js';
@@ -677,7 +679,7 @@ function showReplayEnd(s) {
   if (recap) { player = null; recap.rideEnded(); return; } // (a recap: on to its next wave; a recap's video goes on too)
   if (vid) { player = null; $('replay-badge').hidden = true; vid.outro = 0; return; } // (making a video: on to its outro, then tick finishes it)
   const rec = player.rec, e = playerEnd(player, rider), j = rec.result?.judge || { seed: 1, seen: [] };
-  const judged = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: j.seed, seen: new Set(j.seen) }).score;
+  const judged = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: j.seed, seen: new Set(j.seen), rules: j.rules ?? 1 }).score; // (a recording from before the rules were kept: the first rules)
   const was = rec.result || {};
   const same = e.sameEnd && s === was.score && judged === was.judged?.score;
   window.__replayResult = { same, score: s, recorded: was.score, judged, recordedJudged: was.judged?.score, drift: e.drift, snaps: player.snaps, steps: e.steps };
@@ -1095,7 +1097,7 @@ function startOrRestart() {
 // The score sheet after a judged wave: the maneuvers in the judges' shorthand, the five scores (the high and low struck out),
 // the result and its grade, and the heat so far (best two waves).
 function showScoreSheet(judge, counted = true) {
-  const res = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: heat.seen });
+  const res = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: heat.seen, rules: judge.rules });
   for (const it of res.items) heat.seen.add(it.key);
   heat.scores.push(res.score);
   const n = heat.scores.length, h = heatTotal(heat.scores), f2 = (x) => x.toFixed(2);
@@ -1824,8 +1826,8 @@ async function main() {
         state = 'over';
         const s = Math.round(score);
         // (the recording: the points, and the judged score with the context the sheet scores it in, so a replay can check both)
-        const judge = { seed: H ? judgeSeed(H.seed, heatYou(H).waves.length) : heat.scores.length + 1, seen: [...heat.seen] };
-        const jr = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: new Set(judge.seen) });
+        const judge = { seed: H ? judgeSeed(H.seed, heatYou(H).waves.length) : heat.scores.length + 1, seen: [...heat.seen], rules: judgeRules() };
+        const jr = scoreRide(rideLog, { size: (WAVE.judgeK || WAVE.sizeK || 1) * SIZE, seed: judge.seed, seen: new Set(judge.seen), rules: judge.rules });
         lastRecording = window.__replay = finishRecording(recording, rider, { score: s, judged: { score: jr.score }, judge, mode: rider.mode, reason: rider.wipeReason, time: +rideTime.toFixed(2) });
         recording = null;
         showReplayButtons();

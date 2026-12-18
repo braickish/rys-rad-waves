@@ -5,6 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import { checkRide } from '../../../src/ride-check.js';
 import { decodeRecording } from '../../../src/replay.js';
+import { rulesFor } from '../../../src/judging.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -14,14 +15,14 @@ const answer = (status: number, body: unknown) => new Response(JSON.stringify(bo
 const stable = (v: unknown): string => Array.isArray(v) ? `[${v.map(stable).join(',')}]`
   : v && typeof v === 'object' ? `{${Object.keys(v as object).filter((k) => k !== 'mode').sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}` : JSON.stringify(v);
 
-async function checkOne(row: { ride_id: string; rides: { wave_no: number; score: number; replay_path: string; heats: { seed: number; contests: { spot: { wave?: string; ride?: unknown } } } } }) {
+async function checkOne(row: { ride_id: string; rides: { wave_no: number; score: number; replay_path: string; heats: { seed: number; contests: { spot: { wave?: string; ride?: unknown }; created_at: string } } } }) {
   const ride = row.rides, heat = ride.heats, spot = heat.contests.spot;
   let verdict: { ok: boolean; score: number | null; drift: number | null; reasons: string[]; error?: string };
   try {
     const { data, error } = await db.storage.from('replays').download(ride.replay_path);
     if (error) throw error;
     const rec = decodeRecording(await data.text());
-    verdict = checkRide(rec, { score: ride.score, waveNo: ride.wave_no, heatSeed: heat.seed, wave: spot.wave || 'built' });
+    verdict = checkRide(rec, { score: ride.score, waveNo: ride.wave_no, heatSeed: heat.seed, wave: spot.wave || 'built', rules: rulesFor(heat.contests.created_at) }); // (the contest's judging rules, not the ride's say-so)
     if (!spot.wave && rec.built && stable(rec.built) !== stable(spot.ride)) { verdict.ok = false; verdict.reasons.push('wrong_break'); }
   } catch (e) {
     verdict = { ok: false, score: null, drift: null, reasons: ['wont_run'], error: String((e as Error)?.message || e) };
@@ -42,7 +43,7 @@ Deno.serve(async (req) => {
     // take most of it. The answer says how many are still waiting, so the caller asks again (the game after each wave it
     // submits; the contest page's Check now until none are left).
     const pending = () => {
-      let q = db.from('ride_checks').select('ride_id, rides!inner(wave_no, score, replay_path, heat_id, heats!inner(seed, contests!inner(spot)))', { count: 'exact' }).eq('status', 'pending');
+      let q = db.from('ride_checks').select('ride_id, rides!inner(wave_no, score, replay_path, heat_id, heats!inner(seed, contests!inner(spot, created_at)))', { count: 'exact' }).eq('status', 'pending');
       if (body.heat_id) q = q.eq('rides.heat_id', body.heat_id);
       return q;
     };

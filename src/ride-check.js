@@ -26,7 +26,7 @@ import { judgeSeed } from './heat.js';
 export const DRIFT_OK = 25;    // (m, m/s or rad, the largest gap at a checkpoint)
 export const SCORE_OK = 0.05;  // (scores are to 0.01; room for another engine judging a move a hair differently)
 
-export function rerunRide(rec, { maxSecs = 300 } = {}) {
+export function rerunRide(rec, { maxSecs = 300, rules } = {}) {
   if (rec.built) applyBuilt(rec.built);
   R.setBoards((rec.params || {}).board ? { [rec.wave]: rec.params.board } : {}); // (the board it was ridden on, if not the wave's own: src/boards.js)
   R.useWave(rec.wave); S.seedSea(rec.seed); S.goToWave(rec.n);
@@ -47,12 +47,14 @@ export function rerunRide(rec, { maxSecs = 300 } = {}) {
     if ((r.mode === 'wipe' && r.wipeTimer <= 0) || p.done) { i++; break; }
   }
   const j = rec.result?.judge || { seed: 1, seen: [] };
-  const judged = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: j.seed, seen: new Set(j.seen || []) }).score;
+  // (the rules: the contest's, when the check knows it (expect.rules), else the ones the recording says it was judged by; one
+  // from before the rules were kept: the first rules)
+  const judged = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: j.seed, seen: new Set(j.seen || []), rules: rules ?? j.rules ?? 1 }).score;
   const e = playerEnd(p, r);
   return { judged, drift: e.drift, sameEnd: e.sameEnd, steps: i, snaps: p.snaps };
 }
 
-// expect: { score, waveNo, heatSeed, wave (the contest's wave id, or 'built') }
+// expect: { score, waveNo, heatSeed, wave (the contest's wave id, or 'built'), rules (the contest's judging rules: judging.js rulesFor) }
 export function checkRide(rec, expect) {
   const reasons = [];
   if (Object.keys(rec.params || {}).length) reasons.push('settings'); // (?size=, ?moveaccel... : not a contest ride)
@@ -60,7 +62,7 @@ export function checkRide(rec, expect) {
   if (expect.heatSeed != null && rec.seed !== expect.heatSeed) reasons.push('wrong_sea');
   if (expect.heatSeed != null && rec.result?.judge?.seed !== judgeSeed(expect.heatSeed, expect.waveNo - 1)) reasons.push('wrong_judges');
   let run = null;
-  try { run = rerunRide(rec); } catch (e) { reasons.push('wont_run'); return { ok: false, score: null, drift: null, reasons, error: String(e?.message || e) }; }
+  try { run = rerunRide(rec, { rules: expect.rules }); } catch (e) { reasons.push('wont_run'); return { ok: false, score: null, drift: null, reasons, error: String(e?.message || e) }; }
   if (!run.sameEnd || run.drift > DRIFT_OK) reasons.push('drift');
   if (Math.abs(run.judged - Number(expect.score)) > SCORE_OK) reasons.push('score');
   if (rec.result?.judged && Math.abs(run.judged - rec.result.judged.score) > SCORE_OK) reasons.push('log_score');

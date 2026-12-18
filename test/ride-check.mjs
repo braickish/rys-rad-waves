@@ -3,7 +3,7 @@
 import * as R from '../src/rider.js';
 import * as W from '../src/wave.js';
 import * as S from '../src/sea.js';
-import { createRideLog, logStep, scoreRide } from '../src/judging.js';
+import { createRideLog, logStep, scoreRide, RULES, rulesFor } from '../src/judging.js';
 import { createRecording, recordStep, finishRecording, encodeRecording, decodeRecording } from '../src/replay.js';
 import { checkRide, DRIFT_OK } from '../src/ride-check.js';
 import { judgeSeed } from '../src/heat.js';
@@ -25,8 +25,8 @@ function ride(wave, heatSeed) {
     recordStep(rec, inp, r); S.stepSea(dt); R.stepRider(r, inp, dt); logStep(log, r, dt, W.PEEL_SPEED);
     if (r.mode === 'wipe' && r.wipeTimer <= 0) break;
   }
-  const judge = { seed: judgeSeed(heatSeed, 0), seen: [] };
-  const score = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: judge.seed, seen: new Set() }).score;
+  const judge = { seed: judgeSeed(heatSeed, 0), seen: [], rules: RULES };
+  const score = scoreRide(log, { size: (W.WAVE.judgeK || W.WAVE.sizeK || 1) * W.SIZE, seed: judge.seed, seen: new Set(), rules: RULES }).score;
   finishRecording(rec, r, { score: 0, judged: { score }, judge });
   return { text: encodeRecording(rec), score };
 }
@@ -34,8 +34,10 @@ const fresh = (t) => decodeRecording(t);
 
 for (const wave of ['point', 'reef', 'queens']) {
   const { text, score } = ride(wave, 4242);
-  const v = checkRide(fresh(text), { score, waveNo: 1, heatSeed: 4242, wave });
+  const v = checkRide(fresh(text), { score, waveNo: 1, heatSeed: 4242, wave, rules: rulesFor('2027-01-01T00:00:00Z') });
   check(v.ok && v.drift === 0 && v.score === score, `${wave}: a real ride passes (judged ${score}, re-run ${v.score}, drift ${v.drift})`);
+  // (a contest made before the rules changed is judged by its own, the first rules, start to finish: judging.js rulesFor)
+  if (wave === 'reef') { const old = checkRide(fresh(text), { score, waveNo: 1, heatSeed: 4242, wave, rules: rulesFor('2026-12-01T00:00:00Z') }); check(old.reasons.includes('score') && old.score !== score, `a contest from before the rules changed re-judges by its own rules (${score} under today's, ${old.score} under its own)`); }
 }
 
 const { text, score } = ride('reef', 777); // (the doctored rides on Pipe: the listed Raglan's full ride opens on Fun's slower takeoff, where

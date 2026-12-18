@@ -56,7 +56,9 @@ if (code && (q.has('go') || q.has('heat'))) {
       else { q.set('wave', 'built'); hash = `#built=${await encodeBuilt(spot.ride)}`; }
       q.set('play', '');
       live = true;
+      const { rulesFor } = await import('./judging.js');
       window.__contestHeat = {
+        rules: rulesFor(r.contest.created_at), // (the judging rules of when the contest was made, start to finish: judging.js)
         code, contestId: r.contest.id, heatId: r.heat.id, entrantId: mine.id, name: mine.name, open,
         startsAt: open ? mineStart : r.heat.starts_at, endsAt: open ? new Date(Date.parse(mineStart) + heatSeconds(r.contest) * 1000).toISOString() : r.heat.ends_at,
         bracket: r.contest.format === 'bracket', round: r.heat.round, heatNo: r.heat.number, final: r.final,
