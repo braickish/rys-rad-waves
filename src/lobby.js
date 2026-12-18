@@ -17,8 +17,9 @@ import { initAccount, onAccount, currentUser, myProfile, SALES_OPEN } from './ac
 import { openPaywall } from './paywall.js';
 import { JERSEYS } from './heat.js';
 import { myBreaks } from './breaks.js';
+import { askForPush } from './push.js';
 import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, contestLink, spotName, lengthName, savedNickname, createContest, contestByCode, joinContest,
-  leaveContest, startContest, cancelContest, readContest, contestChannel, describeContestError, ROUND_HOURS, SIGNUP_HOURS, roundsFor,
+  leaveContest, startContest, cancelContest, callIn, readContest, contestChannel, describeContestError, ROUND_HOURS, SIGNUP_HOURS, roundsFor,
   heatSeconds, RIDE_GRACE_S, timeLeft, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
 import { sendMagicLink } from './account.js';
 import { codeForm } from './code-entry.js';
@@ -53,6 +54,11 @@ export function initLobby(showStep, { inHeat: heat = false, joinStep: js } = {})
   $('host-form').addEventListener('submit', (e) => { e.preventDefault(); create(); });
   $('lobby-join').addEventListener('submit', (e) => { e.preventDefault(); join(); });
   $('lobby-start').addEventListener('click', () => act(() => startContest(L.id)));
+  // (a push to everyone entered who has the app: the user, 2026-12-18; live contests start when the host says, so the host calls)
+  $('lobby-call').addEventListener('click', () => act(async () => {
+    const n = await callIn(L.id); L.msgKept = true;
+    say('lobby-msg', n ? `Called ${n === 1 ? 'one surfer' : `${n} surfers`} in: a notification on their phone.` : 'Nobody here has notifications on in the app yet: share the link instead.');
+  }));
   $('lobby-leave').addEventListener('click', () => act(() => leaveContest(L.id)));
   $('lobby-cancel').addEventListener('click', () => { if (confirm('Cancel this contest for everyone?')) act(() => cancelContest(L.id)); });
   $('lobby-report').addEventListener('click', () => L && openReport({ kind: 'contest', contestId: L.id }, `the contest “${L.preview?.name || 'this contest'}”`));
@@ -140,6 +146,7 @@ async function create() {
     const p = await myProfile().catch(() => null);
     await joinContest(c.code, p ? null : savedNickname() || 'Host'); // (the host surfs too, as their handle; Leave to just run it)
     await openLobby(c.code);
+    askForPush(hostMode === 'open' ? undefined : 'Get a heads-up on your phone when your heat is about to start and when the results are in.').catch(() => {}); // (the iOS app: src/push.js)
   } catch (e) {
     if ((e?.hint || e?.message) === 'pro_needed' && SALES_OPEN) openPaywall({ want: 'pro', why: 'Hosting contests comes with Pro.' });
     say('host-msg', describeContestError(e));
@@ -152,7 +159,7 @@ async function openLobby(code) {
   leaveLobby();
   show('lobby'); say('lobby-msg', ''); say('compete-msg', '');
   $('lobby-name').textContent = '…'; $('lobby-what').textContent = ''; $('lobby-code').textContent = code; $('lobby-list').innerHTML = '';
-  for (const id of ['lobby-join', 'lobby-start', 'lobby-leave', 'lobby-cancel', 'lobby-recap']) $(id).hidden = true;
+  for (const id of ['lobby-join', 'lobby-start', 'lobby-call', 'lobby-leave', 'lobby-cancel', 'lobby-recap']) $(id).hidden = true;
   const u = new URL(location.href); u.searchParams.set('contest', code); history.replaceState(null, '', u);
   const me = (L = { code, present: [] });
   try {
@@ -239,6 +246,7 @@ function render() {
   $('lobby-invite').hidden = !(open && lobby && isHost && p.entry === 'invite');
   $('lobby-start').textContent = open ? 'Open round 1 now' : 'Start';
   $('lobby-start').hidden = !(lobby && isHost);
+  $('lobby-call').hidden = !(!open && lobby && isHost && count >= 2);
   const count = d?.entrants.length ?? p.entrants;
   $('lobby-start').disabled = count < 2; // (a heat is 2 to 4 surfers: the host can't start alone, the user 2026-11-26)
   $('lobby-leave').hidden = !(lobby && mine);
@@ -439,6 +447,8 @@ async function join() {
     await connect(); // (present as you now; a guest's session is new)
     me.live?.changed();
     await refresh();
+    // (the iOS app: a heads-up when it matters, src/push.js; a live contest starts when the host says)
+    askForPush(me.preview?.mode === 'open' ? undefined : 'Get a heads-up on your phone when the host is starting and when the results are in.').catch(() => {});
   } catch (e) { me.msgKept = true; say('lobby-msg', describeContestError(e)); }
   btn.disabled = false;
 }
@@ -446,10 +456,10 @@ async function join() {
 async function act(fn) {
   const me = L; if (!me) return;
   me.msgKept = false;
-  for (const id of ['lobby-start', 'lobby-leave', 'lobby-cancel']) $(id).disabled = true;
+  for (const id of ['lobby-start', 'lobby-call', 'lobby-leave', 'lobby-cancel']) $(id).disabled = true;
   try { await fn(); me.live?.changed(); await refresh(); }
   catch (e) { me.msgKept = true; say('lobby-msg', describeContestError(e)); }
-  for (const id of ['lobby-start', 'lobby-leave', 'lobby-cancel']) $(id).disabled = false;
+  for (const id of ['lobby-start', 'lobby-call', 'lobby-leave', 'lobby-cancel']) $(id).disabled = false;
   render();
 }
 

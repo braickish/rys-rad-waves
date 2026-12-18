@@ -25,6 +25,9 @@
     "SplashScreen": {
       "launchAutoHide": false,
       "backgroundColor": "#0b2a3a"
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
     }
   },
   "experimental": {

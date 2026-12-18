@@ -4,7 +4,7 @@
 //
 // Which Supabase: the hosted project, except on 127.0.0.1 / localhost, which uses the local stack (`npm run db:start`).
 // `?sb=cloud` / `?sb=local` picks one by hand. Both keys here are publishable (public by design; RLS guards the data).
-import './native.js'; // (in the app: no zoom on typing fields, on every page that has an account)
+import { inApp } from './native.js'; // (in the app: no zoom on typing fields, on every page that has an account)
 
 const SUPABASE_JS = 'https://esm.sh/@supabase/supabase-js@2.117.3';
 const CLOUD = { url: 'https://lyttzshnxspdugvonjea.supabase.co', key: 'sb_publishable_jTjfuZ-FNEYF_uGoBnVlBg_uPJQ9TYU' };
@@ -37,6 +37,7 @@ async function startClient() {
   client.auth.onAuthStateChange((_event, s) => { session = s; emit(); });
   session = (await client.auth.getSession()).data.session;
   emit();
+  if (inApp) import('./push.js').then((m) => m.startPush()).catch((e) => console.warn('push', e)); // (the iOS app: notifications, src/push.js)
   return client;
 }
 
@@ -70,6 +71,7 @@ export async function reviewSignIn(email, code) {
 
 export async function signOut() {
   const c = await initAccount();
+  if (inApp) await import('./push.js').then((m) => m.forgetPhone(c)).catch((e) => console.warn('push', e)); // (this phone stops getting your notifications)
   const { error } = await c.auth.signOut();
   if (error) throw error;
 }
@@ -110,7 +112,7 @@ export async function profileByHandle(handle) {
 export async function saveProfile(fields) {
   const c = await initAccount(), uid = session?.user?.id;
   if (!uid) throw new Error('Sign in first.');
-  const row = Object.fromEntries(Object.entries(fields).filter(([k]) => ['handle', 'display_name', 'jersey', 'country', 'city', 'lat', 'lng', 'styling', 'surfer', 'stance', 'contest_emails'].includes(k)));
+  const row = Object.fromEntries(Object.entries(fields).filter(([k]) => ['handle', 'display_name', 'jersey', 'country', 'city', 'lat', 'lng', 'styling', 'surfer', 'stance', 'contest_emails', 'contest_push'].includes(k)));
   const existing = await myProfile();
   const q = existing ? c.from('profiles').update(row).eq('id', uid) : c.from('profiles').insert({ id: uid, ...row });
   const { data, error } = await q.select(PROFILE_COLS).single();

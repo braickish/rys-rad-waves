@@ -99,6 +99,8 @@ export async function joinContest(code, nickname) {
 export const leaveContest = (id) => rpc('leave_contest', { contest_id: id });
 export const startContest = (id) => rpc('start_contest', { contest_id: id });
 export const cancelContest = (id) => rpc('cancel_contest', { contest_id: id });
+// (the host of a live contest, in the lobby: a push to everyone entered who has the app, once in 10 minutes; how many)
+export const callIn = (id) => rpc('call_in', { contest_id: id });
 
 // The contest as an entrant or host reads it: the row, its entrants (in joining order), every heat (by round and number,
 // with who's in each, their jerseys and results), and yours: the latest heat you're in. null when you can't read it
@@ -242,6 +244,8 @@ const WORDS = {
   too_many_emails: "That's enough invite emails for today. Try again tomorrow.",
   send_failed: "Couldn't send the email. Try again in a minute.",
   cant_invite: "They can't be invited to your contests.",
+  called_recently: "You called everyone in a few minutes ago. Give them a moment.",
+  not_in_lobby: "The contest has already started.",
 };
 export function describeContestError(e) {
   const code = e?.hint || e?.message;

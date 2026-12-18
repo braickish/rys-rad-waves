@@ -69,6 +69,7 @@ function fill() {
   jersey = profile?.jersey || 'red'; drawJerseys();
   style = cleanStyling(profile?.styling); body = cleanBody(profile?.surfer); stance = cleanStance(profile?.stance); drawStyle(); lockStyle();
   $('contest-emails').checked = profile?.contest_emails !== false;
+  $('contest-push').checked = profile?.contest_push !== false;
   $('city').value = profile?.city || ''; $('country').value = profile?.country || '';
   place = { city: profile?.city || null, lat: profile?.lat ?? null, lng: profile?.lng ?? null }; placeHint();
   $('email-now').textContent = user.email;
@@ -111,6 +112,13 @@ $('contest-emails').addEventListener('change', async () => {
   const on = $('contest-emails').checked;
   try { profile = await saveProfile({ contest_emails: on }); hint('notices-msg', on ? 'Saved: contest emails are on.' : 'Saved: no more contest emails.', 'good'); }
   catch (err) { $('contest-emails').checked = !on; hint('notices-msg', describeProfileError(err), 'bad'); }
+});
+// Push notifications in the iOS app (2026-12-18, src/push.js): on unless turned off, for every phone you're signed in on
+$('contest-push').addEventListener('change', async () => {
+  const on = $('contest-push').checked;
+  try { profile = await saveProfile({ contest_push: on }); hint('notices-msg', on ? 'Saved: notifications are on.' : 'Saved: no more contest notifications.', 'good'); }
+  catch (err) { $('contest-push').checked = !on; hint('notices-msg', describeProfileError(err), 'bad'); }
+  if (on) import('./push.js').then((m) => m.askForPush()).catch(() => {}); // (in the app, and not allowed yet: ask)
 });
 $('email-form').addEventListener('submit', async (e) => {
   e.preventDefault();

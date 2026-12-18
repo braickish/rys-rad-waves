@@ -97,6 +97,24 @@ and `xcodebuild -exportArchive -archivePath <dir>/App.xcarchive -exportOptionsPl
 with ExportOptions `method` app-store-connect, `destination` upload, `teamID` 4997P4A979. It needs Xcode signed in to the
 developer Apple ID (Xcode > Settings > Accounts).
 
+## Push notifications
+
+Contest reminders on the phone (added in build 2, 2026-12-18): the Open contest reminders the emails send (a round opens,
+your heat closes soon, results), plus two that are push only: the host of a live contest calling everyone into the lobby
+(Call everyone in) and an invite by username.
+
+- The app: `@capacitor/push-notifications`, `App/App.entitlements` (aps-environment; an App Store export makes it
+  production), and AppDelegate hands the device token to the plugin. `src/push.js` asks after you join or host a contest
+  (our sheet first, then iOS's prompt), registers the phone under whoever is signed in, and opens a tapped notification's
+  contest. Signing out unregisters the phone.
+- The database (`supabase/migrations/20261218000000_push.sql`): `push_tokens`, `register_push` / `unregister_push`,
+  `profiles.contest_push` (the account page's switch), `call_in`, and the invite trigger; reminders go through
+  `private.notices` as the emails do.
+- The send: `contest-notices` sends each notice by email and/or push (`supabase/functions/_shared/apns.ts`, Apple's
+  APNs with token auth). It needs the cloud secrets `APNS_KEY` (the .p8 file's text), `APNS_KEY_ID` (its Key ID). The
+  team ID and the topic (the bundle ID) default. No key: pushes are skipped and the emails still go.
+- Tests: `supabase/tests/push_test.sql`, and `test/push-notices.mjs` against a stand-in APNs (its header says how).
+
 ## Reports
 
 Report and Block (App Store Guideline 1.2; `src/safety.js`, migration `20261217000000_report_block.sql`): players
