@@ -1626,7 +1626,11 @@ function boardNormal(xs, t, heading, half) {
 }
 function worldRider(heading = rider.heading) {
   const x = rider.pos[0];
-  return { ...rider, pos: toWorldP(rider.pos), heading: toWorldV(heading, x), vel: toWorldV(rider.vel, x), wallPt: rider.wallPt && toWorldP(rider.wallPt) };
+  // (the draw offset of an air cancelled into the lip's turn, rider.js: handed to the drawing once, and taken off the rider here.
+  // surfer.js cleared it on this copy, so the real one was never cleared and was handed over again every frame: the board drawn
+  // that far off, ~0.5 m up over the water, for the rest of the ride; the user, 2026-12-18, a Mo Better replay)
+  const drawOff = rider.drawOff; rider.drawOff = null;
+  return { ...rider, pos: toWorldP(rider.pos), heading: toWorldV(heading, x), vel: toWorldV(rider.vel, x), wallPt: rider.wallPt && toWorldP(rider.wallPt), drawOff: drawOff && toWorldV(drawOff, x) };
 }
 // (a point of the drawn surfer, in the world, back into the wave's frame: by the rider, the bend there turned back)
 function toPeelNearRider(w) {
