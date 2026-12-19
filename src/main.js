@@ -1305,7 +1305,9 @@ function tubeMiddle(xs, minRoom = 0.15) {
 }
 
 let lastShot = '';
-let closeHeading = null; // (the front-on close-up's eased heading, camMode 4)
+let closeHeading = null, chaseHeading = null; // (the front-on close-up's and the chase view's eased headings, camMode 4 and 1)
+const CLOSE_BACK = 6.5, CLOSE_UP = 1.7; // (the front-on close-up: how far ahead of the surfer and how high, m; was 3.2, 1.0)
+const CHASE_BACK = 8.5, CHASE_UP = 2.4; // (the chase view: how far behind and how high, m; was 5.5, 1.6)
 // Barrel view: on when you're in the barrel and off when you come out of it, at
 // the same point (2026-11-17, the user; it used to stay on until you were
 // TUBE_VIEW_OUT out on the shoulder). The barrel itself only ends once you're
@@ -1486,17 +1488,36 @@ function updateCamera(dt) {
     const hn = v3.norm([rider.heading[0], 0, rider.heading[2]]), ke = closeHeading ? 1 - Math.exp(-dt * 1.5) : 1;
     closeHeading = v3.norm(v3.add(closeHeading || hn, v3.mul(v3.sub(hn, closeHeading || hn), ke)));
     const h = closeHeading;
-    want = [p[0] + h[0] * 3.2, p[1] + 1.0, p[2] + h[2] * 3.2 + 1.2];
+    // (pulled back, the user, 2026-12-18: 3.2 m off filled a phone with a foot or a hip; CLOSE_BACK out, CLOSE_UP up)
+    want = [p[0] + h[0] * CLOSE_BACK, p[1] + CLOSE_UP, p[2] + h[2] * CLOSE_BACK + 1.8];
     look = [p[0], p[1] + 0.6, p[2]];
   } else if (camMode === 2) {
     // Close-up (testing): beside the rider, toward the beach.
     want = [p[0] + 2.4, p[1] + 1.5, p[2] + 4.2];
     look = [p[0], p[1] + 0.8, p[2]];
   } else {
-    const h = v3.norm([rider.heading[0], 0, rider.heading[2]]);
-    const close = rider.inBarrel ? 3.2 : 5.5;
-    want = [p[0] - h[0] * close, p[1] + (rider.inBarrel ? 0.9 : 1.6), p[2] - h[2] * close + 0.6];
+    // (the chase view: on a heading eased as the close-up's, and if the lip or the whitewater is between it and you, in and up
+    // toward you until it isn't, the user, 2026-12-18)
+    const hn = v3.norm([rider.heading[0], 0, rider.heading[2]]), ke = chaseHeading ? 1 - Math.exp(-dt * 1.5) : 1;
+    chaseHeading = v3.norm(v3.add(chaseHeading || hn, v3.mul(v3.sub(hn, chaseHeading || hn), ke)));
+    const h = rider.inBarrel ? hn : chaseHeading;
+    const close = rider.inBarrel ? 3.2 : CHASE_BACK; // (the chase view: pulled back from 5.5 m, the user, 2026-12-18; in the barrel as close as it was)
+    want = [p[0] - h[0] * close, p[1] + (rider.inBarrel ? 0.9 : CHASE_UP), p[2] - h[2] * close + 0.6];
     look = [p[0] + h[0] * 4, p[1] + 0.6, p[2] + h[2] * 4];
+    if (!rider.inBarrel) {
+      const eye = [p[0], p[1] + 0.9, p[2]];
+      // (higher first, then in a little, never closer than 5 m: right on top of you is worse than a splash in the way)
+      const ok = (q) => !insideWaterAt(q) && clearView(q, eye);
+      if (!ok(want)) {
+        let found = null;
+        for (const back of [close, 6.5, 5]) for (const up of [0, 1, 2, 3, 4.5]) {
+          if (found) break;
+          const q = [p[0] - h[0] * back, want[1] + up, p[2] - h[2] * back + 0.6];
+          if (ok(q)) found = q;
+        }
+        want = found || [want[0], want[1] + 3, want[2]];
+      }
+    }
   }
   // Never put the camera inside the water.
   if (shot !== 'tube') for (let i = 0; i < 25 && insideWaterAt(want); i++) want[2] += 0.35;
@@ -1528,7 +1549,8 @@ function updateCamera(dt) {
     }
   } else for (let i = 0; i < 3; i++) { camPos[i] += (want[i] - camPos[i]) * k; camTarget[i] += (look[i] - camTarget[i]) * k; }
   if (camMode !== 4) closeHeading = null; // (the close-up starts from the surfer's heading each time it cuts in)
-  if (shot === 'surf' && (camMode === 0 || camMode === 4) && rider.mode !== 'wipe') keepRiderInView([p[0], p[1] + 0.9, p[2]]);
+  if (camMode !== 1) chaseHeading = null;
+  if (shot === 'surf' && (camMode === 0 || camMode === 1 || camMode === 4) && rider.mode !== 'wipe') keepRiderInView([p[0], p[1] + 0.9, p[2]]);
   // The barrel view stays in the air inside the barrel (the user, 2026-11-23: it could end up looking from inside the water,
   // or out the back of a closed barrel): wherever smoothing, easing in, or holding its last spot left it, the camera must be
   // in air, at least TUBE_CAM_ROOM from the water (closer, the near clip shows through the surface), with a clear view of you
