@@ -4,6 +4,7 @@
 //
 // ui.js hands in the builder: `design()` (what it keeps), `apply(design)`, `ride()` (the payload DROP IN would surf, or
 // null), `thumb()` (a Blob of the map).
+import { shareLink } from '../native.js';
 import { initAccount, onAccount, onPlan, myPlan, currentUser, currentPlan, SALES_OPEN } from '../account.js';
 import { openPaywall, startPaywall } from '../paywall.js';
 import { myBreaks, getBreak, saveBreak, duplicateBreak, deleteBreak, setThumb, thumbUrl, surfLink, buildLink, describeBreakError, VISIBILITY } from '../breaks.js';
@@ -119,7 +120,7 @@ export function startMyBreaks(B) {
       }
       el.append(vis, h('div', { className: 'note', style: 'margin-top:2px', textContent: `Who sees it: ${VISIBILITY.find(([v]) => v === cur.visibility)[2]}.` }));
       if (cur.visibility !== 'private') {
-        const copy = button('Copy link', async () => { try { await navigator.clipboard.writeText(surfLink(cur.id)); say('Link copied: it drops straight in.'); } catch { prompt('The link:', surfLink(cur.id)); } });
+        const copy = button('Copy link', async () => { try { await navigator.clipboard.writeText(shareLink(surfLink(cur.id))); say('Link copied: it drops straight in.'); } catch { prompt('The link:', shareLink(surfLink(cur.id))); } });
         el.append(h('div', { className: 'row', style: 'margin-top:6px' }, copy));
       }
     }

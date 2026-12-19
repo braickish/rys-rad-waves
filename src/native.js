@@ -3,6 +3,14 @@
 // one that did. On the website this is all a no-op.
 const cap = window.Capacitor;
 export const inApp = !!cap?.isNativePlatform?.();
+// A link to send to someone: the website's own address, not the app's (capacitor://app.rysradwaves.com/...: it opens nothing
+// for someone without the app, the user 2026-12-19). The same page and query, the app's files being the site's. On the site, as is.
+export const SITE = 'https://rysradwaves.com/';
+export function shareLink(href) {
+  if (!inApp) return href;
+  const u = new URL(href, location.href);
+  return new URL(`${u.pathname.replace(/^\/+/, '')}${u.search}${u.hash}`, SITE).href;
+}
 
 // iOS zooms in on a typing field or menu under 16px when it's tapped, and in the app nothing zooms back out: no zoom.
 // (The website keeps pinch zoom.)

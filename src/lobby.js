@@ -23,7 +23,7 @@ import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, con
   heatSeconds, RIDE_GRACE_S, timeLeft, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
 import { sendMagicLink } from './account.js';
 import { codeForm } from './code-entry.js';
-import { updateNow } from './native.js';
+import { updateNow, shareLink } from './native.js';
 import { surferMenu, openReport, blockedHandles } from './safety.js';
 
 const $ = (id) => document.getElementById(id);
@@ -464,7 +464,7 @@ async function act(fn) {
 }
 
 async function share() {
-  const url = contestLink(L.code);
+  const url = shareLink(contestLink(L.code)); // (the website's address, also from the app: native.js)
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: `Ry's Rad Waves: ${L.preview?.name || 'a contest'}`, url }); return; }
     await navigator.clipboard.writeText(url); L.msgKept = true; say('lobby-msg', 'Link copied.');
