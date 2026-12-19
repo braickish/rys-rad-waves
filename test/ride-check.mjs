@@ -32,7 +32,7 @@ function ride(wave, heatSeed) {
 }
 const fresh = (t) => decodeRecording(t);
 
-for (const wave of ['point', 'reef', 'queens']) {
+for (const wave of ['point', 'reef', 'queens', 'haleiwa', 'tunas', 'hazards']) { // (every contest wave, contests.js CONTEST_WAVES)
   const { text, score } = ride(wave, 4242);
   const v = checkRide(fresh(text), { score, waveNo: 1, heatSeed: 4242, wave, rules: rulesFor('2027-01-01T00:00:00Z') });
   check(v.ok && v.drift === 0 && v.score === score, `${wave}: a real ride passes (judged ${score}, re-run ${v.score}, drift ${v.drift})`);

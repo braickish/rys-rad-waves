@@ -10,7 +10,7 @@ import { blockedEntrants, BLOCKED_NAME } from './safety.js';
 
 export const WAVE_NAMES = { point: 'Raglan', raglanPlus: 'Raglan+', reef: 'Pipe', queens: 'Queens', trestles: 'Trestles', dynamic: 'Dynamic', haleiwa: 'Haleiwa', tunas: 'Tunas', hazards: 'Hazards' };
 // The waves a new contest can be held on (the title screen's list, src/waves/index.js WAVES); older contests keep their names above.
-export const CONTEST_WAVES = ['point', 'queens', 'reef'];
+export const CONTEST_WAVES = ['point', 'queens', 'reef', 'haleiwa', 'tunas', 'hazards']; // (all of WAVES: Haleiwa, Tunas and Hazards from 2026-12-18, the user; a contest's wave is open to all in it, account.js allowWave)
 // (every heat has 2 to 4 surfers: over 4 runs in heats and a final)
 export const SIZES = [['4', 'Up to 4: one heat'], ['8', 'Up to 8: heats and a final'], ['16', 'Up to 16: heats and a final'], ['32', 'Up to 32: heats and a final']];
 export const LENGTHS = [['10m', '10 minutes'], ['15m', '15 minutes'], ['20m', '20 minutes'], ['5w', '5 waves'], ['8w', '8 waves'], ['10w', '10 waves']];

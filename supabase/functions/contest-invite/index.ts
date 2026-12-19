@@ -14,7 +14,7 @@ const answer = (status: number, body: unknown) => new Response(JSON.stringify(bo
 const GAME = (Deno.env.get('GAME_URL') || 'https://rysradwaves.com/').replace(/\/?$/, '/');
 
 const hours = (h: number) => (h % 24 ? `${h} hours` : h === 24 ? 'a day' : h === 168 ? 'a week' : `${h / 24} days`);
-const SPOTS: Record<string, string> = { point: 'Raglan', raglanPlus: 'Raglan+', reef: 'Pipe', queens: 'Queens', trestles: 'Trestles', dynamic: 'Dynamic' };
+const SPOTS: Record<string, string> = { point: 'Raglan', raglanPlus: 'Raglan+', reef: 'Pipe', queens: 'Queens', trestles: 'Trestles', dynamic: 'Dynamic', haleiwa: 'Haleiwa', tunas: 'Tunas', hazards: 'Hazards' };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
