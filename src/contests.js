@@ -188,6 +188,10 @@ export async function myContests() {
 export async function contestChannel(id, on) {
   const c = await initAccount();
   const me = currentUser()?.id;
+  // (supabase-js hands back a channel already open under this name, with its presence key and listeners, even one still being
+  // closed: the lobby closes and reopens it on joining (lobby.js connect), got the closing one back, and it went on closing:
+  // nobody tracked, everyone "away"; the user, 2026-12-19. So any old one is gone first.)
+  await Promise.all(c.getChannels().filter((old) => old.topic === `realtime:contest:${id}`).map((old) => c.removeChannel(old).catch(() => {})));
   const ch = c.channel(`contest:${id}`, { config: { presence: { key: me || 'watcher' }, broadcast: { self: false } } });
   ch.on('broadcast', { event: 'changed' }, () => on.change?.());
   ch.on('broadcast', { event: 'score' }, ({ payload }) => on.score?.(payload));

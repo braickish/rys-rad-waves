@@ -246,8 +246,9 @@ function render() {
   $('lobby-invite').hidden = !(open && lobby && isHost && p.entry === 'invite');
   $('lobby-start').textContent = open ? 'Open round 1 now' : 'Start';
   $('lobby-start').hidden = !(lobby && isHost);
+  const count = d?.entrants.length ?? p.entrants; // (before the call-in button reads it: used before it was set, the host's lobby threw
+  // here, never connected (no presence: "away") and showed no Start or Cancel; c4c8275 to 2026-12-19)
   $('lobby-call').hidden = !(!open && lobby && isHost && count >= 2);
-  const count = d?.entrants.length ?? p.entrants;
   $('lobby-start').disabled = count < 2; // (a heat is 2 to 4 surfers: the host can't start alone, the user 2026-11-26)
   $('lobby-leave').hidden = !(lobby && mine);
   $('lobby-cancel').hidden = !(isHost && (lobby || state === 'running'));
