@@ -218,7 +218,7 @@ the shoulder reaches up to 0.35 m to meet it), a little behind (more backside, b
 over the toe rail and the front hand is low by the front knee; backside a deeper squat, upright and open, the front arm out
 forward at shoulder height down the line. White where the hand cuts the water: a short streak trailing behind it (shaders.js,
 `F.hand` from surfer.js `pose.handTouch`). `node test/stallpose.mjs` draws both poses (test/out/stallpose.png) and checks the
-hand meets the water. Same scrub. `?cam=4` (testing): a front-on close-up.
+hand meets the water. Same scrub. `?cam=4` (testing): a front-on close-up (recaps cut to it mid-ride); `?cam=5`: the fixed barrel-view test camera.
 **Backside bottom turn** (surfer.js; backside-1..3 refs; 2026-11-26 the user had it turn to the face less and later; then
 2026-11-28: "feels off", more of frontside's range; then, after a lean toward the wave was tried: the body and back
 shoulder leaned toward the wave too much, the shoulders should rotate, the back shoulder coming over and forward on the

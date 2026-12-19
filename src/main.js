@@ -1305,6 +1305,7 @@ function tubeMiddle(xs, minRoom = 0.15) {
 }
 
 let lastShot = '';
+let closeHeading = null; // (the front-on close-up's eased heading, camMode 4)
 // Barrel view: on when you're in the barrel and off when you come out of it, at
 // the same point (2026-11-17, the user; it used to stay on until you were
 // TUBE_VIEW_OUT out on the shoulder). The barrel itself only ends once you're
@@ -1383,8 +1384,10 @@ function updateCamera(dt) {
     // barrel as the user's Pipe sequence was shot, 2026-12-07: ?cam=3&photo=26,6,28,-6,3,2)
     if (params.has('photo')) { const v = params.get('photo').split(',').map(Number); want = [v[0] * sc, v[1] * sc, v[2] * sc]; if (v.length >= 6) look = [v[3] * sc, v[4] * sc, v[5]]; }
     shot = 'photo';
-  } else if (camMode === 4) {
-    // Barrel view (testing): in the middle of the tube `?camx=` m behind the curl (default 7, where the barrel camera sits
+  } else if (camMode === 5) {
+    // (was 4 too, before the front-on close-up below, so recaps' cut to the close-up got this instead: a camera fixed behind the
+    // curl, the surfer riding through it; the user's recap video, 2026-12-18)
+    // Barrel view (testing, ?cam=5): in the middle of the tube `?camx=` m behind the curl (default 7, where the barrel camera sits
     // with the surfer a couple of metres in), looking out along the wave, as the barrel camera does; no surfer needed.
     const back = params.has('camx') ? Number(params.get('camx')) : 7;
     const c = tubeCenter(-back, 1.5 * (WAVE.sizeK || 1));
@@ -1478,7 +1481,11 @@ function updateCamera(dt) {
   } else if (camMode === 4) {
     // Front-on close-up (testing, ?cam=4): ahead of the surfer down the line, a little toward the beach, looking back at them,
     // like a photo from inside the barrel (the stall references).
-    const h = v3.norm([rider.heading[0], 0, rider.heading[2]]);
+    // (on a heading eased over ~0.7 s, not each turn's: a ride snapping back and forth every second swung it round the surfer and
+    // out of frame, the user's recap video, 2026-12-18; and the surfer kept in frame, below)
+    const hn = v3.norm([rider.heading[0], 0, rider.heading[2]]), ke = closeHeading ? 1 - Math.exp(-dt * 1.5) : 1;
+    closeHeading = v3.norm(v3.add(closeHeading || hn, v3.mul(v3.sub(hn, closeHeading || hn), ke)));
+    const h = closeHeading;
     want = [p[0] + h[0] * 3.2, p[1] + 1.0, p[2] + h[2] * 3.2 + 1.2];
     look = [p[0], p[1] + 0.6, p[2]];
   } else if (camMode === 2) {
@@ -1520,7 +1527,8 @@ function updateCamera(dt) {
       camPos[i] = p[i] + o + (want[i] - p[i] - o) * kt; camTarget[i] = p[i] + ol + (look[i] - p[i] - ol) * kt;
     }
   } else for (let i = 0; i < 3; i++) { camPos[i] += (want[i] - camPos[i]) * k; camTarget[i] += (look[i] - camTarget[i]) * k; }
-  if (shot === 'surf' && camMode === 0 && rider.mode !== 'wipe') keepRiderInView([p[0], p[1] + 0.9, p[2]]);
+  if (camMode !== 4) closeHeading = null; // (the close-up starts from the surfer's heading each time it cuts in)
+  if (shot === 'surf' && (camMode === 0 || camMode === 4) && rider.mode !== 'wipe') keepRiderInView([p[0], p[1] + 0.9, p[2]]);
   // The barrel view stays in the air inside the barrel (the user, 2026-11-23: it could end up looking from inside the water,
   // or out the back of a closed barrel): wherever smoothing, easing in, or holding its last spot left it, the camera must be
   // in air, at least TUBE_CAM_ROOM from the water (closer, the near clip shows through the surface), with a clear view of you
