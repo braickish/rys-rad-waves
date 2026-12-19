@@ -1107,16 +1107,18 @@ export function backingOff() {
 // later on, so following the tip backward along xs is following it in time)
 // until it lands in the flats. The washing machine starts there.
 const FALLS_UP = 0.5, FALLS_OVER_MAX = 0.85; // seconds: up to the tip, then down with it
+function fallsLanding(r, xs0) {
+  const drop = Math.max(0.3, surface(xs0, WAVE.lipT)[1] - surface(xs0, NP - 2)[1]);
+  const over = Math.min(FALLS_OVER_MAX, Math.max(0.15, Math.sqrt(2 * drop / G)));
+  return { over, xsLand: xs0 - Math.max(0, r.curlS ?? PEEL_SPEED) * over };
+}
 function startFalls(r) {
-  const tip = WAVE.lipT;
-  let xsLand = r.xs;
-  // Where the tip lands: low down near the trough, behind you.
-  for (let x = r.xs; x > r.xs - 16; x -= 0.25) {
-    xsLand = x;
-    if (surface(x, tip)[1] < surface(x, NP - 2)[1] + 0.6) break;
-  }
-  const over = Math.min(FALLS_OVER_MAX, Math.max(0.15, (r.xs - xsLand) / 9));
-  r.falls = { time: 0, xs0: r.xs, t0: r.t, xsLand, over };
+  // How long the lip takes to come down: free fall from its tip to the trough here. Following the tip back along the wave is
+  // following it in time, so it lands that much curl travel behind you: you go over in place, not along the wave. (It searched
+  // back, up to 16 m, for where the tip came down near the trough; a built wave's tip stays up at the crest, so it ran all 16 m
+  // and dragged you there in 0.85 s, at up to 25 m/s: the user, 2026-12-18, a Tunas contest ride)
+  const { xsLand, over } = fallsLanding(r, r.xs);
+  r.falls = { time: 0, xs0: r.xs, t0: r.t, xsLand, over, land: 2 };
   r.wipeTimer += FALLS_UP + over;
   // You come off your board: the lip takes you, not it. The board stalls on
   // the face where you left it, then the water drags it back under the
@@ -1140,6 +1142,8 @@ function stepFallsBoard(r, dt) {
 const FALLS_OFF = 0.35; // held this far out from the water (air side)
 function stepFalls(r, dt) {
   const f = r.falls;
+  // (a fall restored from a replay recorded before this rule, replay.js checkpoints: its landing worked out again, land 2)
+  if (f.land !== 2) { Object.assign(f, fallsLanding(r, f.xs0), { land: 2 }); r.wipeTimer = Math.max(r.wipeTimer, FALLS_UP + f.over - f.time); }
   f.time += dt;
   if (r.fallsBoard) stepFallsBoard(r, dt);
   let xs, t;
