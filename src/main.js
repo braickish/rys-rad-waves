@@ -1307,7 +1307,8 @@ function tubeMiddle(xs, minRoom = 0.15) {
 let lastShot = '';
 let closeHeading = null, chaseHeading = null; // (the front-on close-up's and the chase view's eased headings, camMode 4 and 1)
 const CLOSE_BACK = 6.5, CLOSE_UP = 1.7; // (the front-on close-up: how far ahead of the surfer and how high, m; was 3.2, 1.0)
-const CHASE_BACK = 8.5, CHASE_UP = 2.4; // (the chase view: how far behind and how high, m; was 5.5, 1.6)
+const CHASE_BACK = 8.5, CHASE_UP = 2.4;
+const CREST_FRONT = 1.5, CREST_OVER = 2.5; // (m: the chase view and close-up stay this far in front of the crest, and at most this far above it there) // (the chase view: how far behind and how high, m; was 5.5, 1.6)
 // Barrel view: on when you're in the barrel and off when you come out of it, at
 // the same point (2026-11-17, the user; it used to stay on until you were
 // TUBE_VIEW_OUT out on the shoulder). The barrel itself only ends once you're
@@ -1518,6 +1519,16 @@ function updateCamera(dt) {
         want = found || [want[0], want[1] + 3, want[2]];
       }
     }
+  }
+  // In front of the lip (the user, 2026-12-18): the chase view (out of the barrel) and the front-on close-up never go further
+  // back than the crest under them, plus CREST_FRONT, nor more than CREST_OVER above it within reach of it, so they look at the
+  // open face, not over the back of the wave or from behind the lip. (The channel view sits out in front anyway; the barrel
+  // view is meant to be inside the tube.)
+  if ((camMode === 1 && !rider.inBarrel) || camMode === 4) {
+    const sl = slice(want[0], 6);
+    let ci = 0; for (let i = 1; i < sl.count; i++) if (sl.y[i] > sl.y[ci]) ci = i;
+    const zc = sl.z[ci], yc = sl.y[ci];
+    if (want[2] < zc + CREST_FRONT) want = [want[0], Math.min(want[1], yc + CREST_OVER), zc + CREST_FRONT];
   }
   // Never put the camera inside the water.
   if (shot !== 'tube') for (let i = 0; i < 25 && insideWaterAt(want); i++) want[2] += 0.35;
