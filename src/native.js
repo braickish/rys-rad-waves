@@ -12,6 +12,20 @@ export function shareLink(href) {
   return new URL(`${u.pathname.replace(/^\/+/, '')}${u.search}${u.hash}`, SITE).href;
 }
 
+// A website link opened on a phone with the app (universal links, the user 2026-12-19: a shared contest or break opens in the
+// app): iOS hands it over (.well-known/apple-app-site-association says which: ?contest= and ?break=), @capacitor/app tells us
+// (also the one the app was launched with), and the same page and query open here. (An app built before the App plugin: nothing.)
+if (inApp) {
+  cap.Plugins?.App?.addListener?.('appUrlOpen', ({ url }) => {
+    try {
+      const u = new URL(url);
+      if (!/(^|\.)rysradwaves\.com$/.test(u.hostname) || u.hostname.startsWith('app.')) return;
+      const to = `${u.pathname.replace(/^\/+/, '/') || '/'}${u.search}${u.hash}`;
+      if (to !== `${location.pathname}${location.search}${location.hash}`) location.href = to;
+    } catch {}
+  });
+}
+
 // iOS zooms in on a typing field or menu under 16px when it's tapped, and in the app nothing zooms back out: no zoom.
 // (The website keeps pinch zoom.)
 if (inApp) {

@@ -1,6 +1,9 @@
 # GitHub Pages builds this repo with Jekyll. The site is plain static files; this only keeps the iOS app shell out.
 # app/ios holds a Capacitor symlink into node_modules (not committed), and Jekyll fails the whole build on the broken link.
 # Written "app/": Jekyll matches excludes as name prefixes, so a bare "app" also drops apple-touch-icon.png.
+# .well-known: the iOS app's universal links (apple-app-site-association; Jekyll skips dot-folders unless included).
+include:
+  - .well-known
 exclude:
   - app/
   - node_modules

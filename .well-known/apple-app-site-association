@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["4997P4A979.com.braickish.rysradwaves"],
+        "components": [
+          { "/": "/", "?": { "contest": "?*" }, "comment": "a contest link (lobby.js share, contest emails)" },
+          { "/": "/index.html", "?": { "contest": "?*" }, "comment": "a contest link (lobby.js share, contest emails)" },
+          { "/": "/", "?": { "break": "?*" }, "comment": "a break to surf (the builder's Copy link)" },
+          { "/": "/index.html", "?": { "break": "?*" }, "comment": "a break to surf (the builder's Copy link)" }
+        ]
+      }
+    ]
+  }
+}
