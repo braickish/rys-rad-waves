@@ -61,7 +61,7 @@ await rpcAs(guests[0].token, 'close_heat', { heat_id: heats[1].id }); // (heat 2
 check((await get(`heats?contest_id=eq.${contest.id}&round=eq.2&select=id`)).length === 0, 'heat 2 closed; no final while heat 1 is on');
 
 // 3. The host rides; their heat closes last and the final is built.
-const res = await A.waitFor(`window.__heatFinal === true && document.getElementById('results-title').textContent`, 180000);
+const res = await A.waitTapping(`window.__heatFinal === true && document.getElementById('results-title').textContent`, 180000);
 check(res === "You're through!", `the host's results: "${res}" (${await A.evaluate(`document.getElementById('results-sub').textContent`)})`);
 check(/Round 1 · Heat 1/.test(await A.evaluate(`document.getElementById('results-sub').textContent`)), '... round 1, heat 1');
 await A.shot('2-through');

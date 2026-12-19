@@ -54,6 +54,15 @@ check(Math.abs((await A.evaluate('window.__heat.time')) - (await B.evaluate('win
 await sleep(2000); await B.shot('1-riding');
 
 // 3-4. Each rides their wave; the heat closes once both are done.
+// (the heat closes once both have ridden their wave, with both score sheets still up: nobody has to tap through to the results
+// first, the user 2026-12-19; then each taps through, as a surfer does: the sheet waits for it, df9b0e9)
+const sheetUp = (b) => b.waitFor(`window.__dbg && window.__dbg.state === 'over'`, 120000);
+await Promise.all([sheetUp(A), sheetUp(B)]);
+let shut = null;
+for (let k = 0; k < 30 && !shut; k++) { const [x] = await get(`heats?contest_id=eq.${contest.id}&select=closed_at`); shut = x?.closed_at; if (!shut) await sleep(1000); }
+check(!!shut && (await A.evaluate(`window.__dbg.state`)) === 'over' && (await B.evaluate(`window.__dbg.state`)) === 'over', 'the heat closes on the server with both score sheets still up');
+const tapThrough = `setInterval(() => { if (window.__dbg?.state === 'over') document.getElementById('judge').dispatchEvent(new Event('pointerdown')); }, 1000)`;
+await A.evaluate(tapThrough); await B.evaluate(tapThrough);
 const final = (b) => b.waitFor(`window.__heatFinal === true && window.__heatResults`, 180000);
 const [fa, fb] = await Promise.all([final(A), final(B)]);
 check(!!fa && !!fb, 'both results cards are final');

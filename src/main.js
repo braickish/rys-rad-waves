@@ -1885,6 +1885,10 @@ async function main() {
         const counted = H ? addWave(H, { score: jr.score, at: heatCaughtAt, ride: lastRecording }) : true;
         if (H?.live && counted) live?.submit({ n: heatYou(H).waves.length, score: jr.score, judges: jr.judges.map((j) => j.score), caughtS: heatCaughtAt,
           sheet: { sheet: jr.sheet, grade: jr.grade }, recording: encodeRecording(lastRecording) });
+        // (your last wave, or the horn has gone: you're done, so the server hears now, not when you tap through to the results
+        // (showResults, once the sheet waited for a tap: df9b0e9). A heat closes early once everyone is done; it had waited until
+        // every surfer tapped "The results", or for the clock; the user, 2026-12-19. finish() runs once: the results' call is the same)
+        if (H?.live && live && !canCatch(H)) live.finish();
         if (H && counted) heatPop(heatYou(H).name, jr.score, heatYou(H).jersey.color);
         if (JUDGE) showScoreSheet(judge, counted); else { showReefLink(); $('over').hidden = false; }
       }

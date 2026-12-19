@@ -39,6 +39,10 @@ export async function openBrowser({ shots } = {}) {
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
   const waitFor = async (expr, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await evaluate(expr); if (v) return v; await sleep(250); } return null; };
+  // waitFor, tapping through a wave's score sheet whenever one is up, as a surfer does (it waits for a tap, df9b0e9): a heat's
+  // results come up only after it, and the page may move on (a contest's next round) while it waits
+  const tapSheet = `(window.__dbg?.state === 'over' && document.getElementById('judge')?.dispatchEvent(new Event('pointerdown')), 0)`;
+  const waitTapping = async (expr, ms) => { const t = Date.now(); let k = 0; while (Date.now() - t < ms) { const v = await evaluate(expr).catch(() => null); if (v) return v; if (++k % 4 === 0) await evaluate(tapSheet).catch(() => {}); await sleep(250); } return null; };
   const shot = async (name) => { if (!shots) return; const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${shots}-${name}.png`, Buffer.from(r.result.data, 'base64')); };
   const key = async (k, code, text) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, text }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code }); };
   // Typing into the focused field, as a person would (input events and all).
@@ -51,7 +55,7 @@ export async function openBrowser({ shots } = {}) {
   const done = async () => { await close(); console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0); };
   await send('Runtime.enable'); await send('Page.enable');
   for (let i = 0; i < 50; i++) { try { if ((await fetch(`http://127.0.0.1:${webPort}/`)).ok) break; } catch {} await sleep(100); }
-  return { base: `http://127.0.0.1:${webPort}/`, send, evaluate, waitFor, shot, key, type, go, vis, text, check, done, close };
+  return { base: `http://127.0.0.1:${webPort}/`, send, evaluate, waitFor, waitTapping, shot, key, type, go, vis, text, check, done, close };
 }
 
 // The newest sign-in (or confirm) link sent to this address, waiting for it to arrive.

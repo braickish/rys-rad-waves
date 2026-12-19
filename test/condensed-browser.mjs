@@ -105,14 +105,14 @@ await B.shot('3-lobby');
 await B.evaluate(`window.confirm = () => true; document.getElementById('lobby-surf').click()`);
 check(!!(await B.waitFor(`window.__heat && window.__heat.live && window.__dbg && window.__dbg.state === 'play'`, 40000)), 'drops in to round 1');
 check((await B.evaluate(`window.__heat.surfers.length`)) === 1, '... alone on the board');
-check(!!(await B.waitFor(`window.__heatFinal === true && /back to the contest/.test(${txt('results-go')})`, 180000)), 'the wave ridden: the card');
+check(!!(await B.waitTapping(`window.__heatFinal === true && /back to the contest/.test(${txt('results-go')})`, 180000)), 'the wave ridden: the card');
 check((await B.evaluate(txt('results-title'))) === 'Round 1 surfed' && /Round 1 of 2/.test(await B.evaluate(txt('results-sub'))) && /played out when the window closes/.test(await B.evaluate(txt('results-sub'))),
   `Round 1 surfed, of 2; played out at the close (${await B.evaluate(txt('results-sub'))})`);
 await B.shot('4-round1');
 await B.go(`${B.base}index.html?contest=${c.code}&auto`);
 check(!!(await B.waitFor(`${shown('lobby-surf')} && ${txt('lobby-surf')} === 'Surf the final' && /Round 1 ✓ · Final/.test(${txt('lobby-when')})`, 20000)), 'back in the lobby: round 1 ✓, Surf the final');
 await B.evaluate(`window.confirm = () => true; document.getElementById('lobby-surf').click()`);
-check(!!(await B.waitFor(`window.__heatFinal === true && window.__contestHeat?.round === 2`, 180000)), "surfs the final's session");
+check(!!(await B.waitTapping(`window.__heatFinal === true && window.__contestHeat?.round === 2`, 180000)), "surfs the final's session");
 check((await B.evaluate(txt('results-title'))) === 'Final surfed', 'Final surfed');
 await B.go(`${B.base}index.html?contest=${c.code}`);
 check(!!(await B.waitFor(`/surfed every round/.test(${txt('lobby-msg')}) && ${txt('lobby-surf')} !== 'Surf the final'`, 20000)), "the lobby: you've surfed every round");

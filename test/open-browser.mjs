@@ -126,7 +126,7 @@ await B.evaluate(`window.confirm = (m) => (window.__asked = m, true); document.g
 check(!!(await B.waitFor(`window.__heat && window.__heat.live && window.__dbg && window.__dbg.state === 'play'`, 40000)), 'the member drops in');
 check((await B.evaluate(`window.__heat.surfers.map((s) => s.name).join(',')`)) === mem.handle, 'alone on the board');
 check(!!(await B.evaluate(`window.__contestHeat.open && Math.abs(Date.parse(window.__contestHeat.startsAt) - Date.now()) < 20000`)), 'the clock runs from their own start');
-check(!!(await B.waitFor(`window.__heatFinal === true && /back to the contest/.test(${txt('results-go')})`, 180000)), 'the wave ridden: the card, back to the contest');
+check(!!(await B.waitTapping(`window.__heatFinal === true && /back to the contest/.test(${txt('results-go')})`, 180000)), 'the wave ridden: the card, back to the contest');
 check((await B.evaluate(txt('results-title'))) === 'Heat surfed' && /when the round closes/.test(await B.evaluate(txt('results-sub'))), 'Heat surfed: the scores come out when the round closes');
 await B.shot('4-surfed');
 const heat = (await get(`heats?contest_id=eq.${c2.id}&select=id,heat_entries(entrant_id,started_at,finished_at)`))[0];
@@ -144,7 +144,7 @@ await A.shot('5-host-lobby');
 
 // 5. The host surfs; the tick closes the round.
 await A.evaluate(`document.getElementById('lobby-surf').click()`);
-check(!!(await A.waitFor(`window.__heatFinal === true`, 180000)), 'the host surfs too');
+check(!!(await A.waitTapping(`window.__heatFinal === true`, 180000)), 'the host surfs too');
 const rideIds = (await get(`rides?heat_id=eq.${heat.id}&select=id`)).map((r) => r.id);
 await patch(`ride_checks?ride_id=in.(${rideIds.join(',')})`, { status: 'pending' }); // (the game asks check-rides itself: pending again, to see the wait)
 const t1 = tick();
