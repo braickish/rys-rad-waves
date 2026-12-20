@@ -42,10 +42,12 @@ await rpcAs(mem.access_token, 'join_contest', { code: heat.code });
 await rpcAs(host.access_token, 'start_contest', { contest_id: heat.id });
 const asked = await rpcAs(host.access_token, 'create_contest', { name: `Invite ${tag}`, wave: 'queens', end_waves: 5, mode: 'open', signup_hours: 48 });
 await rpcAs(host.access_token, 'invite_to_contest', { contest_id: asked.id, handle: mem.handle });
-const pub = await rpcAs(host.access_token, 'create_contest', { name: `Anyone ${tag}`, wave: 'point', end_waves: 5, mode: 'open', entry: 'open', visibility: 'public', signup_hours: 12 });
+const pub = await rpcAs(host.access_token, 'create_contest', { name: `Anyone ${tag}`, wave: 'point', end_waves: 5, mode: 'open', entry: 'open', visibility: 'public', listed: true, signup_hours: 12 });
 await rpcAs(host.access_token, 'join_contest', { code: pub.code });
 const C = await openBrowser({}); const host2 = await member(C, 'lhost2', true); await C.close(); // (3 running contests a host at most)
-const shut = await rpcAs(host2.access_token, 'create_contest', { name: `Shut ${tag}`, wave: 'point', end_waves: 5, mode: 'open', entry: 'invite', visibility: 'public' });
+const shut = await rpcAs(host2.access_token, 'create_contest', { name: `Shut ${tag}`, wave: 'point', end_waves: 5, mode: 'open', entry: 'invite', visibility: 'public', listed: true });
+const friends = await rpcAs(host2.access_token, 'create_contest', { name: `Friends ${tag}`, wave: 'point', end_waves: 5, mode: 'open', entry: 'open', visibility: 'public' });
+check(!shut.listed && !friends.listed && pub.listed, 'listed: only when asked, and only for anyone-can-enter');
 
 // 1. The member's home screen
 await B.go(`${B.base}?wave=point`);
@@ -63,7 +65,7 @@ const yours = await B.evaluate(`[...document.querySelectorAll('#your-contests .c
 check(yours.length === 2 && yours[0].includes(`Heat ${tag}`) && yours[1].includes(`Invite ${tag}`) && /Invited · sign-up closes in/.test(yours[1]) && /Join$/.test(yours[1]), `Your contests: the heat, then the invite (${JSON.stringify(yours)})`);
 const others = await B.evaluate(`[...document.querySelectorAll('#open-contests .clist-row')].map((r) => r.innerText.replace(/\\s+/g, ' '))`);
 check(others.some((x) => x.includes(`Anyone ${tag}`) && /Raglan · 1 of 8 in · sign-up closes in 1[12]h/.test(x)), `Open to join: the public one, how many are in, when sign-up closes (${others.find((x) => x.includes(tag))})`);
-check(!others.some((x) => x.includes(`Shut ${tag}`) || x.includes(`Heat ${tag}`) || x.includes(`Invite ${tag}`)), '... not invite-only ones, nor ones you are in');
+check(!others.some((x) => x.includes(`Shut ${tag}`) || x.includes(`Friends ${tag}`) || x.includes(`Heat ${tag}`) || x.includes(`Invite ${tag}`)), '... not unlisted ones (a link for anyone, sent to friends), invite-only ones, nor ones you are in');
 const order = await B.evaluate(`(() => { const top = (id) => document.getElementById(id).getBoundingClientRect().top; return top('join-form') < top('your-contests-wrap') && top('your-contests-wrap') < top('open-contests-wrap'); })()`);
 check(order, 'under the buttons and the code box: yours, then open to join');
 await B.shot('2-lists');
@@ -88,5 +90,18 @@ const hosts = await A.evaluate(`[...document.querySelectorAll('#your-contests .c
 check(hosts.some((x) => x.includes(`Anyone ${tag}`) && /Signing up · round 1 opens in 1[12]h/.test(x)) && hosts.some((x) => x.includes(`Invite ${tag}`) && /Signing up/.test(x)), `the host's list: their contests signing up (${JSON.stringify(hosts)})`);
 check(hosts.some((x) => x.includes(`Heat ${tag}`) && /Your heat is open/.test(x)), '... and their own heat');
 await A.shot('3-host');
+// the host form: List it, only for an Open contest anyone with the link can enter
+await A.evaluate(`document.getElementById('step-back').click(); document.getElementById('go-compete').click(); document.getElementById('go-host').click()`);
+await A.waitFor(shown('host-form'), 10000);
+check(!(await A.evaluate(shown('host-listed-wrap'))), 'Live: no List it');
+await A.evaluate(`document.getElementById('step-back').click(); document.getElementById('go-open').click()`);
+await A.waitFor(shown('host-open'), 10000);
+check(!(await A.evaluate(shown('host-listed-wrap'))), 'Open, invite only: no List it');
+await A.evaluate(`const s = document.getElementById('host-entry'); s.value = 'open'; s.dispatchEvent(new Event('change'))`);
+check(await A.evaluate(`${shown('host-listed-wrap')} && !document.getElementById('host-listed').checked`), 'Open, anyone with the link: List it, off to start');
+// listed but not Public (results off profiles): strangers still find it
+await fetch(`${API}/rest/v1/contests?id=eq.${pub.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ visibility: 'unlisted' }) });
+const seen = await (await fetch(`${API}/rest/v1/contests?id=eq.${pub.id}&select=code`, { headers: { apikey: PK, authorization: `Bearer ${mem.access_token}` } })).json();
+check(seen.length === 1, 'listed, not Public: a stranger can still read it to join');
 await B.close();
 await A.done();

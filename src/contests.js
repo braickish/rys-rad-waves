@@ -44,9 +44,9 @@ export async function ensureSession() {
 // Open contests (plans/2026-11-27-open-contests.md): mode 'open', a window for each round (hours), invite or open
 // entry, and how long sign-up stays open (hours).
 // Condensed (step 7): format 'condensed', one window (roundHours: [hours]) for every round.
-export const createContest = ({ name, wave, breakId, length, size = 8, visibility, mode = 'live', format = 'rounds', roundHours, entry, signupHours }) => {
+export const createContest = ({ name, wave, breakId, length, size = 8, visibility, mode = 'live', format = 'rounds', roundHours, entry, signupHours, listed = false }) => {
   const [n, unit] = [parseFloat(length), length.slice(-1)];
-  const open = mode === 'open' ? { mode, open_format: format, round_hours: roundHours, entry, signup_hours: signupHours } : {};
+  const open = mode === 'open' ? { mode, open_format: format, round_hours: roundHours, entry, signup_hours: signupHours, ...(listed ? { listed } : {}) } : {};
   return rpc('create_contest', { name, wave: wave || null, break_id: breakId || null,
     end_minutes: unit === 'm' ? n : null, end_waves: unit === 'w' ? n : null, max_entrants: Number(size) || 8, visibility: visibility || 'unlisted', ...open });
 };

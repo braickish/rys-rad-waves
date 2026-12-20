@@ -42,7 +42,7 @@ export function initLobby(showStep, { inHeat: heat = false, joinStep: js } = {})
   $('go-open').addEventListener('click', (e) => { e.stopPropagation(); openHost(null, 'open'); });
   $('host-size').addEventListener('change', drawRounds);
   $('host-format').addEventListener('change', drawRounds);
-  $('host-entry').addEventListener('change', publicWhat);
+  $('host-entry').addEventListener('change', listedShown);
   $('lobby-invite').addEventListener('submit', (e) => { e.preventDefault(); invite(); });
   $('lobby-surf').addEventListener('click', surf);
   $('join-form').addEventListener('submit', (e) => {
@@ -82,7 +82,7 @@ async function openHost(breakId, mode = 'live') {
   show('host'); say('host-msg', '');
   $('step-title').textContent = mode === 'open' ? 'Host an Open contest' : 'Host a contest';
   $('host-open').hidden = mode !== 'open';
-  publicWhat();
+  listedShown();
   $('host-create').textContent = mode === 'open' ? 'Create Open contest' : 'Create contest';
   const signup = $('host-signup');
   if (!signup.options.length) { for (const [v, label] of SIGNUP_HOURS) signup.add(new Option(label, v)); signup.value = '24'; }
@@ -115,10 +115,10 @@ async function openHost(breakId, mode = 'live') {
   } catch (e) { say('host-msg', describeContestError(e)); }
 }
 
-// What Public does: results on profiles; an Open contest anyone can enter is listed under Compete's Open to join too.
-function publicWhat() {
-  $('host-public-what').textContent = hostMode === 'open' && $('host-entry').value === 'open'
-    ? 'Public: listed under Open to join, and results show on profiles' : 'Public: results show on profiles';
+// Listing under Compete's Open to join (src/contest-list.js): its own choice, for an Open contest anyone with the link can
+// enter (the user, 2026-12-20: a link for anyone, sent only to friends, stays off the list).
+function listedShown() {
+  $('host-listed-wrap').hidden = !(hostMode === 'open' && $('host-entry').value === 'open');
 }
 
 // A window for each round the contest could have (from its size), 24 hours by default; the last one is the final.
@@ -150,7 +150,7 @@ async function create() {
     const c = await createContest({ name: $('host-name').value.trim(), wave: kind === 'wave' ? id : null, breakId: kind === 'break' ? id : null,
       length: $('host-len').value, size: $('host-size').value, visibility: $('host-public').checked ? 'public' : 'unlisted',
       ...(hostMode === 'open' ? { mode: 'open', format: $('host-format').value, entry: $('host-entry').value, signupHours: Number($('host-signup').value),
-        roundHours: [...$('host-rounds').querySelectorAll('select')].map((x) => Number(x.value)) } : {}) });
+        roundHours: [...$('host-rounds').querySelectorAll('select')].map((x) => Number(x.value)), listed: $('host-entry').value === 'open' && $('host-listed').checked } : {}) });
     const p = await myProfile().catch(() => null);
     await joinContest(c.code, p ? null : savedNickname() || 'Host'); // (the host surfs too, as their handle; Leave to just run it)
     await openLobby(c.code);

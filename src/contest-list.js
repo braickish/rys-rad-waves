@@ -3,7 +3,8 @@
 //     Your contests   the ones you host, entered or were invited to that haven't finished, each with where it's at;
 //                     what needs you now first (your heat open, a heat on, an invite), then what waits on someone else
 //                     or a later round (soonest first), then the ones you're done with
-//     Open to join    public Open contests anyone with the link can enter, still taking sign-ups, soonest to close first
+//     Open to join    Open contests their host listed (contests.listed: anyone with the link can enter), still taking
+//                     sign-ups and not full, soonest to close first
 //   The home screen: one line above the three ways in, only while something needs you now: the most urgent, and
 //   "+N more" to Compete when others do too.
 // A tap opens the contest's lobby (src/lobby.js), where Surf your heat says its one try first.
@@ -95,7 +96,7 @@ function statusOf(d, uid) {
 async function openToJoin() {
   const c = await initAccount(), uid = currentUser()?.id;
   const { data, error } = await c.from('contests').select('id, code, name, spot_wave:spot->>wave, spot_name:spot->>name, max_entrants, signup_ends_at')
-    .eq('visibility', 'public').eq('mode', 'open').eq('entry', 'open').eq('state', 'lobby').gt('signup_ends_at', new Date().toISOString())
+    .eq('listed', true).eq('state', 'lobby').gt('signup_ends_at', new Date().toISOString())
     .order('signup_ends_at').limit(20);
   if (error) throw error;
   if (!data.length) return [];
