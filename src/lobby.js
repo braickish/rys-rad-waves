@@ -236,6 +236,9 @@ function render() {
     $('lobby-nick').type = me.signIn ? 'email' : 'text';
     $('lobby-nick').placeholder = me.signIn ? 'Your email' : 'Your nickname';
     $('lobby-nick').autocomplete = me.signIn ? 'email' : 'nickname';
+    // (the same box: a nickname is at most 20, as the server takes it; an email up to 254, not cut at 20, the user 2026-12-19)
+    $('lobby-nick').maxLength = me.signIn ? 254 : 20;
+    $('lobby-nick').autocapitalize = me.signIn ? 'none' : 'on'; $('lobby-nick').spellcheck = !me.signIn;
     const nick = $('lobby-nick');
     const handle = member && me.handle;
     nick.hidden = !!handle;

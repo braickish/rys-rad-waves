@@ -93,6 +93,7 @@ const C = await openBrowser({ shots: shots && `${shots}-friend` });
 await C.go(`${C.base}index.html?contest=${code1}`);
 await C.waitFor(shown('lobby-join'), 20000);
 check((await C.evaluate(`document.querySelector('#lobby-join button').textContent`)) === 'Email me a link' && (await C.evaluate(`document.getElementById('lobby-nick').type`)) === 'email', 'signed out: the lobby asks for an email, no guest entry');
+check((await C.evaluate(`document.getElementById('lobby-nick').maxLength`)) === 254, '... and takes a whole email, not 20 characters like a nickname');
 await C.evaluate(`document.getElementById('lobby-nick').value = '${friend}'; document.getElementById('lobby-join').requestSubmit()`);
 check(!!(await C.waitFor(`/brings you back here/.test(${txt('lobby-msg')})`, 15000)), '... and sends a sign-in link');
 const back = await latestLink(friend, 15000, Date.now() - 20000);
