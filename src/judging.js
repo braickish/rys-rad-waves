@@ -215,7 +215,7 @@ export function scoreRide(log, { size = 1, seed = 1, seen = new Set(), rules = R
 }
 
 // The judge's shorthand for the sheet: "BT - snap - cutback - air rev - out"
-const SHORT = { bottomTurn: 'BT', topTurn: 'top turn', check: 'check', revert: 'revert', floater: 'float', lip180: '180', roundhouse: 'cutback', slash: 'slash', layback: 'layback', snap: 'snap', verticalSnap: 'vert snap', reentry: 're-entry', rebound: 'rebound', rebound180: 'rebound 180', hang5: 'hang 5', hang10: 'hang 10' };
+const SHORT = { bottomTurn: 'BT', topTurn: 'top turn', check: 'check', revert: 'revert', floater: 'float', lip180: 'pocket 180', roundhouse: 'cutback', slash: 'slash', layback: 'layback', snap: 'snap', verticalSnap: 'vert snap', reentry: 're-entry', rebound: 'rebound', rebound180: 'rebound 180', hang5: 'hang 5', hang10: 'hang 10' };
 export function shorthand(items, end) {
   const out = [];
   for (const it of items) {

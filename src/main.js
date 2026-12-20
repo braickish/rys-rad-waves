@@ -1157,7 +1157,7 @@ function handleEvents() {
         reentry: ['RE-ENTRY!', 700, 0.4],
         floater: ['FLOATER!', 600, 0.3],
         revert: ['Revert', 150, 0.35],
-        lip180: ['180 off the top', 250, 0.3],
+        lip180: ['pocket 180', 250, 0.3], // (was '180 off the top': the user, 2026-12-19)
         rebound: ['REBOUND!', 500, 0.4],
         rebound180: ['REBOUND 180!', 750, 0.45],
         slash: ['SLASH!', 400, 0.6],

@@ -76,6 +76,21 @@ for (const [label, dir, start] of [
   const ok = dir < 0 ? minCos > -0.05 : dir === 0 ? move !== 'lip180' : after !== null && Math.abs(after - TUNE.lip180Exit) < 0.1; // (down and toward the shoulder, lip180Exit; was straight down)
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${move}, ends heading ${after === null ? '?' : (after * 57.3).toFixed(0)} deg${dir < 0 ? `, never back toward the whitewater (min cos ${minCos.toFixed(2)})` : ` (lip180Exit = ${(TUNE.lip180Exit * 57.3).toFixed(0)})`}`);
 }
+// The pocket 180 only off a fresh swipe toward the whitewater (lip180Fresh): the same climb with that turn held on from the bottom
+// turn is a turn, not a 180. And no rebound up on the top of the lip: turning toward the whitewater there, your turn carries you round.
+{
+  const r = createRider(); Object.assign(r, { xs: 1, t: 8.5, phi: 1.2, speed: 12, lastBottomTurn: 0 }); r.events = []; stepRider(r, {}, 0);
+  r.turnIn = 1; r.turnInAt = r.time - 1; // (held for a second already: the bottom turn's)
+  let moves = [];
+  for (let i = 0; i < 0.6 * 120; i++) { stepRider(r, { turn: 1 }, 1 / 120); for (const e of r.events) if (e.type === 'move') moves.push(e.move); if (r.mode !== 'surf') break; }
+  console.log(`${!moves.includes('lip180') ? 'ok  ' : 'FAIL'} pocket 180: a turn held on from the bottom turn doesn't throw it (${moves.join('>') || 'no move'})`);
+}
+{
+  const r = createRider(); Object.assign(r, { xs: 1, t: 6.4, phi: 1.2, speed: 12, lastBottomTurn: 0 }); r.events = []; stepRider(r, {}, 0);
+  let moves = [];
+  for (let i = 0; i < 0.5 * 120; i++) { stepRider(r, { turn: 1 }, 1 / 120); for (const e of r.events) if (e.type === 'move') moves.push(e.move); if (r.mode !== 'surf') break; }
+  console.log(`${!moves.some((m) => m.startsWith('rebound')) ? 'ok  ' : 'FAIL'} turning toward the whitewater at the top of the lip: no rebound (${moves.join('>') || 'no move'})`);
+}
 // Air reverse: land a 180 backwards, ride it backwards, then it spins back round.
 {
   const r = createRider(); Object.assign(r, { xs: 0.3, t: 7.5, phi: 1.3, speed: 14 }); r.events = []; stepRider(r, {}, 0);
