@@ -54,7 +54,7 @@ for (const [name, init, pol] of rows) {
   if (o.inFoam > 0.5) foamBad++;
 }
 // At the lip: turning away from the whitewater must never swing you back
-// toward it; turning toward it gives only the 180, ending straight down.
+// toward it; turning toward it gives only the 180, ending down and toward the shoulder (lip180Exit).
 console.log('-- lip direction');
 for (const [label, dir, start] of [
   ['riding right, turn away (Right)', -1, { xs: 1, t: 6.4, phi: 1.2, speed: 12 }],
@@ -72,8 +72,8 @@ for (const [label, dir, start] of [
     if (move && dir < 0) minCos = Math.min(minCos, Math.cos(r.phi));
     if (r.mode !== 'surf') break;
   }
-  const ok = dir < 0 ? minCos > -0.05 : dir === 0 ? move !== 'lip180' : after !== null && Math.abs(after + Math.PI / 2) < 0.1;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${move}, ends heading ${after === null ? '?' : (after * 57.3).toFixed(0)} deg${dir < 0 ? `, never back toward the whitewater (min cos ${minCos.toFixed(2)})` : ' (straight down = -90)'}`);
+  const ok = dir < 0 ? minCos > -0.05 : dir === 0 ? move !== 'lip180' : after !== null && Math.abs(after - TUNE.lip180Exit) < 0.1; // (down and toward the shoulder, lip180Exit; was straight down)
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${move}, ends heading ${after === null ? '?' : (after * 57.3).toFixed(0)} deg${dir < 0 ? `, never back toward the whitewater (min cos ${minCos.toFixed(2)})` : ` (lip180Exit = ${(TUNE.lip180Exit * 57.3).toFixed(0)})`}`);
 }
 // Air reverse: land a 180 backwards, ride it backwards, then it spins back round.
 {

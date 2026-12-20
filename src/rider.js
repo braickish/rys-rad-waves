@@ -70,6 +70,13 @@ const RIDER_TUNE = {
   // nose turning while your line doesn't; your way into the whitewater goes to none in `spinStop` s; the fins catch at
   // the end (slashGrip) and the pocket builds your speed back up.
   rebound180Rate: 5, spinStop: 0.25,
+  // The 180 off the top only (not the rebound 180, which the user likes as it is, 2026-12-19): stopped dead on the face, the
+  // curl ran on past you at the wave's peel (~4 m on Raglan in the 0.65 s spin, ~16 m behind it 2.5 s on, buried in the foam).
+  // Instead you slide back toward the whitewater at `lip180Slide` of the curl's pace while the fins are out (0: you stay with
+  // the curl; 1: stopped dead, as before; the user: "slide a bit back, just not as far"), come out at `lip180Exit` rad, down
+  // and toward the shoulder as the rebound 180 does (was straight down), going on at the pace the slide carried you (not from a
+  // standstill: 0 mph to ~10 mph took 1.5 s, the curl long gone), and the foam can't slow you coming out (r.boost).
+  lip180Slide: 0.3, lip180Exit: -0.6,
   minTurn: 1.6, // slowest turn rate, so you can always turn (rad/s)
   rTop: 1.3, // turn radius up near the top of the face: snappy (m)
   rBottom: 4.8, // turn radius at the bottom: a long rail-to-rail arc (m)
@@ -1389,6 +1396,7 @@ function holdHeight(r) {
 function stepSurf(r, input, dt) {
   const T = TUNE;
   r.moveCooldown = Math.max(0, r.moveCooldown - dt);
+  if (r.lipPace) { r.speed = Math.max(r.speed, r.lipPace); r.lipPace = 0; } // (a 180 off the top's fins caught last step: the pace the slide carried you)
   const speedAtStart = r.speed;
   // Riding backwards: after a moment the board spins back round to forwards.
   if (r.fakie) {
@@ -1835,7 +1843,10 @@ function stepSurf(r, input, dt) {
     const left = wrap(r.assist.target - (slipA ? r.phi - r.slip : r.phi)) * r.assist.dir; // angle still to go, in the assist's direction
     const togo = left < -0.05 ? left + Math.PI * 2 : left;
     const stepA = r.assist.rate * dt;
-    if (togo <= stepA) { d = r.assist.dir * Math.max(0, togo); r.assist = null; }
+    if (togo <= stepA) { d = r.assist.dir * Math.max(0, togo); if (r.assist.lip) { r.boost = Math.max(r.boost || 0, 1.0); r.lipPace = (1 - T.lip180Slide) * PEEL_SPEED; } r.assist = null; }
+    // (a 180 off the top's fins catch: the foam can't slow you coming out, and you go on at the pace the slide carried you along
+    // the wave, not from a standstill (the rebound 180 starts from none: the whitewater has stopped you); from the next step, so
+    // this step's caps on how fast speed builds don't take it straight back off)
     else d = r.assist.dir * stepA;
   }
   if (slipA) { r.slip -= d; d = 0; }
@@ -2095,7 +2106,7 @@ function stepSurf(r, input, dt) {
 
   // --- move ---
   const cosp = Math.cos(r.phi);
-  const dxs = (r.speed * cosp - PEEL_SPEED) * dt;
+  const dxs = (r.speed * cosp - PEEL_SPEED * (r.assist?.lip ? T.lip180Slide : 1)) * dt; // (a 180 off the top, fins out: you slide back at a share of the curl's pace)
   r.xs += dxs;
   // Moving along the wave keeps your real height (only pointing up or down
   // the face changes it). The wave's cross-section reshapes along the beach
@@ -2408,8 +2419,8 @@ function stepSurf(r, input, dt) {
         // (stay on the top; your turn keeps going until the nose comes round
         // and you head back down)
       } else if (towardWhitewater) {
-        r.assist = { dir: 1, target: -Math.PI / 2, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop }; // (the fins release, as the rebound 180's)
-        lockInput(r);
+        r.assist = { dir: 1, target: T.lip180Exit, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop, lip: true }; // (the fins release, as the rebound 180's)
+        lockInput(r); r.boost = 1.0;
       } else if (ready && vertSnapOk(r, sinp)) {
         // (vertical snap: right at the curl or a little into its whitewater, or anywhere on a really steep face)
         startVertSnap(r, top, combo);
