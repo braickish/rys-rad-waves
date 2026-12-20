@@ -86,7 +86,7 @@ const RIDER_TUNE = {
   // least `deg` steep under you. Every wave's top ~18% (the snap zone) rounds over from ~45 deg to flat; the steep band is just
   // below it (~55-60 deg on the point, reef and Tunas, 75-90 on Queens, Haleiwa, Hazards). Turned toward the whitewater up on the
   // rounded top it's a cutback off the top.
-  lip180Face: { h: 0.6, deg: 45 },
+  lip180Face: { h: 0.7, deg: 40 }, // (the user, 2026-12-19: "a bit higher"; was from 60% up where it's 45 deg: now from 70% up, on up to ~82% on the point, reef and Tunas, where it's still 40 deg)
   // ... and only off a fresh swipe toward the whitewater (the user, 2026-12-19, calling it the pocket 180: "only allow [it] if you
   // do a new swipe toward the whitewater - that way it doesn't activate when you are just turning hard to prepare for a snap"):
   // the turn toward it started (from none, or the other way) within this long (s); held on from the bottom turn, it's a turn.
