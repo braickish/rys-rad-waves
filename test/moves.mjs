@@ -2,7 +2,8 @@
 // 0.1s windows), speed before -> 1.5s later, and whether it leaves you in the
 // whitewater. Nothing should surge, and no move should dump you in the foam.
 import { createRider, stepRider, TUNE, frameAt } from '../src/rider.js';
-import { foamAt } from '../src/rider.js';
+import { foamAt, useWave } from '../src/rider.js';
+import { tubeAt } from '../src/wave.js';
 const dt = 1 / 120, mph = (v) => v * 2.237;
 function audit(name, init, policy, secs = 1.5) {
   const r = createRider(); Object.assign(r, init); r.events = []; stepRider(r, {}, 0);
@@ -107,5 +108,14 @@ for (const [label, dir, start] of [
   console.log(`${ok ? 'ok  ' : 'FAIL'} air reverse: landed ${backwards ? 'backwards' : 'forwards'}, spun back round ${revertAt === null ? 'never' : revertAt.toFixed(2) + 's'} after landing, ${r.mode}`);
   const down = maxUp !== null && maxUp < 0.2;
   console.log(`${down ? 'ok  ' : 'FAIL'} ... the nose swings round down the face (most it pointed up the face: ${maxUp?.toFixed(2)})`);
+}
+// No pocket 180 where the wave is barreling (Tunas barrels all the way through): the same climb and fresh swipe throws none. (Last:
+// it changes the wave.)
+{
+  useWave('tunas');
+  const r = createRider(); Object.assign(r, { xs: 1, t: TUNE.tBottom - 1.5, phi: 1.25, speed: 13, lastBottomTurn: 0 }); r.events = []; stepRider(r, {}, 0);
+  let moves = [], barrel = tubeAt(r.xs) > 0;
+  for (let i = 0; i < 1.2 * 120; i++) { r.lastBottomTurn = r.time; stepRider(r, i > 20 ? { turn: 1 } : {}, 1 / 120); for (const e of r.events) if (e.type === 'move') moves.push(e.move); if (r.mode !== 'surf') break; }
+  console.log(`${barrel && !moves.includes('lip180') ? 'ok  ' : 'FAIL'} Tunas, barreling: no pocket 180 (${moves.join('>') || 'no move'}, ${r.mode})`);
 }
 console.log(`worst peak acceleration: +${worst.toFixed(0)} mph/s; moves leaving you in the foam: ${foamBad}`);

@@ -86,7 +86,9 @@ const RIDER_TUNE = {
   // least `deg` steep under you. Every wave's top ~18% (the snap zone) rounds over from ~45 deg to flat; the steep band is just
   // below it (~55-60 deg on the point, reef and Tunas, 75-90 on Queens, Haleiwa, Hazards). Turned toward the whitewater up on the
   // rounded top it's a cutback off the top.
-  lip180Face: { h: 0.7, deg: 40 }, // (the user, 2026-12-19: "a bit higher"; was from 60% up where it's 45 deg: now from 70% up, on up to ~82% on the point, reef and Tunas, where it's still 40 deg)
+  lip180Face: { h: 0.75, deg: 35 }, // (the user, 2026-12-19, twice: "a bit higher"; 60% up and 45 deg, then 70% and 40: now from 75% up, on up to ~86% where the face is still 35 deg)
+  // ... and not where the wave is barreling (the user, 2026-12-19: "not allow it on a barreling wave"): none where it barrels
+  // where you are (tubeAt), so none on Tunas, little on the reef (Pipe), none in Haleiwa's barrel sections.
   // ... and only off a fresh swipe toward the whitewater (the user, 2026-12-19, calling it the pocket 180: "only allow [it] if you
   // do a new swipe toward the whitewater - that way it doesn't activate when you are just turning hard to prepare for a snap"):
   // the turn toward it started (from none, or the other way) within this long (s); held on from the bottom turn, it's a turn.
@@ -2388,7 +2390,7 @@ function stepSurf(r, input, dt) {
     && r.t > top && sinp > T.snapUp
     && turnAgo(r) < T.turnWindow && turnDirLast(r) > 0 && r.turnIn > 0 && r.time - r.turnInAt < T.lip180Fresh
     && r.time - (r.lastBottomTurn ?? -9) < T.comboWindow
-    && r.xs <= T.curlZone[1] && foamAt(r.xs, r.t + 0.6) <= 0.3 && lip180Steep(r, top)) {
+    && r.xs <= T.curlZone[1] && foamAt(r.xs, r.t + 0.6) <= 0.3 && !(tubeAt(r.xs) > 0) && lip180Steep(r, top)) {
     startLip180(r);
     r.events.push({ type: 'move', move: 'lip180', speed: r.speed, combo: true, xs: r.xs });
     r.moveCooldown = T.moveGap;
