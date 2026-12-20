@@ -47,7 +47,8 @@ if (code && (q.has('go') || q.has('heat'))) {
         if (mineStart && !on(mineStart)) mineStart = null;
       }
     }
-    if (r?.heat && mine && r.heat.state === 'live' && (!open || mineStart)) {
+    const liveOn = !open && Date.now() < Date.parse(r?.heat?.ends_at) - 5000; // (a Live heat: only before its horn, never one left on: the lobby closes it)
+    if (r?.heat && mine && r.heat.state === 'live' && (open ? mineStart : liveOn)) {
       const spot = r.contest.spot, entries = r.heat.heat_entries || [];
       q.set('heat', heatParam(r.contest)); q.set('seed', String(r.heat.seed)); q.set('bots', '0'); q.set('judge', '');
       const jersey = entries.find((x) => x.entrant_id === mine.id)?.jersey;

@@ -95,6 +95,7 @@ export async function readInvites(id) {
   return data.map((i) => ({ ...i, handle: i.user_id ? who?.find((p) => p.id === i.user_id)?.handle || '?' : null }));
 }
 // Your one try at an Open heat: starts your clock (again: the same start).
+export const closeHeat = (heatId) => rpc('close_heat', { heat_id: heatId });
 export const startMyHeat = (heatId) => rpc('start_my_heat', { heat_id: heatId });
 export const contestByCode = async (code) => (await rpc('contest_by_code', { code }))?.[0] || null;
 export async function joinContest(code, nickname) {

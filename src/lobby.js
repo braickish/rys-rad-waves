@@ -19,7 +19,7 @@ import { JERSEYS } from './heat.js';
 import { myBreaks } from './breaks.js';
 import { askForPush } from './push.js';
 import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, contestLink, spotName, lengthName, savedNickname, createContest, contestByCode, joinContest,
-  leaveContest, startContest, cancelContest, callIn, readContest, contestChannel, describeContestError, ROUND_HOURS, SIGNUP_HOURS, roundsFor,
+  leaveContest, startContest, cancelContest, closeHeat, callIn, readContest, contestChannel, describeContestError, ROUND_HOURS, SIGNUP_HOURS, roundsFor,
   heatSeconds, RIDE_GRACE_S, timeLeft, myOpenHeat, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
 import { sendMagicLink } from './account.js';
 import { codeForm } from './code-entry.js';
@@ -274,7 +274,12 @@ function render() {
   if (open && (lobby || state === 'running')) { renderOpen(me, d, p, mine, isHost, lobby, count); return; }
   if (state === 'running') {
     const my = d?.heat, entry = my?.heat_entries.find((x) => x.entrant_id === mine?.id);
-    if (mine && my?.state === 'live' && !inHeat) countdown(my.starts_at);
+    // (a Live heat past its horn: never back in (the user, 2026-12-20: a heat left on since November let them surf it again);
+    // after the grace, anyone in it can close it, as the 5-minute tick does)
+    if (mine && my?.state === 'live' && !inHeat && Date.now() > Date.parse(my.ends_at) - 5000) {
+      say('lobby-msg', 'This heat is over: its results come in a moment.');
+      if (Date.now() > Date.parse(my.ends_at) + RIDE_GRACE_S * 1000 && !me.closing) { me.closing = true; closeHeat(my.id).then(() => refresh()).catch(() => {}); }
+    } else if (mine && my?.state === 'live' && !inHeat) countdown(my.starts_at);
     else if (mine && my?.state === 'done' && entry?.advanced) say('lobby-msg', "You're through! The next round starts once every heat of this one is done.");
     else if (mine && my?.state === 'done') say('lobby-msg', "You're out. The rest is on: watch the bracket here.");
     else if (!mine) say('lobby-msg', "This contest has already started, so it's too late to join. You're watching: the scores fill in as they come.");

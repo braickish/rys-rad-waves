@@ -6,6 +6,7 @@
 //   4. the host's list says hosting; nothing waiting on them: no home line
 // npm run db:start and supabase functions serve first, then: node test/contest-list-browser.mjs [shotPrefix]
 import { execSync } from 'node:child_process';
+const tick = () => JSON.parse(execSync(`npx supabase db query "select private.tick_open_contests() as t" -o json`, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().replace(/^[^{[]*/, '')).rows?.[0]?.t;
 import { openBrowser, signInOnTitle, sleep, root } from './browser-lib.mjs';
 
 const API = process.env.SB_URL || 'http://127.0.0.1:55321';
@@ -103,5 +104,37 @@ check(await A.evaluate(`${shown('host-listed-wrap')} && !document.getElementById
 await fetch(`${API}/rest/v1/contests?id=eq.${pub.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ visibility: 'unlisted' }) });
 const seen = await (await fetch(`${API}/rest/v1/contests?id=eq.${pub.id}&select=code`, { headers: { apikey: PK, authorization: `Bearer ${mem.access_token}` } })).json();
 check(seen.length === 1, 'listed, not Public: a stranger can still read it to join');
+// 5. A Live heat left on past its horn (the user, 2026-12-20): never Back in; the lobby closes it, and so does the tick
+const get = async (q) => (await fetch(`${API}/rest/v1/${q}`, { headers: H })).json();
+const old = async (name) => {
+  const k = await rpcAs(host2.access_token, 'create_contest', { name, wave: 'point', end_minutes: 10 });
+  await rpcAs(mem.access_token, 'join_contest', { code: k.code });
+  return k;
+};
+const left = await old(`Left ${tag}`);
+await rpcAs(mem.access_token, 'leave_contest', { contest_id: shut.id }).catch(() => {});
+await fetch(`${API}/rest/v1/contests?id=eq.${shut.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ state: 'cancelled' }) }); // (3 a host)
+await fetch(`${API}/rest/v1/contests?id=eq.${friends.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ state: 'cancelled' }) });
+const left2 = await old(`Gone ${tag}`);
+for (const k of [left, left2]) {
+  await rpcAs(host2.access_token, 'start_contest', { contest_id: k.id });
+  await fetch(`${API}/rest/v1/heats?contest_id=eq.${k.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ starts_at: new Date(Date.now() - 864e5).toISOString(), ends_at: new Date(Date.now() - 864e5 + 6e5).toISOString() }) });
+}
+await B.go(`${B.base}?wave=point`);
+await B.waitFor(shown('home-contest'), 30000);
+check(!(await B.evaluate(txt('home-contest-what'))).includes('Left'), 'a Live heat past its horn: not on the home line');
+await B.evaluate(`document.getElementById('home-contest-more').click()`);
+await B.waitFor(shown('your-contests-wrap'), 20000);
+const stale = (await B.evaluate(`[...document.querySelectorAll('#your-contests .clist-row')].map((r) => r.innerText.replace(/\\s+/g, ' '))`)).find((x) => x.includes(`Left ${tag}`));
+check(/Heat over · results soon Open$/.test(stale || ''), `... listed as over, no Back in (${stale})`);
+await B.go(`${B.base}index.html?contest=${left.code}&go`);
+await sleep(6000);
+check(!(await B.evaluate(`!!window.__contestHeat`)), '... its link with &go: no heat to surf');
+let st = null;
+for (let i = 0; i < 30 && st !== 'done'; i++) { st = (await get(`contests?id=eq.${left.id}&select=state`))[0]?.state; if (st !== 'done') await sleep(500); }
+check(st === 'done', `... the lobby closes it: the contest is over (${st})`);
+const t = tick();
+const st2 = (await get(`contests?id=eq.${left2.id}&select=state`))[0]?.state;
+check(st2 === 'done', `the tick closes one nobody opens (${st2}, ${JSON.stringify(t)})`);
 await B.close();
 await A.done();

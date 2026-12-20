@@ -75,7 +75,11 @@ function statusOf(d, uid) {
   // running
   const my = d.heat, entry = me && my?.heat_entries.find((x) => x.entrant_id === me.id);
   if (c.mode !== 'open') {
-    if (my?.state === 'live' && entry && !entry.finished_at) return s(0, 'Your heat is on', 0, 'Back in');
+    if (my?.state === 'live' && entry && !entry.finished_at) {
+      if (Date.now() < Date.parse(my.starts_at)) return s(0, 'Your heat is about to start', 0, 'Go');
+      if (Date.now() < Date.parse(my.ends_at) - 5000) return s(0, 'Your heat is on', 0, 'Back in');
+      return s(1, 'Heat over · results soon', 0); // (left on past its horn: the lobby or the 5-minute tick closes it)
+    }
     return s(1, 'On now', 0);
   }
   if (!me) { // hosting, not surfing
