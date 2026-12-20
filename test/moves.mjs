@@ -58,8 +58,9 @@ for (const [name, init, pol] of rows) {
 console.log('-- lip direction');
 for (const [label, dir, start] of [
   ['riding right, turn away (Right)', -1, { xs: 1, t: 6.4, phi: 1.2, speed: 12 }],
-  ['riding right, turn toward (Left), out of a bottom turn at the curl', 1, { xs: 1, t: 6.4, phi: 1.2, speed: 12, lastBottomTurn: 0 }],
+  ['riding right, turn toward (Left), out of a bottom turn at the curl, on the steep face', 1, { xs: 1, t: 8.5, phi: 1.2, speed: 12, lastBottomTurn: 0 }], // (thrown where it's steep, lip180Face: at t 6.4, up on the rounded top, it's a cutback)
   ['riding right, turn toward (Left), no bottom turn (no 180)', 0, { xs: 1, t: 6.4, phi: 1.2, speed: 12 }],
+  ['riding right, turn toward (Left), out of a bottom turn but up on the rounded top (no 180)', 0, { xs: 1, t: 6.4, phi: 1.2, speed: 12, lastBottomTurn: 0 }],
   ['nose just past vertical, turn away', -1, { xs: 1, t: 6.4, phi: 1.75, speed: 12, rideDir: -1 }],
   ['after riding back (rideDir left), turn away', -1, { xs: 1, t: 6.4, phi: 1.4, speed: 12, rideDir: -1 }],
 ]) {

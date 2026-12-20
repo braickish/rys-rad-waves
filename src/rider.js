@@ -82,6 +82,11 @@ const RIDER_TUNE = {
   // again"): `throw` rad/s at the start, easing to `slide` once the board has come round `ease` rad, then back up to `snap`
   // over the last `ease` rad as the fins catch. ~0.5 s for the ~230 deg (was a steady rebound180Rate, 5 rad/s: ~0.8 s).
   lip180Spin: { throw: 14, slide: 7, snap: 12, ease: 0.9 },
+  // ... thrown where the face is steep, not up on top (the user, 2026-12-19): at least `h` of the way up the face, where it's at
+  // least `deg` steep under you. Every wave's top ~18% (the snap zone) rounds over from ~45 deg to flat; the steep band is just
+  // below it (~55-60 deg on the point, reef and Tunas, 75-90 on Queens, Haleiwa, Hazards). Turned toward the whitewater up on the
+  // rounded top it's a cutback off the top.
+  lip180Face: { h: 0.6, deg: 45 },
   minTurn: 1.6, // slowest turn rate, so you can always turn (rad/s)
   rTop: 1.3, // turn radius up near the top of the face: snappy (m)
   rBottom: 4.8, // turn radius at the bottom: a long rail-to-rail arc (m)
@@ -1345,6 +1350,20 @@ function startVertSnap(r, top, combo) {
   r.vSnap = 0; // (time since it started: for the surfer's pose)
   r.events.push({ type: 'move', move: 'verticalSnap', speed: r.speed, combo, xs: r.xs });
 }
+// Where the 180 off the top can be thrown (lip180Face): high on the face, where it's steep under you; not in older whitewater.
+function lip180Steep(r, top) {
+  const T = TUNE, F = T.lip180Face;
+  if (curlTime(r.xs) > T.curlBehind) return false;
+  const yb = surface(r.xs, T.tBottom)[1], h = (r.pos[1] - yb) / Math.max(0.01, surface(r.xs, top)[1] - yb);
+  const ang = Math.acos(Math.min(1, Math.abs(frameAt(r.xs, r.t).n[1]))) * 180 / Math.PI;
+  return h >= F.h && ang >= F.deg;
+}
+// The 180 off the top: the fins release and the board spins round (lip180Spin), held where it was thrown, no higher.
+function startLip180(r) {
+  const T = TUNE;
+  r.assist = { dir: 1, target: T.lip180Exit, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop, lip: true, t: r.t };
+  lockInput(r); r.boost = 1.0;
+}
 // Check turn: a quick, modest turn back down (about as much as a slash:
 // `checkTurn` rad at most, ending no steeper than `checkExit` down), at
 // `checkRate`, then the board's yours again.
@@ -2177,6 +2196,7 @@ function stepSurf(r, input, dt) {
     r.t = tByDist(r.xs, r.t, d, P, ptl, Math.abs(d) / 0.3); }
   if (r.t > T.tBottom) r.t = Math.min(r.t, flatsEdge(r.xs)); // ride out onto the flats in front if you don't turn back up, as far as FLATS_REACH x the face
   if (r.lipSnap) r.t += (r.lipSnap.t - r.t) * (1 - Math.exp(-dt * 12)); // the snap holds you just under the lip
+  else if (r.assist?.lip && r.t < r.assist.t) r.t = r.assist.t; // (the 180 off the top: no higher than where it was thrown; eased as the snap's, the climb carried it up into the rounded top first)
   r.keepZ = { z: surface(r.xs, r.t)[2], time: r.time }; // (where you are across the water, for the next step's flats: above)
   // The water lets go (the user, 2026-12-05): it only pushes on the board, never pulls. Where the face under you leans past
   // vertical (an overhang: a pitching lip's underside), gravity draws you off it, and only your speed round the curve presses you
@@ -2350,6 +2370,21 @@ function stepSurf(r, input, dt) {
     } else startCheckTurn(r, combo);
     r.moveCooldown = T.moveGap;
   }
+  // The 180 off the top, from just under the lip (the user, 2026-12-19: it went off up on top of the wave; "in reality it
+  // happens more on a steeper part of the wave ... the board is a little bit more vertical when it happens, so you don't go up
+  // on top of the wave. It's more about rotating and throwing the board around right towards that top curl section"): out of a
+  // bottom turn, climbing with the nose well up, turn Left (toward the whitewater) high on the face where it's steep under you
+  // (lip180Face) and the throw starts right there, on the face, by the curl; held there, no higher, while the board spins round.
+  // Off a roundhouse it's still the rebound, at the top.
+  if (ready && !r.tube && !r.floater && !r.assist && !r.lipSnap && !r.slash && r.rideDir >= 0
+    && r.t > top && sinp > T.snapUp
+    && turnAgo(r) < T.turnWindow && turnDirLast(r) > 0
+    && r.time - (r.lastBottomTurn ?? -9) < T.comboWindow && !(r.time - (r.lastRoundhouse ?? -9) < T.comboWindow)
+    && r.xs <= T.curlZone[1] && foamAt(r.xs, r.t + 0.6) <= 0.3 && lip180Steep(r, top)) {
+    startLip180(r);
+    r.events.push({ type: 'move', move: 'lip180', speed: r.speed, combo: true, xs: r.xs });
+    r.moveCooldown = T.moveGap;
+  }
   // An air launches as the nose clears the lip (the user, 2026-11-29: there was a slight delay, the board's middle reaching
   // the top ~0.17 s after its nose, the climb slowing as the crest rounds over): heading up without turning, rising, fast
   // enough for an air and on the open face, you're in the air once the nose (`noseAhead` m ahead of the middle) is above the
@@ -2426,13 +2461,13 @@ function stepSurf(r, input, dt) {
       // else turning toward the whitewater at the top is just your own turn
       // carrying you round over the top (a cutback off the top).
       const fromRoundhouse = r.time - (r.lastRoundhouse ?? -9) < T.comboWindow;
-      const can180 = r.xs <= T.curlZone[1] && (fromRoundhouse || (combo && !inWhitewater));
+      const can180 = r.xs <= T.curlZone[1] && fromRoundhouse; // (the 180 off the top itself starts below, on the steep face: above)
       if (towardWhitewater && !can180) {
         // (stay on the top; your turn keeps going until the nose comes round
         // and you head back down)
       } else if (towardWhitewater) {
-        r.assist = { dir: 1, target: T.lip180Exit, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop, lip: true }; // (the fins release, as the rebound 180's)
-        lockInput(r); r.boost = 1.0;
+        r.assist = { dir: 1, target: -Math.PI / 2, rate: T.rebound180Rate, slip: true, stop: r.speed / T.spinStop }; // (the fins release, as the rebound 180's)
+        lockInput(r);
       } else if (ready && vertSnapOk(r, sinp)) {
         // (vertical snap: right at the curl or a little into its whitewater, or anywhere on a really steep face)
         startVertSnap(r, top, combo);
@@ -2456,7 +2491,7 @@ function stepSurf(r, input, dt) {
       if (ready && !checkTurned && !vertDone && !(towardWhitewater && !can180)) {
         const inCurl = !inWhitewater && r.xs <= T.curlZone[1];
         let move;
-        if (towardWhitewater) move = fromRoundhouse ? 'rebound' : 'lip180';
+        if (towardWhitewater) move = 'rebound';
         else if (inWhitewater) move = 'reentry';
         else move = sinp > (inCurl ? 0.45 : 0.7) ? 'snap' : 'topTurn'; // (no separate off the lip: it's a snap)
         r.events.push({ type: 'move', move, speed: r.speed, combo, xs: r.xs });
