@@ -20,7 +20,7 @@ import { myBreaks } from './breaks.js';
 import { askForPush } from './push.js';
 import { WAVE_NAMES, CONTEST_WAVES, watchContest, heatBoard, LENGTHS, SIZES, contestLink, spotName, lengthName, savedNickname, createContest, contestByCode, joinContest,
   leaveContest, startContest, cancelContest, callIn, readContest, contestChannel, describeContestError, ROUND_HOURS, SIGNUP_HOURS, roundsFor,
-  heatSeconds, RIDE_GRACE_S, timeLeft, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
+  heatSeconds, RIDE_GRACE_S, timeLeft, myOpenHeat, inviteToContest, uninvite, readInvites, inviteByEmail, looksLikeEmail } from './contests.js';
 import { sendMagicLink } from './account.js';
 import { codeForm } from './code-entry.js';
 import { updateNow, shareLink } from './native.js';
@@ -42,6 +42,7 @@ export function initLobby(showStep, { inHeat: heat = false, joinStep: js } = {})
   $('go-open').addEventListener('click', (e) => { e.stopPropagation(); openHost(null, 'open'); });
   $('host-size').addEventListener('change', drawRounds);
   $('host-format').addEventListener('change', drawRounds);
+  $('host-entry').addEventListener('change', publicWhat);
   $('lobby-invite').addEventListener('submit', (e) => { e.preventDefault(); invite(); });
   $('lobby-surf').addEventListener('click', surf);
   $('join-form').addEventListener('submit', (e) => {
@@ -81,6 +82,7 @@ async function openHost(breakId, mode = 'live') {
   show('host'); say('host-msg', '');
   $('step-title').textContent = mode === 'open' ? 'Host an Open contest' : 'Host a contest';
   $('host-open').hidden = mode !== 'open';
+  publicWhat();
   $('host-create').textContent = mode === 'open' ? 'Create Open contest' : 'Create contest';
   const signup = $('host-signup');
   if (!signup.options.length) { for (const [v, label] of SIGNUP_HOURS) signup.add(new Option(label, v)); signup.value = '24'; }
@@ -111,6 +113,12 @@ async function openHost(breakId, mode = 'live') {
     }
     if (breakId) spot.value = `break:${breakId}`;
   } catch (e) { say('host-msg', describeContestError(e)); }
+}
+
+// What Public does: results on profiles; an Open contest anyone can enter is listed under Compete's Open to join too.
+function publicWhat() {
+  $('host-public-what').textContent = hostMode === 'open' && $('host-entry').value === 'open'
+    ? 'Public: listed under Open to join, and results show on profiles' : 'Public: results show on profiles';
 }
 
 // A window for each round the contest could have (from its size), 24 hours by default; the last one is the final.
@@ -155,7 +163,7 @@ async function create() {
 }
 
 // ---- The lobby ----
-async function openLobby(code) {
+export async function openLobby(code) {
   leaveLobby();
   show('lobby'); say('lobby-msg', ''); say('compete-msg', '');
   $('lobby-name').textContent = '…'; $('lobby-what').textContent = ''; $('lobby-code').textContent = code; $('lobby-list').innerHTML = '';
@@ -320,13 +328,6 @@ const roundsText = (hrs = []) => {
   const n = (x) => (x % 24 ? `${x} h` : x === 24 ? '1 day' : `${x / 24} days`);
   return hrs.length && hrs.every((x) => x === hrs[0]) ? `${n(hrs[0])} a round` : hrs.map(n).join(', ') + ' rounds';
 };
-// Where you are in an Open heat: not started, on (until your horn and its grace), or done.
-function myOpenHeat(ht, entry, c) {
-  if (!ht || !entry) return null;
-  if (entry.finished_at) return 'done';
-  if (entry.started_at) return Date.now() < Date.parse(entry.started_at) + (heatSeconds(c) + RIDE_GRACE_S) * 1000 ? 'on' : 'done';
-  return ht.state === 'live' && Date.parse(ht.window_ends_at) > Date.now() ? 'ready' : 'missed';
-}
 const surfStatus = (ht, x, c) => ({ done: 'surfed', on: 'surfing', ready: 'not yet', missed: 'missed it' }[myOpenHeat(ht, x, c)] || '');
 
 function renderOpen(me, d, p, mine, isHost, lobby, count) {

@@ -198,6 +198,16 @@
   .join-form { display: flex; gap: 8px; justify-content: center; }
   .join-form input { font: 400 18px Bungee, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); background: #fff; border: 3px solid #fff; border-radius: 24px; padding: 8px 14px; width: 150px; text-align: center; }
   #host-open { display: grid; gap: 6px; } #host-open[hidden] { display: none; }
+  /* Your contests and Open to join (src/contest-list.js): under Compete's buttons; one line on the home screen */
+  .clist { width: 100%; max-width: 360px; }
+  .clist-rows { display: grid; gap: 6px; }
+  .clist-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; font: inherit; color: #fff; background: rgba(11,26,36,.55); border: 0; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  .clist-what { display: grid; min-width: 0; }
+  .clist-what b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clist-what small { font-size: 12px; font-weight: 500; opacity: .8; }
+  .clist-go { flex: none; font: 700 13px Rubik, sans-serif; color: var(--ink); background: var(--yellow); border: 0; border-radius: 14px; padding: 5px 11px; cursor: pointer; }
+  .home-contest { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; width: 330px; max-width: 100%; box-sizing: border-box; background: rgba(11,26,36,.6); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+  .home-contest .clist-what { display: block; text-align: center; }
   #lobby-nick, #lobby-invitee { text-transform: none; letter-spacing: 0; font: 500 16px Rubik, sans-serif; width: 190px; }
   .join-form button { font: 400 16px Bungee, sans-serif; color: var(--ink); background: var(--yellow); border: 3px solid #fff; border-radius: 24px; padding: 8px 18px; cursor: pointer; }
   .cform { display: grid; gap: 6px; max-width: 320px; margin: 0 auto; text-align: left; }
@@ -375,6 +385,7 @@
     <h1 class="logo">Ry's Rad<span>Waves</span></h1>
     <p class="tagline">Rad waves built from real breaks and swells</p>
     <div id="home" class="home">
+      <div id="home-contest" class="home-contest" hidden><span id="home-contest-what" class="clist-what"></span><button id="home-contest-go" type="button" class="clist-go">Open</button><button id="home-contest-more" type="button" class="acct-link" hidden></button></div>
       <button id="go-surf" type="button" class="start">Free surf</button>
       <a id="go-build" href="builder.html" class="start">Build a break</a>
       <button id="go-compete" type="button" class="start">Compete</button>
@@ -388,6 +399,8 @@
         <div id="open-soon" class="heat-start"><button id="go-open" type="button" class="start">Open Format</button></div>
         <form id="join-form" class="join-form"><input id="join-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="CODE" aria-label="Contest code"><button type="submit">Join</button></form>
         <div id="compete-msg" class="heat-note" hidden></div>
+        <div id="your-contests-wrap" class="clist" hidden><div class="list-head">Your contests</div><div id="your-contests" class="clist-rows"></div></div>
+        <div id="open-contests-wrap" class="clist" hidden><div class="list-head">Open to join</div><div id="open-contests" class="clist-rows"></div></div>
       </div>
       <form id="host-form" class="cform" hidden>
         <label for="host-spot">Where</label><select id="host-spot"></select>
@@ -400,7 +413,7 @@
           <label id="host-rounds-label">Each round lasts</label><div id="host-rounds" class="rounds"></div>
         </div>
         <label for="host-name">Name</label><input id="host-name" maxlength="40" autocomplete="off" required>
-        <label class="check"><input id="host-public" type="checkbox"> Public: results show on profiles</label>
+        <label class="check"><input id="host-public" type="checkbox"> <span id="host-public-what">Public: results show on profiles</span></label>
         <button id="host-create" type="submit" class="start">Create contest</button>
         <div id="host-msg" class="heat-note" hidden></div>
       </form>

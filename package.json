@@ -26,6 +26,7 @@
     "test:watch-browser": "node test/watch-browser.mjs",
     "test:heat-reload-browser": "node test/heat-reload-browser.mjs",
     "test:open-browser": "node test/open-browser.mjs",
+    "test:contest-list-browser": "node test/contest-list-browser.mjs",
     "test:condensed-browser": "node test/condensed-browser.mjs",
     "test:report-block-browser": "node test/report-block-browser.mjs"
   },

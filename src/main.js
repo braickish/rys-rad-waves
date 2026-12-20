@@ -27,7 +27,8 @@ import { cachedProfile, onPlan, waveLocked, onAccount, SALES_OPEN, currentUser, 
 import { codeForm } from './code-entry.js';
 import { myBreaks } from './breaks.js';
 import { openPaywall, startPaywall } from './paywall.js';
-import { initLobby, leaveLobby } from './lobby.js';
+import { initLobby, leaveLobby, openLobby } from './lobby.js';
+import { initContestList, refreshContests } from './contest-list.js';
 import { startPerf } from './perf.js';
 import { appReady, inApp, canShareFiles, shareFile } from './native.js';
 import { startStore } from './store.js';
@@ -505,12 +506,13 @@ $('start').addEventListener('click', (e) => { e.preventDefault(); startOrRestart
 // them for joining either kind. A heat is set up as the page loads, so a heat link (?heat=) opens straight on Solo, and Free
 // surf from there reloads without it (?menu=surf opens Free surf). A link that lands on a locked wave, or on a saved
 // break, opens Free surf.
-let step = null;
+let step = null, listsOn = false;
 const STEPS = { surf: 'Free surf', compete: 'Compete', solo: 'Practice heat', host: 'Host a contest', lobby: 'Contest', join: 'Join a contest' };
 function showStep(which) {
   if (step === 'lobby' && which !== 'lobby') leaveLobby();
   step = which;
   $('home').hidden = !!which; $('step').hidden = !which;
+  if (listsOn && (!which || which === 'compete' || which === 'join')) refreshContests(); // (your contests and open ones: src/contest-list.js)
   if (!which) return;
   $('step-title').textContent = STEPS[which];
   $('compete-menu').hidden = which !== 'compete' && which !== 'join';
@@ -573,6 +575,7 @@ const HEAT_LEN_KEY = 'rys-rad-waves-heat-len';
 }
 $('step-back').addEventListener('click', (e) => { e.stopPropagation(); showStep(['solo', 'host'].includes(step) || (step === 'lobby' && !doorsLocked) ? 'compete' : null); });
 for (const id of ['home', 'step']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+initContestList({ onOpen: (code) => openLobby(code), onMore: () => showStep(doorsLocked ? 'join' : 'compete') }); listsOn = true;
 showStep(HEAT_END ? 'solo' : params.get('menu') === 'surf' || params.has('break') ? 'surf' : null); // (set up as the page starts, so the buttons work before the game has loaded)
 initLobby(showStep, { inHeat: !!HEAT_END, joinStep: () => (doorsLocked ? 'join' : 'compete') }); // (Compete > Live's Host and Join, and the lobby: src/lobby.js; ?contest= and ?host= open them)
 if (params.has('menu')) { const u = new URL(location.href); u.searchParams.delete('menu'); history.replaceState(null, '', u); }

@@ -63,6 +63,13 @@ export function timeLeft(ms) {
   const s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400), hr = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
   return s >= 2 * 86400 ? `${d}d ${hr}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${m}m` : m ? `${m}m` : `${s}s`; // (hours up to 2 days: "24h 0m", not "1d 0h")
 }
+// Where you are in an Open heat: not started, on (until your horn and its grace), or done.
+export function myOpenHeat(ht, entry, c) {
+  if (!ht || !entry) return null;
+  if (entry.finished_at) return 'done';
+  if (entry.started_at) return Date.now() < Date.parse(entry.started_at) + (heatSeconds(c) + RIDE_GRACE_S) * 1000 ? 'on' : 'done';
+  return ht.state === 'live' && Date.parse(ht.window_ends_at) > Date.now() ? 'ready' : 'missed';
+}
 export const inviteToContest = (id, handle) => rpc('invite_to_contest', { contest_id: id, handle: handle.replace(/^@/, '') });
 export const looksLikeEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.trim());
 // An invite by email: the invite, then the email (the contest-invite Edge Function, as you). Says whether it went.
