@@ -4,7 +4,10 @@
 // Each touch is one kind of swipe, decided by its first clear move and kept until the finger lifts (the user, 2026-12-19:
 // moving up or back on the board, or stalling, is its own swipe, the finger lifted before it; sweeping left and right through
 // a cutback, a finger curving up or down as it reversed counted as an up/down swipe and moved the surfer up the board):
-// 'turn' steers and never moves you on the board, 'move' moves you on the board (leans, stalls, walks) and never steers.
+// 'turn' steers and never moves you on the board; 'move' moves you on the board (leans, stalls, walks) and can go on to steer
+// (the user, 2026-12-19: "if a finger swipe starts up / down it still accepts left / right (so you could swipe down to stall and
+// then start turning without lifting your finger) but not if it starts left / right"): there each move is read as it comes, a
+// near-vertical one up/down, anything flatter steering.
 // In the air both at once (the user, 2026-11-30: a diagonal spins and flips together, as Left and Down held on the keys do).
 
 export const SWIPE_PX = 45; // full turn at this far from where the swipe started
@@ -28,6 +31,6 @@ export function moveSwipe(sw, x, y, air = false) {
   if (air) return { turn: dz(-dx), tilt: 0, vert: dz(-dy), dx, dy };
   const vert = steep ? dz(-dy) : 0;
   if (sw.kind === 'turn') return { turn: dz(-dx), tilt: 0, vert, dx, dy };
-  if (sw.kind === 'move') return { turn: 0, tilt: dz(-dy), vert, dx, dy };
+  if (sw.kind === 'move') return steep ? { turn: 0, tilt: dz(-dy), vert, dx, dy } : { turn: dz(-dx), tilt: 0, vert, dx, dy };
   return { turn: 0, tilt: 0, vert, dx, dy };
 }

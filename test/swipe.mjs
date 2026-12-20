@@ -26,9 +26,14 @@ const up = finger(line([200, 300], [200, 230]));
 check(up.kind === 'move' && up.tilt > 0 && up.turn === 0, `a swipe straight up: up the board (tilt ${up.tilt.toFixed(2)}), no steering`);
 const back = finger(line([200, 300], [205, 370]));
 check(back.kind === 'move' && back.tilt < 0, `a swipe down: back on the board, a stall (tilt ${back.tilt.toFixed(2)})`);
-// An up swipe that drifts sideways is still an up swipe: it doesn't start steering.
-const drift = finger([...line([200, 300], [200, 250]), ...line([200, 250], [140, 240])]);
-check(drift.kind === 'move' && drift.turn === 0, `an up swipe drifting sideways after: still only moves you on the board (turn ${drift.turn})`);
+// A swipe that starts up or down can go on to steer without lifting: down to stall, then sideways to turn.
+const stallTurn = [...line([200, 300], [200, 360]), ...line([200, 360], [120, 365])];
+const st = finger(stallTurn);
+check(st.kind === 'move' && st.tilt < 0 && st.turn > 0, `down to stall, then sideways without lifting: stalls (tilt ${st.tilt.toFixed(2)}), then turns (turn ${st.turn.toFixed(2)})`);
+{ // (once it's going sideways the stall lets go: not both at once)
+  const sw = newSwipe(...stallTurn[0]); let g; for (const p of stallTurn.slice(1)) g = moveSwipe(sw, ...p);
+  check(g.tilt === 0 && g.turn > 0, `... ending sideways: turning, no longer stalling (tilt ${g.tilt}, turn ${g.turn.toFixed(2)})`);
+}
 // A wobble inside the dead zone before the first clear move decides nothing.
 const wob = finger([[200, 300], [203, 304], [198, 297], [200, 300], [160, 302]]);
 check(wob.kind === 'turn', 'a small wobble first, then a sideways swipe: a steering touch');
