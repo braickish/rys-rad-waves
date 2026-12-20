@@ -77,6 +77,11 @@ const RIDER_TUNE = {
   // and toward the shoulder as the rebound 180 does (was straight down), going on at the pace the slide carried you (not from a
   // standstill: 0 mph to ~10 mph took 1.5 s, the curl long gone), and the foam can't slow you coming out (r.boost).
   lip180Slide: 0.3, lip180Exit: -0.6,
+  // ... and its spin isn't one steady rate (the user, 2026-12-19: faster, and "you throw, so there's a quick turn and then it
+  // releases and then you slide and then it snaps and spins around towards the end a little bit faster when the fins hold
+  // again"): `throw` rad/s at the start, easing to `slide` once the board has come round `ease` rad, then back up to `snap`
+  // over the last `ease` rad as the fins catch. ~0.5 s for the ~230 deg (was a steady rebound180Rate, 5 rad/s: ~0.8 s).
+  lip180Spin: { throw: 14, slide: 7, snap: 12, ease: 0.9 },
   minTurn: 1.6, // slowest turn rate, so you can always turn (rad/s)
   rTop: 1.3, // turn radius up near the top of the face: snappy (m)
   rBottom: 4.8, // turn radius at the bottom: a long rail-to-rail arc (m)
@@ -1842,7 +1847,14 @@ function stepSurf(r, input, dt) {
   if (r.assist) {
     const left = wrap(r.assist.target - (slipA ? r.phi - r.slip : r.phi)) * r.assist.dir; // angle still to go, in the assist's direction
     const togo = left < -0.05 ? left + Math.PI * 2 : left;
-    const stepA = r.assist.rate * dt;
+    let rate = r.assist.rate;
+    if (r.assist.lip) { // (a 180 off the top: the throw, the slide, the snap as the fins catch; lip180Spin)
+      const S = T.lip180Spin, a = r.assist;
+      if (a.total === undefined) a.total = togo;
+      const done = a.total - togo, e = Math.min(S.ease, a.total / 2);
+      rate = S.slide + (S.throw - S.slide) * (1 - sstep(0, e, done)) + (S.snap - S.slide) * sstep(a.total - e, a.total, done);
+    }
+    const stepA = rate * dt;
     if (togo <= stepA) { d = r.assist.dir * Math.max(0, togo); if (r.assist.lip) { r.boost = Math.max(r.boost || 0, 1.0); r.lipPace = (1 - T.lip180Slide) * PEEL_SPEED; } r.assist = null; }
     // (a 180 off the top's fins catch: the foam can't slow you coming out, and you go on at the pace the slide carried you along
     // the wave, not from a standstill (the rebound 180 starts from none: the whitewater has stopped you); from the next step, so
