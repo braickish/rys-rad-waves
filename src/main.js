@@ -1,5 +1,6 @@
 import { createRenderer } from './renderer.js';
 import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, flatsFlow, waterFlowK, camScale, setBoards } from './rider.js';
+import { newSwipe, moveSwipe } from './swipe.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
 import { shapeMike, speedoBox, inSpeedo, speedoColor } from './mike.js';
 import { PEEL_SPEED, slice, verticalHits, WAVE, phaseAt, toWorld, toWorldP, toWorldV, bendPhi, updateBend, waveDir, stepRide, RIDE, SIZE, waveEnd, endCountdown, sectionAhead, spitNow, RIDGE } from './wave.js';
@@ -493,11 +494,7 @@ function readInput() {
 }
 
 // Touch: swipe anywhere to steer.
-let stickId = null, stickStart = [0, 0];
-const SWIPE_PX = 45; // full turn at this far from where the swipe started
-// An up/down swipe has to be near vertical (within ~30 deg of straight up or down: |dy| > VERTICAL x |dx|); anything flatter
-// steers (the user, 2026-11-27: steering can wander, up/down should be deliberate; at 45 deg a turn drifting down walked back)
-const VERTICAL = 1.7;
+let stickId = null;
 // The title and game-over panels cover the canvas, so taps land on them.
 $('over').addEventListener('pointerdown', (e) => { e.preventDefault(); startOrRestart(); });
 $('judge').addEventListener('pointerdown', (e) => { e.preventDefault(); startOrRestart(); });
@@ -583,28 +580,18 @@ startAccountUI();
 // The walk buttons (longboard wave): walk up toward the nose / back toward the tail, one spot per press.
 canvas.addEventListener('pointerdown', (e) => {
   if (state === 'title' || state === 'over') { startOrRestart(); return; }
-  stickId = e.pointerId; stickStart = [e.clientX, e.clientY]; swipeWalked = false;
+  stickId = e.pointerId; swipeWalked = false; swipe = newSwipe(e.clientX, e.clientY);
 });
 let swipeWalked = false; // (walkKeys waves: one walk step per up/down swipe)
+let swipe = newSwipe(0, 0); // (each touch is one kind of swipe, steering or moving on the board, until the finger lifts: swipe.js)
 addEventListener('pointermove', (e) => {
   if (e.pointerId !== stickId) return;
-  let dx = (e.clientX - stickStart[0]) / SWIPE_PX, dy = (e.clientY - stickStart[1]) / SWIPE_PX;
-  // The anchor follows the finger once past a full turn, so swiping back the
-  // other way responds right away.
-  const l = Math.hypot(dx, dy);
-  if (l > 1) {
-    stickStart = [e.clientX - (dx / l) * SWIPE_PX, e.clientY - (dy / l) * SWIPE_PX];
-    dx /= l; dy /= l;
+  const air = rider.mode === 'air', got = moveSwipe(swipe, e.clientX, e.clientY, air), dy = got.dy;
+  touch.turn = got.turn; touch.vert = got.vert; touch.tilt = got.tilt;
+  if (!air && swipe.kind === 'move' && WAVE.walkKeys) { // (a swipe up / down walks one step)
+    touch.tilt = 0;
+    if (!swipeWalked && Math.abs(dy) > 0.5 && state === 'play') { walkPress = dy < 0 ? 1 : -1; swipeWalked = true; }
   }
-  // Same as the keys: a sideways swipe is Left/Right, an up/down swipe is Up/Down: only a near-vertical one (VERTICAL); the rest
-  // steers.
-  const dz = (x) => (Math.abs(x) < 0.2 ? 0 : Math.sign(x) * Math.min(1, Math.abs(x)));
-  touch.vert = Math.abs(dy) > VERTICAL * Math.abs(dx) ? dz(-dy) : 0;
-  // (in the air both at once, the user, 2026-11-30: a diagonal spins and flips together, as Left and Down held on the keys do)
-  if (rider.mode === 'air') { touch.turn = dz(-dx); touch.vert = dz(-dy); touch.tilt = 0; }
-  else if (Math.abs(dy) <= VERTICAL * Math.abs(dx)) { touch.turn = dz(-dx); touch.tilt = 0; }
-  else if (WAVE.walkKeys) { touch.turn = 0; touch.tilt = 0; if (!swipeWalked && Math.abs(dy) > 0.5 && state === 'play') { walkPress = dy < 0 ? 1 : -1; swipeWalked = true; } } // (a swipe up / down walks one step)
-  else { touch.tilt = dz(-dy); touch.turn = 0; }
 });
 const endStick = (e) => { if (e.pointerId === stickId) { stickId = null; touch.turn = 0; touch.tilt = 0; touch.vert = 0; } };
 addEventListener('pointerup', endStick);
