@@ -67,8 +67,8 @@ const RIDER_TUNE = {
   reboundTime: 0.15, reboundBack: 0.85,
   // Rebounds (and the rebound 180) only this far up the face (of its height where you are, bottom 0, top 1): lower, down at the
   // bottom or on the flats, there's no real whitewater to hit off, only the soup spread out behind, and hitting it just slows
-  // you (the user, 2026-12-20). Its edge comes ~40-60% down the face just behind the curl; 0.3 keeps those.
-  reboundMinFace: 0.3,
+  // you (the user, 2026-12-20). Its edge comes ~40-60% down the face just behind the curl. 0.15: the user, 2026-12-20 (was 0.3).
+  reboundMinFace: 0.15,
   // Rebound 180, and the 180 off the top (lip180; was its own quick controlled pivot at 14 rad/s, the user, 2026-12-10: match the
   // rebound's): the fins release and the board spins round through the top this fast (rad/s; was 12, the user: slower), its
   // nose turning while your line doesn't; your way into the whitewater goes to none in `spinStop` s; the fins catch at
