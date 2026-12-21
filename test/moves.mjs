@@ -3,7 +3,8 @@
 // whitewater. Nothing should surge, and no move should dump you in the foam.
 import { createRider, stepRider, TUNE, frameAt } from '../src/rider.js';
 import { foamAt, useWave } from '../src/rider.js';
-import { tubeAt } from '../src/wave.js';
+import { tubeAt, surface } from '../src/wave.js';
+import { topOfFace } from '../src/rider.js';
 const dt = 1 / 120, mph = (v) => v * 2.237;
 function audit(name, init, policy, secs = 1.5) {
   const r = createRider(); Object.assign(r, init); r.events = []; stepRider(r, {}, 0);
@@ -109,6 +110,24 @@ for (const [label, dir, start] of [
   const down = maxUp !== null && maxUp < 0.2;
   console.log(`${down ? 'ok  ' : 'FAIL'} ... the nose swings round down the face (most it pointed up the face: ${maxUp?.toFixed(2)})`);
 }
+// Rebounds only up the face where the whitewater is, not down at the bottom or on the flats (TUNE.reboundMinFace, the user,
+// 2026-12-20): heading into the whitewater from all over the face, turning as you hit it, none below the line, and some above.
+{
+  const faceH = (r) => { const yb = surface(r.xs, TUNE.tBottom)[1]; return (r.pos[1] - yb) / (surface(r.xs, topOfFace(r.xs))[1] - yb); };
+  const hs = [];
+  for (const t0 of [8, 10, 12, 12.8, 13.4, 13.9, 14.3]) for (const xs of [0.4, 1.5, 3]) for (const phi of [3.05, 2.8, -2.9, -2.6]) {
+    const r = createRider(); Object.assign(r, { xs, t: t0, phi, speed: 11 }); r.events = []; stepRider(r, {}, 0);
+    let turning = false, hit = false;
+    for (let i = 0; i < 180 && !hit && r.mode === 'surf'; i++) {
+      if (r.foam > 0.05 || foamAt(r.xs - 0.6, r.t) > 0.2) turning = true;
+      stepRider(r, turning ? { turn: 1 } : {}, dt);
+      for (const e of r.events) if (e.type === 'move' && e.move.startsWith('rebound')) { hs.push(faceH(r)); hit = true; }
+    }
+  }
+  const low = Math.min(...hs);
+  console.log(`${hs.length > 20 && low >= TUNE.reboundMinFace - 0.03 ? 'ok  ' : 'FAIL'} rebounds only from ${Math.round(TUNE.reboundMinFace * 100)}% up the face (${hs.length} of them, the lowest ${Math.round(low * 100)}%)`);
+}
+
 // No pocket 180 where the wave is barreling (Tunas barrels all the way through): the same climb and fresh swipe throws none. (Last:
 // it changes the wave.)
 {

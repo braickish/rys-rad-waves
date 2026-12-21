@@ -65,6 +65,10 @@ const RIDER_TUNE = {
   // your way into the whitewater sooner, so you don't fade as far into it, and send you back more: 0.3 s and 0.6 were ~6 m on
   // into it hitting at 26 mph and 12 mph back out (Raglan); now ~1.5 m and ~20 mph)
   reboundTime: 0.15, reboundBack: 0.85,
+  // Rebounds (and the rebound 180) only this far up the face (of its height where you are, bottom 0, top 1): lower, down at the
+  // bottom or on the flats, there's no real whitewater to hit off, only the soup spread out behind, and hitting it just slows
+  // you (the user, 2026-12-20). Its edge comes ~40-60% down the face just behind the curl; 0.3 keeps those.
+  reboundMinFace: 0.3,
   // Rebound 180, and the 180 off the top (lip180; was its own quick controlled pivot at 14 rad/s, the user, 2026-12-10: match the
   // rebound's): the fins release and the board spins round through the top this fast (rad/s; was 12, the user: slower), its
   // nose turning while your line doesn't; your way into the whitewater goes to none in `spinStop` s; the fins catch at
@@ -1361,6 +1365,11 @@ function startVertSnap(r, top, combo) {
   r.events.push({ type: 'move', move: 'verticalSnap', speed: r.speed, combo, xs: r.xs });
 }
 // Where the 180 off the top can be thrown (lip180Face): high on the face, where it's steep under you; not in older whitewater.
+// How far up the face you are where you are: 0 at its bottom, 1 at its top.
+function faceFrac(r) {
+  const yb = surface(r.xs, TUNE.tBottom)[1];
+  return (r.pos[1] - yb) / Math.max(0.01, surface(r.xs, topOfFace(r.xs))[1] - yb);
+}
 function lip180Steep(r, top) {
   const T = TUNE, F = T.lip180Face;
   if (curlTime(r.xs) > T.curlBehind) return false;
@@ -2573,7 +2582,8 @@ function stepSurf(r, input, dt) {
   if (foamHere <= T.foamContact && r.t <= T.tBottom) r.clearAt = r.time;
   // (not up on the top of the lip (the user, 2026-12-19): turning toward the whitewater there swung the nose past level and the foam
   // rebounded you; a rebound is for heading into the whitewater, turning)
-  if (ready && !r.assist && !r.lipSnap && !r.floater && cosp < -0.15 && foamHere > T.foamContact && r.time - (r.clearAt ?? -9) <= FOAM_FRESH && r.t > topOfFace(r.xs) + 1e-6) {
+  if (ready && !r.assist && !r.lipSnap && !r.floater && cosp < -0.15 && foamHere > T.foamContact && r.time - (r.clearAt ?? -9) <= FOAM_FRESH && r.t > topOfFace(r.xs) + 1e-6
+      && faceFrac(r) >= T.reboundMinFace) {
     const hNow = waveHeightFrac(r.pos[1]);
     // (a section's whitewater (Trestles, wave.js sectionGrace): any turn rebounds off it at any height, and hitting
     // it straight on you ride through it, slowed by the foam, instead of being buried)
