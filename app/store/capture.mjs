@@ -3,6 +3,8 @@
 //        wave (a frame every 0.5 s), Pipe in the barrel view, a hang ten at Queens, a practice heat's judges' sheet, and the builder. The autopilot's ride differs run to
 //        run, so pick by eye and copy the ones you want to app/store/raw/<device>-<name>.png (the names in scenes.js).
 //   node app/store/capture.mjs frames <iphone|ipad>   app/store/screenshots/<device>-1..6.png: frame.html around each raw.
+//   node app/store/capture.mjs keyart                  app/store/screenshots/keyart.png, 1920 x 1080: keyart.html, the logo over
+//        app/store/raw/keyart-pipe.png (a wide game frame, its buttons hidden: Pipe in the barrel view).
 // iPhone 6.9" is 1320 x 2868 (440 x 956 at 3x), iPad 13" 2064 x 2752 (1032 x 1376 at 2x). The Wave Pass lock is lifted
 // in src/account.js while it runs (put back after), as the test browser isn't signed in.
 import fs from 'node:fs';
@@ -16,6 +18,17 @@ const DEVICES = { iphone: { width: 440, height: 956, deviceScaleFactor: 3, mobil
   iphone65: { width: 428, height: 926, deviceScaleFactor: 3, mobile: true }, iphone61: { width: 402, height: 874, deviceScaleFactor: 3, mobile: true } };
 const [mode, device = 'iphone', out, ...waves] = process.argv.slice(2);
 const metrics = DEVICES[device];
+if (mode === 'keyart') {
+  const b = await openBrowser({});
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await b.go(b.base + 'app/store/keyart.html?img=raw/keyart-pipe.png');
+  if (!(await b.waitFor("document.title === 'ready'", 20000))) console.log('not ready');
+  await sleep(300);
+  const r = await b.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(join(root, 'app/store/screenshots/keyart.png'), Buffer.from(r.result.data, 'base64'));
+  console.log('keyart');
+  process.exit(0);
+}
 if (!['raw', 'frames'].includes(mode) || !metrics || (mode === 'raw' && !out)) { console.log('node app/store/capture.mjs raw <iphone|ipad> <out dir> [wave[:seed] ...] | frames <iphone|ipad>'); process.exit(1); }
 
 const acct = join(root, 'src/account.js'), was = fs.readFileSync(acct, 'utf8');

@@ -150,3 +150,15 @@ reading it), browsing, usage data, diagnostics.
 4. **In-app purchases**: each one's review screenshot and "Ready to Submit", then add all three to the version.
 5. **Before submitting**: clear the review account's purchases (`app/README.md`, App Review's account).
 6. **Submit for review.**
+
+## Screenshot sizes, previews and key art (2026-12-21)
+
+- Screenshots: `app/store/screenshots/` has the six scenes at each iPhone slot's size, since App Store Connect refuses a size in
+  the wrong slot: `iphone-*` 1320 x 2868 (6.9"), `iphone65-*` 1284 x 2778 (6.5"), `iphone61-*` 1206 x 2622 (6.1"), and
+  `ipad-*` 2064 x 2752 (13"). `node app/store/capture.mjs frames <iphone|iphone65|iphone61|ipad>` renders them again.
+- App previews (videos): `node app/store/preview.mjs` films rides in the game (saved replays, or autopilot) and cuts them to
+  Apple's spec with captions and an end card (the in-app purchase note); the cut is in `previews.js`, the videos land in
+  `app/store/previews/`. 15-30 s, autoplay muted, only footage from the app, no prices or dates.
+- Key art: `app/store/screenshots/keyart.png`, 1920 x 1080, the logo over a Pipe barrel frame (`capture.mjs keyart`). For an
+  In-App Event card, featuring artwork, or a link preview: the product page itself has no header image.
+- Subtitle idea: "Surf real reefs. Get barreled." (30 / 30). Consider dropping "wsl" from the keywords (a trademark).
