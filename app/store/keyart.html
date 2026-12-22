@@ -11,6 +11,20 @@
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
   body { background: #0b1a24 center / cover no-repeat; font-family: Rubik, sans-serif; color: #fff; position: relative; }
   .shade { position: absolute; inset: 0; background: linear-gradient(100deg, rgba(8, 20, 29, 0.45), rgba(8, 20, 29, 0.15) 26%, rgba(8, 20, 29, 0) 34%); }
+  /* ?portrait: a tall frame (a phone recording) in the wide art: sharp at full height on the right, fading into a blurred,
+     darkened close-up of its tube wall (the frame's top left: no surfer in it) that fills the rest. */
+  .blur, .fg { position: absolute; display: none; background: center / cover no-repeat; }
+  .portrait .blur { display: block; inset: -60px; background-size: 240%; background-position: 0% 0%; filter: blur(30px) brightness(.7) saturate(1.1); }
+  .portrait .fg { display: block; top: 0; bottom: 0; right: 0; width: 658px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); }
+  /* ?notext: the picture alone (an in-app purchase's promotional image: Apple shows its name and description beside it). */
+  .notext .title, .notext .shade { display: none; }
+  /* ?square: 1024 x 1024 (the App Store's square art), from a tall frame (a phone recording): its middle, the logo on top. */
+  html.square, .square body { width: 1024px; height: 1024px; }
+  .square body { background-position: 50% 44%; background-size: 1024px auto; }
+  .square .shade { background: linear-gradient(180deg, rgba(8, 20, 29, 0.55), rgba(8, 20, 29, 0) 34%); }
+  .square .title { left: 0; right: 0; top: 40px; text-align: center; }
+  .square .logo { font-size: 92px; transform: rotate(-3deg); }
+  .square .tag { font-size: 30px; margin: 30px 0 0; max-width: none; }
   .title { position: absolute; left: 96px; top: 330px; }
   .logo { font: 400 112px/.92 'Bungee Shade', Bungee, sans-serif; color: var(--yellow); text-shadow: 6px 6px 0 var(--pink), 12px 12px 0 var(--teal); transform: rotate(-4deg); margin: 0; }
   .logo span { display: block; color: #fff; }
@@ -18,11 +32,17 @@
 </style>
 </head>
 <body>
-<div class="shade"></div>
+<div class="blur" id="blur"></div><div class="fg" id="fg"></div><div class="shade"></div>
 <div class="title"><h1 class="logo">Ry's Rad<span>Waves</span></h1><p class="tag" id="tag">Surf waves built from real reefs</p></div>
 <script>
 const q = new URLSearchParams(location.search);
 document.body.style.backgroundImage = `url(${q.get('img')})`;
+for (const k of ['square', 'notext']) if (q.has(k)) document.documentElement.classList.add(k);
+if (q.get('y')) document.body.style.backgroundPositionY = q.get('y');
+if (q.has('portrait')) {
+  document.documentElement.classList.add('portrait'); document.body.style.backgroundImage = 'none';
+  for (const id of ['blur', 'fg']) document.getElementById(id).style.backgroundImage = `url(${q.get('img')})`;
+}
 if (q.get('tag')) document.getElementById('tag').textContent = q.get('tag');
 const img = new Image(); img.src = q.get('img');
 Promise.all([document.fonts.ready, img.decode()]).then(() => { document.title = 'ready'; });

@@ -4,7 +4,8 @@
 //        run, so pick by eye and copy the ones you want to app/store/raw/<device>-<name>.png (the names in scenes.js).
 //   node app/store/capture.mjs frames <iphone|ipad>   app/store/screenshots/<device>-1..6.png: frame.html around each raw.
 //   node app/store/capture.mjs keyart                  app/store/screenshots/keyart.png, 1920 x 1080: keyart.html, the logo over
-//        app/store/raw/keyart-pipe.png (a wide game frame, its buttons hidden: Pipe in the barrel view).
+//        app/store/raw/keyart-tube.png (a frame of a phone recording of a ride: the closed tube, the lip landed);
+//        and iap-wave_pass-promo.png, 1024 x 1024: the Wave Pass's promotional image, the same frame with no text.
 // iPhone 6.9" is 1320 x 2868 (440 x 956 at 3x), iPad 13" 2064 x 2752 (1032 x 1376 at 2x). The Wave Pass lock is lifted
 // in src/account.js while it runs (put back after), as the test browser isn't signed in.
 import fs from 'node:fs';
@@ -20,13 +21,15 @@ const [mode, device = 'iphone', out, ...waves] = process.argv.slice(2);
 const metrics = DEVICES[device];
 if (mode === 'keyart') {
   const b = await openBrowser({});
-  await b.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-  await b.go(b.base + 'app/store/keyart.html?img=raw/keyart-pipe.png');
-  if (!(await b.waitFor("document.title === 'ready'", 20000))) console.log('not ready');
-  await sleep(300);
-  const r = await b.send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(join(root, 'app/store/screenshots/keyart.png'), Buffer.from(r.result.data, 'base64'));
-  console.log('keyart');
+  for (const [w, hgt, query, out] of [[1920, 1080, 'portrait', 'keyart.png'], [1024, 1024, 'square&notext&y=50%', 'iap-wave_pass-promo.png']]) {
+    await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: hgt, deviceScaleFactor: 1, mobile: false });
+    await b.go(b.base + `app/store/keyart.html?${query}&img=raw/keyart-tube.png`);
+    if (!(await b.waitFor("document.title === 'ready'", 20000))) console.log('not ready');
+    await sleep(300);
+    const r = await b.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(join(root, 'app/store/screenshots', out), Buffer.from(r.result.data, 'base64'));
+    console.log(out);
+  }
   process.exit(0);
 }
 if (!['raw', 'frames'].includes(mode) || !metrics || (mode === 'raw' && !out)) { console.log('node app/store/capture.mjs raw <iphone|ipad> <out dir> [wave[:seed] ...] | frames <iphone|ipad>'); process.exit(1); }
