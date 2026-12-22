@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 216">
   <!-- Ry's Rad Waves curl: teal and pink offsets under yellow, white inline, as the wordmark -->
   <rect width="216" height="216" rx="48" fill="#0c1a2b"/>
-  <g transform="translate(-11.83 1.09) scale(0.9945)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="20">
+  <g transform="translate(-19.83 1.09) scale(0.9945)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="20">
     <path d="M40 144 C 62 142 78 132 88 112 C 98 76 122 50 152 50 C 180 50 194 72 186 94 C 180 110 160 114 146 104 C 148 128 160 150 192 156" transform="translate(9 9)" stroke="#00c2c7"/>
     <path d="M40 144 C 62 142 78 132 88 112 C 98 76 122 50 152 50 C 180 50 194 72 186 94 C 180 110 160 114 146 104 C 148 128 160 150 192 156" transform="translate(4.5 4.5)" stroke="#ff3d8b"/>
     <path d="M40 144 C 62 142 78 132 88 112 C 98 76 122 50 152 50 C 180 50 194 72 186 94 C 180 110 160 114 146 104 C 148 128 160 150 192 156" stroke="#ffd426"/>
