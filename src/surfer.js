@@ -747,9 +747,12 @@ export function surferObjects(pose, rider, info, dt) {
   }
   // On the nose (after the turning poses, so it wins; nose-ride-position.jpg, 2026-11-18): the front arm reaching
   // low and forward toward the nose, the back arm raised high behind her, bent, the hand above her head.
+  // (the back hand nearer the shoulder and out behind, about level with the top of the head: the bodies' arms (body.js) are
+  // shorter than this pose's, and reaching for 0.4 m above the shoulder they went straight up overhead, the elbow bent 5 deg and
+  // the shoulder's skin torn out of its socket; now raised ~110 deg, bent ~50; the user, 2026-12-22. test/noseride-arm.mjs)
   if (nr > 0.01) {
     const w = Math.max(onNose, 0.5 * Math.sin(Math.PI * nr));
-    handBack = lerp3(handBack, add(shBack, v3.mul(across, -0.24), v3.mul(bodyUp, 0.4), v3.mul(chest, -0.06)), w);
+    handBack = lerp3(handBack, add(shBack, v3.mul(across, -0.30), v3.mul(bodyUp, 0.26), v3.mul(chest, -0.06)), w);
     handFront = lerp3(handFront, add(shFront, v3.mul(across, 0.26), v3.mul(bodyUp, -0.48), v3.mul(chest, 0.16)), w);
   }
   // Hang ten (hang-ten-position.jpg): arms out wide to the sides for balance, elbows soft, the front hand a little
