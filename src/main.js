@@ -383,7 +383,7 @@ function keepLook() {
 // Which surfer (male or female): a replay's rider's, else yours (profiles.surfer, free), else the wave's own.
 function currentBody() {
   if (params.has('mike')) return 'mike'; // (the easter egg: src/mike.js)
-  const pick = player ? cleanBody(player.rec.surfer) : cleanBody(cachedProfile()?.surfer ?? keptLook()?.surfer);
+  const pick = player ? cleanBody(player.rec.surfer) : cleanBody(params.get('surfer')) || cleanBody(cachedProfile()?.surfer ?? keptLook()?.surfer); // (?surfer=guy|girl: try one, for testing)
   return pick || (WAVE.surfer === 'girl' ? 'girl' : 'guy');
 }
 // Regular or goofy: a replay's rider's, else yours (profiles.stance, free), else the wave's own.

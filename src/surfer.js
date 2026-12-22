@@ -510,7 +510,10 @@ export function surferObjects(pose, rider, info, dt) {
     // (coming round and looking up at the lip, the back shoulder a little further forward: the cap eases in by BS_LOOKUP_TURN as
     // the bottom turn comes back to the face, by bottomTurnUp, with the legs extending and the turn letting go; the user, 2026-12-12)
     const capB = CHEST_MIN_BACK - BS_LOOKUP_TURN * (pose.windup || 0) * bottomTurnUp(rider.phi, rider.height);
-    if (yaw < capB || v3.dot(cf, sB) < 0) chest = v3.norm(v3.add(v3.mul(fB, Math.cos(capB)), v3.mul(sB, Math.sin(capB))));
+    // (not on the longboard's nose, onNose: a nose ride stands the same way whichever way the wave breaks, the chest turned
+    // round to the nose as frontside; capped, backside (goofy at Queens) the hang ten's feet faced the nose under a chest
+    // held 45 deg off it; the user, 2026-12-22)
+    if (yaw < capB || v3.dot(cf, sB) < 0) chest = v3.norm(lerp3(v3.add(v3.mul(fB, Math.cos(capB)), v3.mul(sB, Math.sin(capB))), chest, onNose));
   }
   // (stepping off the side: the body turns toward the beach a little, up to STEP_SHORE_TURN, as you step; the user, 2026-12-11)
   // (and the hips with it, stepShore: the user, 2026-12-11)
@@ -528,7 +531,9 @@ export function surferObjects(pose, rider, info, dt) {
   // (square to the board within the body's own plane: built from the toe side flattened onto the leaning body, the hips
   // swung round toward the nose as the board pitched up the face, ~40 deg climbing out)
   const pelvis0 = fs < 0 ? v3.norm(v3.add(v3.mul(sB, Math.cos(HIP_OPEN_BACK)), v3.mul(fB, Math.sin(HIP_OPEN_BACK)))) : null;
-  const pelvisChest = fs < 0 ? v3.norm(rotateAbout(pelvis0, bodyUp, twist * HIP_SHARE_BACK + stepShore)) : null;
+  // (on the longboard's nose, onNose, they turn with the chest as frontside: square to the rail under a hang ten's feet side
+  // by side facing the nose, the legs and hips twisted; the user, 2026-12-22)
+  const pelvisChest = fs < 0 ? v3.norm(lerp3(rotateAbout(pelvis0, bodyUp, twist * HIP_SHARE_BACK + stepShore), chest, onNose)) : null;
   const across = v3.mul(v3.norm(v3.cross(chest, bodyUp)), ss); // shoulder line, roughly toward the nose (front shoulder)
 
   // Stance toward the tail: back foot just ahead of the fin, front foot about
