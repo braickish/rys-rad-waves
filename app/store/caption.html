@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ry's Rad Waves preview caption</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* An App Preview caption (app/store/preview.mjs), in the screenshots' style (frame.html): drawn over the footage on a
+     transparent page, ?h=<caption>&p=<subline>; &end=1 the end card (opaque: the name, the line, the in-app purchase note);
+     &ipad=1 the iPad's proportions. */
+  :root { --pink: #ff3d8b; --yellow: #ffd426; --teal: #00c2c7; --ink: #0b1a24; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body { color: #fff; font-family: Rubik, sans-serif; display: flex; flex-direction: column; align-items: center; }
+  .cap { width: 100%; box-sizing: border-box; text-align: center; padding: 7vh 6vw 9vh; background: linear-gradient(180deg, rgba(8, 20, 29, 0.62), rgba(8, 20, 29, 0.32) 65%, rgba(8, 20, 29, 0)); }
+  h1 { font: 400 9.6vw/1.04 Bungee, sans-serif; margin: 0; color: var(--yellow); text-shadow: 0.35vw 0.35vw 0 var(--pink), 0.7vw 0.7vw 0 var(--teal); transform: rotate(-2deg); }
+  p { font-weight: 500; font-size: 4.8vw; line-height: 1.25; margin: 2vh 0 0; color: #e6f8fa; text-shadow: 0 0.3vw 1.2vw rgba(0, 0, 0, 0.6); }
+  body.end { background: radial-gradient(ellipse at 50% -10%, #1c6f86, #0b2a3a 55%, #08141d); justify-content: center; }
+  body.end .cap { background: none; padding: 0 8vw; }
+  body.end h1 { font-size: 13vw; line-height: 1; }
+  body.end p { font-size: 5.4vw; margin-top: 4vh; }
+  body.end small { display: block; margin-top: 7vh; font-size: 3.4vw; line-height: 1.35; color: #a9cdd4; }
+  body.ipad h1 { font-size: 6.6vw; }
+  body.ipad p { font-size: 3.2vw; }
+  body.ipad.end h1 { font-size: 9vw; }
+  body.ipad.end p { font-size: 3.8vw; }
+  body.ipad.end small { font-size: 2.4vw; }
+</style>
+</head>
+<body>
+<div class="cap"><h1 id="h"></h1><p id="p"></p><small id="s"></small></div>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('ipad')) document.body.classList.add('ipad');
+if (q.get('end')) document.body.classList.add('end');
+document.getElementById('h').textContent = q.get('h') || '';
+document.getElementById('p').textContent = q.get('p') || '';
+document.getElementById('s').textContent = q.get('s') || '';
+for (const id of ['p', 's']) document.getElementById(id).hidden = !q.get(id);
+document.fonts.ready.then(() => { document.title = 'ready'; });
+</script>
+</body>
+</html>

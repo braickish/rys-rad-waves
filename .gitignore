@@ -17,3 +17,7 @@ supabase/.env
 !assets/logo.png
 !assets/logo@2x.png
 !assets/logo@3x.png
+
+# App Store previews: filmed clips and the cut videos (app/store/preview.mjs makes them again)
+app/store/clips/
+app/store/previews/

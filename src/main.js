@@ -1792,7 +1792,8 @@ async function main() {
     try {
       const text = src === 'session' ? sessionStorage.getItem('rys-rad-waves-replay') : await (await fetch(src)).text();
       if (!text) throw new Error('nothing to play');
-      startReplay(decodeRecording(text));
+      if (params.has('video')) startVideo(decodeRecording(text)); // (&video: straight to its video, as Share video does; app/store/preview.mjs films replays so)
+      else startReplay(decodeRecording(text));
     } catch (err) { showError(`Replay: ${err.message}`); }
   }
   if (params.has('cam')) camMode = Number(params.get('cam')) || 0;
