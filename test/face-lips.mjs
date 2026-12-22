@@ -59,12 +59,12 @@ check(a.maxAhead <= (W.FACE_LIP.lead[1] + W.FACE_LIP.width[1] / 2 + W.FACE_LIP.e
 check(a.gpuOk, 'drawn: the GPU\'s slice data carries the same face lips');
 check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the reef, seeded: a replay is the same wave)');
 
-// the bulge under them: 8-12 inches (doubled, the user, 2026-12-22; was 4-6), ridden as drawn (wave.js surface and slice push the face out by it; the GPU's the same formula)
+// the bulge under them: 4-6 inches, ridden as drawn (wave.js surface and slice push the face out by it; the GPU's the same formula)
 {
   const inch = (m) => m / 0.0254, K = 1;
   const peak = (D) => { let m = 0; for (let f = 0; f <= 1; f += 0.002) m = Math.max(m, W.faceLipBulge(f, D)); return m; };
   console.log(`bulge: just broken out (0.3 down) ${inch(peak(0.3) * K).toFixed(1)} in, half way ${inch(peak(0.5) * K).toFixed(1)} in, at the bottom ${inch(peak(1) * K).toFixed(1)} in; under the white behind its front ${inch(W.faceLipBulge(0.1, 0.8)).toFixed(1)} in; none below it ${W.faceLipBulge(0.95, 0.8)}`);
-  check(inch(peak(0.3)) >= 6 && inch(peak(1)) <= 13 && inch(peak(1)) >= 10, 'about 6-8 inches as it breaks out, building to 10-13 at its front');
+  check(inch(peak(0.3)) >= 3 && inch(peak(1)) <= 6.5 && inch(peak(1)) >= 5, 'about 3-4 inches as it breaks out, building to 5-6 at its front');
   check(W.faceLipBulge(0.95, 0.8) === 0 && W.faceLipBulge(0.1, 0.8) > 0, 'only under the white water');
   // (on Haleiwa, at a face lip: the rider's surface (slice) stands out from the plain face by the bulge, and surface() agrees)
   applyBuilt(RIDE); R.useWave('built'); S.seedSea(1); S.nextWave();
@@ -76,7 +76,7 @@ check(JSON.stringify(a) === JSON.stringify(b), 'the same every time (held to the
     let most = 0; for (let i = 0; i < sl.count; i++) most = Math.max(most, Math.hypot(sl.z[i] - plain.z[i], sl.y[i] - plain.y[i]));
     const i0 = sl.t.findIndex((t) => t >= 9), sp = W.surface(found.xs, sl.t[i0]);
     console.log(`  at ${found.xs} m ahead, ${(found.d * 100).toFixed(0)}% down: the ridden face stands out up to ${inch(most).toFixed(1)} in`);
-    check(most > 0.14 && most < 0.34, 'the face you ride stands out by the bulge (the board rides up onto it)');
+    check(most > 0.07 && most < 0.17, 'the face you ride stands out by the bulge (the board rides up onto it)');
     check(Math.abs(sp[1] - sl.y[i0]) < 0.01 && Math.abs(sp[2] - sl.z[i0]) < 0.01, 'surface() and slice() agree on it');
     const slices = slicePhases(); let kOk = true; for (let i = 0; i < slices.length / N; i += 9) { const x = slices[i * N], s = W.phaseAt(x), [D, a] = W.faceLipBulgeOf(x, s); if (Math.abs(slices[i * N + 8] - W.faceLipBulgeAt(s) * a) > 1e-5 || Math.abs(slices[i * N + 9] - D) > 1e-5) kOk = false; } // (8: its size, shrinking at a patch's ends; 9: the depth its water has come down to)
     check(kOk, 'the GPU gets the same size for it');

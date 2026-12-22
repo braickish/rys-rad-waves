@@ -240,7 +240,7 @@ fn surfacePoint(i: u32, j: u32) -> vec3f {
   let flTop = smoothstep(-0.02, min(0.2, 0.5 * bD), fdown);
   let flBand = select(0.0, (1.0 - smoothstep(bD - 0.2, bD + 0.05, fdown)) * flTop, bD > 0.0 && fdown > -0.05);
   let flFront = select(0.0, smoothstep(bD - 0.32, bD - 0.1, fdown) * (1.0 - smoothstep(bD - 0.1, bD + 0.08, fdown)) * flTop, bD > 0.0 && fdown > -0.05);
-  let flBulge = (flBand * (0.06 + 0.06 * bD) + flFront * (0.1 + 0.14 * bD)) * slices[i * 4u + 2u].x;
+  let flBulge = (flBand * (0.03 + 0.03 * bD) + flFront * (0.05 + 0.07 * bD)) * slices[i * 4u + 2u].x;
   // (none under the board: the physics rides the smooth surface, and a lump's trough there, up to ~20 cm down, left the board
   // hovering over the white with a gap under it, on a floater most of all (the user, 2026-12-12). Smooth within ~1.5 m of the
   // surfer, full lumps again from 3 m)

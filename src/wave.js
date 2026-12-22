@@ -450,11 +450,11 @@ export const FACE_LIP = { on: 1, cell: 6, rate: 0.9, lead: [1.5, 6.5], width: [4
 const hash01 = (n, k) => { let h = Math.imul(n | 0, 0x27d4eb2d) ^ Math.imul(k + 1, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // The water's bulge under a face lip (the user, 2026-11-30: "even 4-6 inches of bulge under that white water might make it look
 // more realistic surfing over it"), in metres out from the face, at a point `fdown` of the way down the face (0 crest, 1 trough)
-// when the water has come `D` of the way down: a low hump under the white (6-12 cm, doubled 2026-12-22) and a thicker roll at its leading edge, where
-// the falling water gathers (to ~24 cm by the time it reaches the bottom), x faceLipBulgeK (the wave's size).
+// when the water has come `D` of the way down: a low hump under the white (3-6 cm) and a thicker roll at its leading edge, where
+// the falling water gathers (to ~15 cm, about 6 inches, by the time it reaches the bottom), x faceLipBulgeK (the wave's size).
 // Ridden as drawn: wave.js surface and slice push the face out by it, along the face's normal, as the GPU's water does
 // (shaders.js, the same formula; keep the two the same), so the board rides up onto it.
-export const FACE_LIP_BULGE = { band: [0.06, 0.06], front: [0.1, 0.14] }; // (doubled, the user, 2026-12-22: a more visible change riding up onto the white; was band 0.03 + 0.03 D, front 0.05 + 0.07 D)
+export const FACE_LIP_BULGE = { band: [0.03, 0.03], front: [0.05, 0.07] };
 const sst = (a, b, x) => { const f = Math.min(1, Math.max(0, (x - a) / (b - a))); return f * f * (3 - 2 * f); };
 export function faceLipBulge(fdown, D) {
   if (!(D > 0) || !(fdown > -0.05)) return 0;
@@ -519,7 +519,7 @@ export function faceLipBulgeOf(xs, s = phaseAt(xs)) {
 }
 // The whitewater behind the curl bulges out as a face lip's does (the user, 2026-12-22: riding up into it, the board met a smooth
 // face, only its colour changed): faceLipBulge with the white all the way down the face (depth 1), a low hump under it and a
-// thicker roll near the bottom, at the face lips' size (FACE_LIP_BULGE, doubled for both: the user, 2026-12-22). Eased in behind the curl over the
+// thicker roll near the bottom, at the face lips' size (not doubled yet: the user, 2026-12-22). Eased in behind the curl over the
 // phases the face lips hand over in (faceLipAt's `gone`, 0.1-0.6); on a barrel only once its tube has collapsed (from phase 1.3,
 // as the GPU's lumps: before that the white is the thrown lip). Drawn and ridden alike (the face lip's path: slice, surface, mesh.js).
 export const WW_BULGE = { on: 1, depth: 1, from: [0.1, 1.3], ease: 0.5 };
