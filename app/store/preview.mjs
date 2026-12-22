@@ -4,7 +4,8 @@
 //   node app/store/preview.mjs film <iphone|ipad> <name>=<ride> ...
 //        Films each ride as it plays in the game, frame by frame at 30 fps (the game's own Share video, src/video.js: the
 //        game's picture only, no buttons), to app/store/clips/<device>-<name>.mp4. A ride is a saved replay (.json, the
-//        game's Save replay), or auto:<wave>[:<seed>] for an autopilot ride.
+//        game's Save replay), or auto:<wave>[:<seed>[:<view>]] for an autopilot ride (view: a camera, as ?startview=, e.g.
+//        barrel). Device wide: 1920 x 1080, for frames (ffmpeg them out) for the key art.
 //   node app/store/preview.mjs sheet <iphone|ipad> <name>
 //        A contact sheet of a clip, a frame every half second with its time on it, to pick the parts to use:
 //        app/store/clips/<device>-<name>-sheet.jpg.
@@ -22,12 +23,13 @@ import { PREVIEWS } from './previews.js';
 
 // (the canvas is the viewport x 2: the preview's size exactly; src/renderer.js caps the pixel ratio at 2)
 const DEVICES = { iphone: { width: 443, height: 960, deviceScaleFactor: 2, mobile: true, W: 886, H: 1920 },
-  ipad: { width: 600, height: 800, deviceScaleFactor: 2, mobile: true, W: 1200, H: 1600 } };
+  ipad: { width: 600, height: 800, deviceScaleFactor: 2, mobile: true, W: 1200, H: 1600 },
+  wide: { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false, W: 1920, H: 1080 } }; // (wide: frames for the key art, capture.mjs keyart)
 const FPS = 30, FADE = 0.3; // (s: the dissolve between parts)
 const [mode, device, ...args] = process.argv.slice(2);
 const D = DEVICES[device];
 if (!['film', 'sheet', 'cut'].includes(mode) || !D) {
-  console.log('node app/store/preview.mjs film <iphone|ipad> <name>=<replay.json|auto:wave[:seed]> ... | sheet <iphone|ipad> <name> | cut <iphone|ipad>');
+  console.log('node app/store/preview.mjs film <iphone|ipad|wide> <name>=<replay.json|auto:wave[:seed]> ... | sheet <iphone|ipad> <name> | cut <iphone|ipad>');
   process.exit(1);
 }
 const clips = join(root, 'app/store/clips'), outDir = join(root, 'app/store/previews');
@@ -47,8 +49,8 @@ if (mode === 'film') {
       const [name, ride] = spec.split(/=(.*)/s);
       if (!name || !ride) { console.log(`skip ${spec}: give name=<ride>`); continue; }
       if (ride.startsWith('auto:')) { // an autopilot ride, then its Share video
-        const [, wave, seed = '3'] = ride.split(':');
-        await b.go(b.base + `?play&auto&judge&fixedres&wave=${wave}&seed=${seed}`);
+        const [, wave, seed = '3', view] = ride.split(':');
+        await b.go(b.base + `?play&auto&judge&fixedres&wave=${wave}&seed=${seed}${view ? `&startview=${view}` : ''}`);
         if (!(await b.waitFor('!!window.__replay', 240000))) { console.log(`${name}: the ride didn't end`); continue; }
         await b.waitFor(`!!document.querySelector('.replay-btns:not([hidden]) button[data-act=share]:not([hidden])')`, 10000);
         await b.evaluate(`[...document.querySelectorAll('button[data-act=share]')].find((x) => x.offsetParent).click()`);
