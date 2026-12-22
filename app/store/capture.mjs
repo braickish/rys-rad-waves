@@ -5,6 +5,7 @@
 //   node app/store/capture.mjs frames <iphone|ipad>   app/store/screenshots/<device>-1..6.png: frame.html around each raw.
 //   node app/store/capture.mjs keyart                  app/store/screenshots/keyart.png, 1920 x 1080: keyart.html, the logo over
 //        app/store/raw/keyart-tube.png (a frame of a phone recording of a ride: the closed tube, the lip landed);
+//        header.png, 3840 x 1646: the App Store product page header (its middle 1646 x 661 the safe area);
 //        and iap-wave_pass-promo.png, 1024 x 1024: the Wave Pass's promotional image, the same frame with no text.
 // iPhone 6.9" is 1320 x 2868 (440 x 956 at 3x), iPad 13" 2064 x 2752 (1032 x 1376 at 2x). The Wave Pass lock is lifted
 // in src/account.js while it runs (put back after), as the test browser isn't signed in.
@@ -21,7 +22,7 @@ const [mode, device = 'iphone', out, ...waves] = process.argv.slice(2);
 const metrics = DEVICES[device];
 if (mode === 'keyart') {
   const b = await openBrowser({});
-  for (const [w, hgt, query, out] of [[1920, 1080, 'portrait', 'keyart.png'], [1024, 1024, 'square&notext&y=50%', 'iap-wave_pass-promo.png']]) {
+  for (const [w, hgt, query, out] of [[3840, 1646, 'portrait&header', 'header.png'], [1920, 1080, 'portrait', 'keyart.png'], [1024, 1024, 'square&notext&y=50%', 'iap-wave_pass-promo.png']]) {
     await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: hgt, deviceScaleFactor: 1, mobile: false });
     await b.go(b.base + `app/store/keyart.html?${query}&img=raw/keyart-tube.png`);
     if (!(await b.waitFor("document.title === 'ready'", 20000))) console.log('not ready');

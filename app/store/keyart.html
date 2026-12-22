@@ -16,6 +16,14 @@
   .blur, .fg { position: absolute; display: none; background: center / cover no-repeat; }
   .portrait .blur { display: block; inset: -60px; background-size: 240%; background-position: 0% 0%; filter: blur(30px) brightness(.7) saturate(1.1); }
   .portrait .fg { display: block; top: 0; bottom: 0; right: 0; width: 658px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); }
+  /* ?header: the App Store product page header, 3840 x 1646 (21:9, PNG). Only its middle, 1646 x 661 at x 1097, y 493, is
+     sure to show on every device: the surfer and the logo sit in it, the rest is tube wall to crop. */
+  html.header, .header body { width: 3840px; height: 1646px; }
+  .header .fg { left: 1560px; right: auto; width: 1003px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 72%, transparent); }
+  .header .shade { background: none; }
+  .header .title { left: 1120px; top: 650px; }
+  .header .logo { font-size: 96px; }
+  .header .tag { font-size: 32px; margin: 34px 0 0 6px; }
   /* ?notext: the picture alone (an in-app purchase's promotional image: Apple shows its name and description beside it). */
   .notext .title, .notext .shade { display: none; }
   /* ?square: 1024 x 1024 (the App Store's square art), from a tall frame (a phone recording): its middle, the logo on top. */
@@ -37,7 +45,7 @@
 <script>
 const q = new URLSearchParams(location.search);
 document.body.style.backgroundImage = `url(${q.get('img')})`;
-for (const k of ['square', 'notext']) if (q.has(k)) document.documentElement.classList.add(k);
+for (const k of ['square', 'notext', 'header']) if (q.has(k)) document.documentElement.classList.add(k);
 if (q.get('y')) document.body.style.backgroundPositionY = q.get('y');
 if (q.has('portrait')) {
   document.documentElement.classList.add('portrait'); document.body.style.backgroundImage = 'none';
