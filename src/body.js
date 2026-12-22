@@ -40,6 +40,7 @@ function ik(root, target, l1, l2, pole) {
 }
 
 const J_LEG = 0.92; // (surfer.js THIGH + SHIN)
+const ARM_MIN_BEND = 20 / 57.3, ARM_MIN_BEND_REACH = 0.9; // (standing: the least the elbow bends, rad; checked past this share of the arm)
 const CLAV_REACH = 0; // (paddling: how far the collarbone turns as the arm reaches forward; 0, the shoulder held still, the user 2026-12-11 (was 25 deg))
 
 export function createBody(model) {
@@ -134,7 +135,16 @@ export function createBody(model) {
       if (last) pr = lerp(rej(last, dirSH), norm(pr), k * (1 - Math.exp(-(J.dt || 1 / 60) / 0.06)));
       pr = len(pr) > 1e-4 ? norm(pr) : norm(rej(J.chest, dirSH));
       lastBend[key] = toB(pr);
-      let s = ik(shP, arm.end, L.upper, L.fore, pr);
+      // (standing, never a locked-straight arm: the hand no further from the shoulder than an arm bent ARM_MIN_BEND reaches. The
+      // pose's arms are longer than this body's, so a hand hanging down or reaching out was out of its reach and the arm went
+      // straight, the elbow at the solver's 5 deg (the longboard's front arm all ride); the user, 2026-12-22. ~1.5% less reach)
+      let handT = arm.end;
+      const standK = 1 - (J.prone || 0), dSH = len(sub(arm.end, shP));
+      if (standK > 0.001 && dSH > ARM_MIN_BEND_REACH * (L.upper + L.fore)) {
+        const dMax = Math.sqrt(L.upper * L.upper + L.fore * L.fore + 2 * L.upper * L.fore * Math.cos(ARM_MIN_BEND));
+        if (dSH > dMax) handT = lerp(arm.end, add(shP, mul(sub(arm.end, shP), dMax / dSH)), standK);
+      }
+      let s = ik(shP, handT, L.upper, L.fore, pr);
       // (paddling, J.padArmF/B: the arm posed by its directions, at this body's own lengths from its own shoulder: the upper
       // arm out to the side, the forearm down into the water. Our pose's arm is longer, so its hands were out of this one's
       // reach and the arm went straight, a stick to the hand; the twist through the whole arm from the bend, as ever)
