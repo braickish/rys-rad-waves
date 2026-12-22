@@ -1,5 +1,5 @@
 import { createRenderer } from './renderer.js';
-import { createRider, resetRider, stepRider, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, flatsFlow, waterFlowK, camScale, setBoards } from './rider.js';
+import { createRider, resetRider, stepRider, warmTubeLines, groundSpeed, frameAt, v3, TUNE, useWave, tubeDepth, airSpeedAt, bigAirSpeedAt, setBacksideSource, setLayback, setFlowBase, setRail, flatsFlow, waterFlowK, camScale, setBoards } from './rider.js';
 import { newSwipe, moveSwipe } from './swipe.js';
 import { boardOf, BOARD_CHOICES } from './boards.js';
 import { shapeMike, speedoBox, inSpeedo, speedoColor } from './mike.js';
@@ -2017,6 +2017,7 @@ async function main() {
     }
     if (recap) { recap.step(dt); recap.draw(); } // (the recap's director and graphics, on the game's own time)
     arriving(now);
+    warmTubeLines(1); // (the barrel lines worked out ahead of need, ~1 ms a frame, instead of ~6-9 ms in the frame the rider first meets a shape set: rider.js; once built, a few lookups)
     perf?.end();
     if (vid && !vid.p) videoFrame().then(() => { if (vid) vid.p = null; requestAnimationFrame(tick); }); // (the next frame once the encoder's ready for it)
     else requestAnimationFrame(tick);

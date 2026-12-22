@@ -669,31 +669,48 @@ function builtTubeLine(xs, frac) {
 // wave, at size 1 (the shape doesn't depend on the wave's size).
 let lineTable = null;
 function tubeLineT(s, frac) { return blendShapes((i) => tubeLineSet(i, s, frac)); }
-function tubeLineSet(set, s, frac) {
+// (one entry of a row: phase -0.4 + i * 0.02, the shape forced to `set`. Rows are built an entry at a time so warmTubeLines can
+// spread them over frames: built all at once the first time the rider met a shape set, a row cost ~6-9 ms in one frame, three
+// at once on Pipe's barrel section ~10 ms frames (the user, 2026-12-22: dropping below 60 fps on the laptop). Each entry is
+// worked out on its own, so a row is the same numbers however it's built.)
+const _tlCp = new Float64Array(NP * 2), _tlO = [0, 0];
+function tubeLineEntry(set, i, frac) {
+  return withShape(set, () => {
+    const cp = _tlCp, o = _tlO;
+    const yAt = (t) => crPoint(cp, t, o)[1];
+    controlPoints(-0.4 + i * 0.02, cp, 1);
+    // (the lip's tip: the most forward point round the lip. On Trestles only on the lip itself (t 7.5-8.5): while its
+    // lip is just pitching the face below bulges further forward, and taking that as the tip put the roof, and so
+    // the "top" for snaps and airs, half way down the face. Pipe keeps its wider search.)
+    const [t0, t1] = WAVE.bar ? [7.5, 8.5] : [6, 10.5];
+    let tip = 7, zt = -1e9; for (let t = t0; t <= t1; t += 0.01) { const z = crPoint(cp, t, o)[0]; if (z > zt) { zt = z; tip = t; } }
+    let roofT = tip, roofY = -1e9; for (let t = tip; t <= TUNE.tBottom; t += 0.01) { const y = yAt(t); if (y > roofY) { roofY = y; roofT = t; } }
+    const want = yAt(TUNE.tBottom) + frac * (roofY - yAt(TUNE.tBottom));
+    let line = TUNE.tBottom; for (let t = roofT; t <= TUNE.tBottom; t += 0.01) if (yAt(t) <= want) { line = t; break; }
+    return line;
+  });
+}
+function tubeLineRow(set, frac) {
   if (!lineTable || lineTable.wave !== WAVE) lineTable = { wave: WAVE, rows: new Map() };
   const key = set + ':' + frac;
   let row = lineTable.rows.get(key);
-  if (!row) {
-    row = withShape(set, () => {
-      const out = [];
-      const cp = new Float64Array(NP * 2), o = [0, 0];
-      const yAt = (t) => crPoint(cp, t, o)[1];
-      for (let i = 0; i <= 160; i++) {
-        controlPoints(-0.4 + i * 0.02, cp, 1);
-        // (the lip's tip: the most forward point round the lip. On Trestles only on the lip itself (t 7.5-8.5): while its
-        // lip is just pitching the face below bulges further forward, and taking that as the tip put the roof, and so
-        // the "top" for snaps and airs, half way down the face. Pipe keeps its wider search.)
-        const [t0, t1] = WAVE.bar ? [7.5, 8.5] : [6, 10.5];
-        let tip = 7, zt = -1e9; for (let t = t0; t <= t1; t += 0.01) { const z = crPoint(cp, t, o)[0]; if (z > zt) { zt = z; tip = t; } }
-        let roofT = tip, roofY = -1e9; for (let t = tip; t <= TUNE.tBottom; t += 0.01) { const y = yAt(t); if (y > roofY) { roofY = y; roofT = t; } }
-        const want = yAt(TUNE.tBottom) + frac * (roofY - yAt(TUNE.tBottom));
-        let line = TUNE.tBottom; for (let t = roofT; t <= TUNE.tBottom; t += 0.01) if (yAt(t) <= want) { line = t; break; }
-        out.push(line);
-      }
-      return out;
-    });
-    lineTable.rows.set(key, row);
+  if (!row) { row = []; lineTable.rows.set(key, row); }
+  return row;
+}
+// Fill the tube-line table ahead of need, up to `ms` of work (main.js, once a frame): every shape set, at each line the rider
+// asks for. Returns true once it's all built.
+export function warmTubeLines(ms = 1) {
+  const fracs = WAVE.tubeScale ? [BUILT_TUBE.top, BUILT_TUBE.fall] : WAVE.tubeReal ? [WAVE.tubeReal.top, WAVE.tubeReal.fall] : [];
+  const end = performance.now() + ms;
+  for (let set = 0; set < SHAPES.length; set++) for (const frac of fracs) {
+    const row = tubeLineRow(set, frac);
+    while (row.length < 161) { row.push(tubeLineEntry(set, row.length, frac)); if (performance.now() > end) return false; }
   }
+  return true;
+}
+function tubeLineSet(set, s, frac) {
+  const row = tubeLineRow(set, frac);
+  while (row.length < 161) row.push(tubeLineEntry(set, row.length, frac)); // (not warmed yet: the rest of it now)
   const u = clamp((s + 0.4) / 0.02, 0, 160), i = Math.min(159, Math.floor(u));
   return row[i] + (row[i + 1] - row[i]) * (u - i);
 }
@@ -3117,3 +3134,4 @@ export function groundSpeed(r) {
 }
 
 useWave(WAVE);
+
