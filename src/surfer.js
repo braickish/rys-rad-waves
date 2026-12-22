@@ -691,14 +691,18 @@ export function surferObjects(pose, rider, info, dt) {
     handFront = lerp3(handFront, add(legF.joint, v3.mul(chest, 0.2), v3.mul(f, 0.1), v3.mul(bodyUp, -0.04)), 0.85 * deep);
     handBack = lerp3(handBack, add(lerp3(legB.joint, legF.joint, 0.45), v3.mul(chest, 0.24), v3.mul(bodyUp, 0.04)), 0.85 * deep);
   }
+  // (on the longboard, standing in the middle, lbMid: the hand that would go up above the shoulder stays in its relaxed spot.
+  // A hard turn commits the lean at once, and the arm flew up ~0.25 m above the shoulder in ~0.1 s, turning backside away
+  // from the face toward the flats; the user, 2026-12-22. The other hand still reaches for the water.)
+  const raiseK = reach * (1 - lbMid);
   if (lean * ss > 0) {
     // Turning toward the chest side (frontside bottom turn): back hand trails on the face.
     handBack = lerp3(handBack, add(B, v3.mul(f, mid - 0.1), v3.mul(T, 0.6), v3.mul(u, 0.08)), reach);
-    handFront = lerp3(handFront, add(shFront, v3.mul(f, 0.35), v3.mul(bodyUp, 0.25), v3.mul(chest, -0.1)), reach);
+    handFront = lerp3(handFront, add(shFront, v3.mul(f, 0.35), v3.mul(bodyUp, 0.25), v3.mul(chest, -0.1)), raiseK);
   } else {
     // Turning toward the heel side: front hand reaches down behind.
     handFront = lerp3(handFront, add(B, v3.mul(f, mid + 0.2), v3.mul(T, -0.6), v3.mul(u, 0.08)), reach);
-    handBack = lerp3(handBack, add(shBack, v3.mul(f, -0.35), v3.mul(bodyUp, 0.25), v3.mul(chest, 0.1)), reach);
+    handBack = lerp3(handBack, add(shBack, v3.mul(f, -0.35), v3.mul(bodyUp, 0.25), v3.mul(chest, 0.1)), raiseK);
   }
   // Bottom turn: front arm low and across the body toward the inside of the
   // turn (the wave side), leading the turn; back arm low behind. (Frontside; backside keeps the hands put, below.)
