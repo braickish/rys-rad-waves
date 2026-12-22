@@ -698,7 +698,11 @@ export function surferObjects(pose, rider, info, dt) {
   if (lean * ss > 0) {
     // Turning toward the chest side (frontside bottom turn): back hand trails on the face.
     handBack = lerp3(handBack, add(B, v3.mul(f, mid - 0.1), v3.mul(T, 0.6), v3.mul(u, 0.08)), reach);
-    handFront = lerp3(handFront, add(shFront, v3.mul(f, 0.35), v3.mul(bodyUp, 0.25), v3.mul(chest, -0.1)), raiseK);
+    // (backside, turning away from the face toward the flats: the front hand stays low, leading the turn a little toward
+    // the nose, as in the backside bottom turn; it flew up ~0.25 m above the shoulder as the bottom turn eased out; the user,
+    // 2026-12-22)
+    if (fs < 0) handFront = lerp3(handFront, add(handFront, v3.mul(f, 0.15)), reach);
+    else handFront = lerp3(handFront, add(shFront, v3.mul(f, 0.35), v3.mul(bodyUp, 0.25), v3.mul(chest, -0.1)), raiseK);
   } else {
     // Turning toward the heel side: front hand reaches down behind.
     handFront = lerp3(handFront, add(B, v3.mul(f, mid + 0.2), v3.mul(T, -0.6), v3.mul(u, 0.08)), reach);
@@ -737,9 +741,12 @@ export function surferObjects(pose, rider, info, dt) {
   // Snap: like a spring unloading, both arms swing across the body (at about
   // chest height) toward the tail and the open side, turning the shoulders,
   // and with them the board.
+  // (on the longboard, standing in the middle, lbMid: the same swing, but low, the hands at about hip height. A snap or
+  // top turn, turning backside off the face toward the flats, threw the front arm up to the shoulder in ~0.2 s; the user,
+  // 2026-12-22.)
   if (unload > 0.01) {
-    handFront = lerp3(handFront, add(neck, v3.mul(across, -0.12), v3.mul(chest, 0.32), v3.mul(bodyUp, -0.12)), unload);
-    handBack = lerp3(handBack, add(shBack, v3.mul(across, -0.38), v3.mul(chest, -0.12), v3.mul(bodyUp, -0.1)), unload);
+    handFront = lerp3(handFront, add(neck, v3.mul(across, -0.12 + 0.1 * lbMid), v3.mul(chest, 0.32 - 0.12 * lbMid), v3.mul(bodyUp, -0.12 - 0.4 * lbMid)), unload);
+    handBack = lerp3(handBack, add(shBack, v3.mul(across, -0.38 + 0.08 * lbMid), v3.mul(chest, -0.12), v3.mul(bodyUp, -0.1 - 0.3 * lbMid)), unload);
   }
   // Vertical snap: the back arm thrown high overhead as the shoulders lead round (vertical-snap-2..4).
   if (vsUp > 0.01) handBack = lerp3(handBack, add(shBack, v3.mul(bodyUp, 0.6), v3.mul(across, -0.15), v3.mul(chest, -0.05)), 0.9 * vsUp);
