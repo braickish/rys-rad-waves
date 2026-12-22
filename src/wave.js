@@ -509,7 +509,25 @@ function faceLipCell(n, C, k) {
 // up the face over ~25 cm along the wave, a cliff the board ran over angling down the line (the user, 2026-11-30: Haleiwa's
 // takeoff "a bit jerky (especially board)"))
 const _flb = [0, 0];
-export function faceLipBulgeOf(xs, s = phaseAt(xs)) { faceLipAt(xs, s); _flb[0] = _flBest.down; _flb[1] = _flBest.along; return _flb; }
+export function faceLipBulgeOf(xs, s = phaseAt(xs)) {
+  faceLipAt(xs, s); let D = _flBest.down, a = _flBest.along;
+  // (the curl's own whitewater gets the same bulge, all the way down the face: blended with a face lip's as one hands over to the
+  // other, depth weighted by each one's share, so the roll never jumps)
+  const w = whitewaterBulge(xs, s);
+  if (w > 0) { D = (a * D + w * WW_BULGE.depth) / (a + w); a = Math.max(a, w); }
+  _flb[0] = D; _flb[1] = a; return _flb;
+}
+// The whitewater behind the curl bulges out as a face lip's does (the user, 2026-12-22: riding up into it, the board met a smooth
+// face, only its colour changed): faceLipBulge with the white all the way down the face (depth 1), a low hump under it and a
+// thicker roll near the bottom, at the face lips' size (not doubled yet: the user, 2026-12-22). Eased in behind the curl over the
+// phases the face lips hand over in (faceLipAt's `gone`, 0.1-0.6); on a barrel only once its tube has collapsed (from phase 1.3,
+// as the GPU's lumps: before that the white is the thrown lip). Drawn and ridden alike (the face lip's path: slice, surface, mesh.js).
+export const WW_BULGE = { on: 1, depth: 1, from: [0.1, 1.3], ease: 0.5 };
+function whitewaterBulge(xs, s) {
+  if (!WW_BULGE.on || !WAVE.built || !(s > WW_BULGE.from[0])) return 0;
+  const from = WW_BULGE.from[0] + (WW_BULGE.from[1] - WW_BULGE.from[0]) * tubeAt(xs);
+  return smooth(Math.min(1, Math.max(0, (s - from) / WW_BULGE.ease)));
+}
 const _flBest = { down: 0, along: 0 };
 export function faceLipAt(xs, s = phaseAt(xs)) {
   _flBest.down = 0; _flBest.along = 0;
