@@ -10,7 +10,10 @@ import { join } from 'node:path';
 import { openBrowser, root, sleep } from '../../test/browser-lib.mjs';
 import { SCENES } from './scenes.js';
 
-const DEVICES = { iphone: { width: 440, height: 956, deviceScaleFactor: 3, mobile: true }, ipad: { width: 1032, height: 1376, deviceScaleFactor: 2, mobile: true } };
+// (iphone65 and iphone61: App Store Connect's 6.5" slot takes 1284 x 2778, the 6.1" 1206 x 2622, and refuses the 6.9"'s size there
+// (the user, 2026-12-21); frames only, from the iPhone's raw frames)
+const DEVICES = { iphone: { width: 440, height: 956, deviceScaleFactor: 3, mobile: true }, ipad: { width: 1032, height: 1376, deviceScaleFactor: 2, mobile: true },
+  iphone65: { width: 428, height: 926, deviceScaleFactor: 3, mobile: true }, iphone61: { width: 402, height: 874, deviceScaleFactor: 3, mobile: true } };
 const [mode, device = 'iphone', out, ...waves] = process.argv.slice(2);
 const metrics = DEVICES[device];
 if (!['raw', 'frames'].includes(mode) || !metrics || (mode === 'raw' && !out)) { console.log('node app/store/capture.mjs raw <iphone|ipad> <out dir> [wave[:seed] ...] | frames <iphone|ipad>'); process.exit(1); }
