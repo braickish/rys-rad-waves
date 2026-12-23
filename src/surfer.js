@@ -41,7 +41,7 @@ const AWAY_ROLL = 0.65; // least the board banks turning down the face, away fro
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
-const CROSS_OUT = 0.14, HIP_CROSS = 1; // (walking the longboard, as the feet cross: each foot out from the stringer, m, and how far the hips turn to the nose)
+const CROSS_OUT = 0.1, HIP_CROSS = 1; // (walking the longboard, as the feet cross: each foot out from the stringer, m, and how far the hips turn to the nose)
 const NOSE_OPEN = 0.8, TEN_OPEN = 1.3; // (on the nose: hang five, hang ten)
 const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad)
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
