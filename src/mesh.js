@@ -269,6 +269,15 @@ export const BOARDS = {
     railS: 0.68, // the border: ring faces within asin(0.68) = 43 deg of the rail line (outer ~25% of each side from above)
   },
 };
+// The girl's longboard: an 8'6" (2.59 m) of the same shape, 15 cm shorter than the 9'0" (the user, 2026-12-22: so her two steps
+// up to the nose aren't as big, ~1.0 m each, were 1.1). Drawing only: the riding is the 9'0"'s (rider.js). Her middle stance
+// stays where it is about the board's middle; the nose, hang ten and tail spots and the fin keep their distance from the nose or
+// tail (each 7.5 cm nearer the middle).
+{
+  const L = BOARDS.longboard, d = L.half - 1.295, inN = ([a, b]) => [a - d, b - d], inT = ([a, b]) => [a + d, b + d];
+  BOARDS.longboard86 = { ...L, half: 1.295, noseStance: inN(L.noseStance), tenStance: inN(L.tenStance), tailStance: inT(L.tailStance),
+    fins: L.fins.map(([x, ...r]) => [x + d, ...r]), stringer: [L.stringer[0] * 1.295 / L.half, L.stringer[1]] };
+}
 export const BOARD_HALF_LENGTH = BOARDS.fish.half;
 // part: 'all', or 'body' / 'rail' to split off the edge band (shape.railS) so it can be its own color.
 export function boardMesh(shape = BOARDS.fish, u0 = -1, u1 = 1, segs = 28, ring = 14, part = 'all') {

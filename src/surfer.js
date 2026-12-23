@@ -63,7 +63,9 @@ const TWIST_UNLOAD = 0.9; // snap: they spring open the other way (rad) // how f
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const add = (...vs) => vs.reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
-const boardShape = () => BOARDS[WAVE.board] || BOARDS.fish;
+// (the girl rides an 8'6" longboard, mesh.js `longboard86`: drawing only)
+const boardKey = () => WAVE.board === 'longboard' && (bodyWhich || WAVE.surfer) === 'girl' ? 'longboard86' : WAVE.board && BOARDS[WAVE.board] ? WAVE.board : 'fish';
+const boardShape = () => BOARDS[boardKey()];
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 export function rotateAbout(a, k, ang) {
@@ -110,7 +112,7 @@ function ball(p, r, color, x = [1, 0, 0], y = [0, 1, 0], z = [0, 0, 1], sy = 1) 
 // The board: body, contrasting nose, stringer down the middle, fins under the
 // tail. f = toward the nose, ub = deck up, Lb = across, bc = its center.
 export function boardObjects(f, ub, Lb, bc) {
-  const B = boardShape(), name = WAVE.board && BOARDS[WAVE.board] ? WAVE.board : 'fish';
+  const B = boardShape(), name = boardKey();
   const objs = [];
   objs.push({ mesh: `board-${name}`, model: basis(f, ub, Lb, 1, 1, 1, bc), color: boardStyle?.deck || (B.colors ? B.colors.deck : COL.board) });
   objs.push({ mesh: `boardNose-${name}`, model: basis(f, ub, Lb, 1, 1, 1, bc), color: boardStyle?.nose || (B.colors ? B.colors.nose : COL.nose) });
