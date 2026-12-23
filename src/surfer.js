@@ -41,6 +41,7 @@ const AWAY_ROLL = 0.65; // least the board banks turning down the face, away fro
 const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
+const CROSS_OUT = 0.14, HIP_CROSS = 1; // (walking the longboard, as the feet cross: each foot out from the stringer, m, and how far the hips turn to the nose)
 const NOSE_OPEN = 0.8, TEN_OPEN = 1.3; // (on the nose: hang five, hang ten)
 const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad)
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
@@ -557,6 +558,12 @@ export function surferObjects(pose, rider, info, dt) {
     st = [STANCE[0] + (NS[0] - STANCE[0]) * a, STANCE[1] + (NS[1] - STANCE[1]) * b];
     lift = [0.12 * Math.sin(Math.PI * Math.min(1, nr / 0.55)) * (nr < 0.55 ? 1 : 0), 0.12 * Math.sin(Math.PI * Math.max(0, Math.min(1, (nr - 0.4) / 0.6)))];
   }
+  // Cross-stepping (walking to the nose or the tail each step passes the other foot): as the feet come level and cross, they
+  // part across the board, the back foot out to the toe side and the front foot to the heel side, CROSS_OUT each, and the
+  // hips turn toward the nose (HIP_CROSS, as in a hang ten), so the legs cross in an X, the back leg in front (the user,
+  // 2026-12-22: walking up, the leg went through the other leg, both feet stepping straight up the stringer, the shins
+  // meeting). (Taken from the walk alone, before the hang ten's step, which sets its own feet side by side.)
+  const crossed = (nr > 0.001 && bs.noseStance) || (wt > 0.001 && bs.tailStance) ? sstepS(-0.34, -0.12, st[0] - st[1]) : 0; // (walking: not the dropknee turn's back foot, up behind the front)
   // Hang ten (hang-ten-position.jpg): the back foot steps up (lifting as it goes) to beside the front foot, which
   // eases a little forward, both toes over the nose, feet side by side across the board (`side`, below).
   let side = 0;
@@ -584,6 +591,7 @@ export function surferObjects(pose, rider, info, dt) {
     st = [st[0] + at(ps[0]), st[1] + at(ps[1])];
     lift = [lift[0] + 0.06 * Math.sin(Math.PI * (ps[0] - Math.floor(ps[0]))), lift[1] + 0.06 * Math.sin(Math.PI * (ps[1] - Math.floor(ps[1])))];
   } else if (pose.shuf) pose.shuf = null;
+  side = Math.max(side, CROSS_OUT * crossed);
   // (along the board as drawn: when the nose dips the feet go down with it)
   const du = dip > 0 || tip > 0 ? v3.norm(rotateAbout(u, Lb, dip - tip)) : u;
   // (side by side in a hang ten: the front foot on the side of its own hip facing the nose, -T, the back foot +T)
@@ -597,7 +605,9 @@ export function surferObjects(pose, rider, info, dt) {
   // (no backside-only shift of the hips toward the front foot: it leaned the bottom turn forward over a bent front knee, unlike
   // frontside's; taken out 2026-12-01, the user: backside bottom turns should match frontside's)
   const hip = add(B, v3.mul(bf, mid + 0.1 * fl - 0.08 * aReach - 0.12 * tailStall + 0.4 * lb), v3.mul(bodyUp, hipH), v3.mul(chest, -0.12 * knee - 0.1 * lb)); // (a layback: the hips a little forward and back over the heels, so the back leg reaches out straight to the tail) // (an air's reach: hips back over the tail, the front leg straightens)
-  const hipAx0 = ten > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), ten)) : f; // (hips square to the nose in a hang ten)
+  // (hips square to the nose in a hang ten, and turned toward it as the feet cross walking the board, HIP_CROSS of the way)
+  const hipSq = Math.max(ten, HIP_CROSS * crossed);
+  const hipAx0 = hipSq > 0.001 ? v3.norm(lerp3(f, v3.mul(T, -1), hipSq)) : f;
   const hipAx = stepShore ? v3.norm(rotateAbout(hipAx0, bodyUp, stepShore)) : hipAx0; // (stepping off: turned to the beach with the chest)
   const hipBack = add(hip, v3.mul(hipAx, -0.12)), hipFront = add(hip, v3.mul(hipAx, 0.12));
   // (deep in the barrel the back knee drops in toward the deck, pointing at the front foot)
