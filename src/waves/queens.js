@@ -88,7 +88,7 @@ export default {
     shoulderReach: 2.0,
     faceFlowK: 0.46, // water flowing up the face: 0.46 x the wave's speed, as every wave (rider.js faceFlow; ~2.5 m/s here, c 5.5; was a fixed 0.8)
     // Noseriding (rider.js): walking up and back, steering, holding the pocket, pearling.
-    noseWalkUp: 1.1, noseWalkBack: 0.8, // seconds to walk to the nose / back
+    noseWalkUp: 1.1, noseWalkBack: 1.1, // seconds to walk to the nose / back (back was 0.8: the user, 2026-12-22, the same pace both ways)
     noseTurnDamp: 0.55, // on the nose you steer only a little (was 0.8; the user wanted a bit more turn)
     noseHold: 6, noseUnder: 0.8, // (0.45 -> 0.8: the user wanted the nose to slow you a bit more) // in the pocket the nose trims you to (just under) the curl's speed (1/s, scaled by pocket power), so you stay there
     nosePocket: 0.35, // below this pocket power (out on the shoulder) ...
