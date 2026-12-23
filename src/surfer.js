@@ -42,8 +42,6 @@ const MAX_ROLL = 0.95; // furthest the board banks onto a rail (rad, ~55 deg)
 const CHEST_OPEN = 0.45;
 const LAYBACK_LEAN = 0.6; // a layback snap leans the body this far onto the heel side (rad, ~34 deg), the torso laying back further from the hips (steep-slash-5/6)
 const CROSS_OUT = 0.1, HIP_CROSS = 1; // (walking the longboard, as the feet cross: each foot out from the stringer, m, and how far the hips turn to the nose)
-// (walking to the nose: [foot (0 back, 1 front), from, to (of rider.nose), the share of the way to its nose spot (-1: there)])
-const NOSE_STEPS = [[0, 0, 0.3, 0.58], [1, 0.25, 0.55, 0.55], [0, 0.5, 0.78, -1], [1, 0.72, 1, -1]];
 const NOSE_OPEN = 0.8, TEN_OPEN = 1.3; // (on the nose: hang five, hang ten)
 const TWIST_WIND = 0.7; // bottom turn: shoulders wind round toward the lip (rad)
 // Backside (backside-1..3 in braickish/reference-images; the user, 2026-11-26: the hips and shoulders turned to the face too
@@ -543,9 +541,8 @@ export function surferObjects(pose, rider, info, dt) {
   // the middle of the board.
   const STANCE = boardShape().stance; // back and front foot along the board (m from its middle)
   const bs = boardShape(); // (feet sit on the deck, which rises with the rocker)
-  // Walking to the nose: the feet cross-step up the board one after the other (back foot first), each lifting as it
-  // steps, to the hang-five stance: four steps of ~0.5 m, NOSE_STEPS (2026-12-22, the user: from the middle up to the nose
-  // the step was too big, each foot ~1.1 m in one go).
+  // Walking to the nose: the feet shuffle up the board one after the other
+  // (back foot first), each lifting as it steps, to the hang-five stance.
   let st = dk > 0.01 ? [STANCE[0] + 0.22 * dk, STANCE[1]] : STANCE, lift = [0, 0]; // (dropknee: the back foot comes up behind the front)
   // Walking back to the tail, stepping like the walk to the nose: the front foot cross-steps back past the
   // back foot first, then the back foot steps back onto the tail, each lifting as it steps (the other way
@@ -557,14 +554,9 @@ export function surferObjects(pose, rider, info, dt) {
     lift = [0.12 * Math.sin(Math.PI * Math.max(0, Math.min(1, (wt - 0.4) / 0.6))), 0.12 * Math.sin(Math.PI * Math.min(1, wt / 0.55)) * (wt < 0.55 ? 1 : 0)];
   }
   if (nr > 0.001 && bs.noseStance) {
-    const NS = bs.noseStance, ft = [STANCE[0], STANCE[1]];
-    lift = [0, 0];
-    for (const [k, n0, n1, to] of NOSE_STEPS) {
-      const w = sstepS(n0, n1, nr), at = to < 0 ? NS[k] : STANCE[k] + (NS[k] - STANCE[k]) * to;
-      ft[k] += (at - ft[k]) * w;
-      if (nr > n0 && nr < n1) lift[k] = 0.1 * Math.sin(Math.PI * (nr - n0) / (n1 - n0));
-    }
-    st = ft;
+    const NS = bs.noseStance, a = sstepS(0, 0.55, nr), b = sstepS(0.4, 1, nr);
+    st = [STANCE[0] + (NS[0] - STANCE[0]) * a, STANCE[1] + (NS[1] - STANCE[1]) * b];
+    lift = [0.12 * Math.sin(Math.PI * Math.min(1, nr / 0.55)) * (nr < 0.55 ? 1 : 0), 0.12 * Math.sin(Math.PI * Math.max(0, Math.min(1, (nr - 0.4) / 0.6)))];
   }
   // Cross-stepping (walking to the nose or the tail each step passes the other foot): as the feet come level and cross, they
   // part across the board, the back foot out to the toe side and the front foot to the heel side, CROSS_OUT each, and the
