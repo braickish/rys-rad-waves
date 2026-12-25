@@ -160,8 +160,8 @@ export function sphereMesh(lat = 10, lon = 16) {
 // Each is built in two pieces over [u0, u1] of the length (u = -1 tail .. +1
 // nose) so the nose can be a different color. Each wave picks its board
 // (`board` in the wave definition; the fish by default).
-//   fish: a 5'4" mini, short and wide, a round nose and a round tail, flat
-//     rocker, twin keel fins (1.63 m).
+//   fish: a 5'0" mini, short and wide, a round nose and a round tail, flat
+//     rocker, twin keel fins (1.52 m).
 //   shortboard: a 6'6" (1.98 m) thruster for heavy barrels: narrower, a
 //     pointed nose, a rounded pin tail, and much more rocker (a strong nose
 //     kick and some tail lift) so it fits the curve of a steep face.
@@ -172,21 +172,23 @@ const planform = (W, a, b, uCut) => {
   return (u) => { const uu = Math.max(u, uCut); return (W * Math.pow(1 - uu, a) * Math.pow(1 + uu, b)) / max; };
 };
 export const BOARDS = {
-  // A 5'4" x 20 1/2" mini (the user, 2026-12-25, from a photo of a shop board; no branding): an egg-like outline, widest right
+  // A 5'0" x 20 1/2" mini (first 5'4"; the user, 2026-12-25, from a photo of a shop board; no branding): an egg-like outline, widest right
   // at the middle, a wide, round nose and a round tail, no swallow. Traced off the photo (width / widest, by u): nose 0.32 at
   // 0.95, 0.53 at 0.87, 0.71 at 0.75, 0.90 at 0.5, 0.98 at 0.25; tail 0.89 at -0.49, 0.73 at -0.73, 0.54 at -0.9, ~0.32 at its
   // end. The photo's outline reads ~19" wide; boards of this shape at 5'4" are ~20 1/2"-21", so 20 1/2".
   fish: {
-    half: 0.813,
+    half: 0.762, // 5'0" (the user, 2026-12-25; was 5'4")
     width: (u) => 0.26 * (1 - Math.max(u, -0.975) ** 2) ** (u > 0 ? 0.45 : 0.4),
     notch: 0,
-    rocker: (u) => 0.08 * Math.max(0, u - 0.35) ** 2 / 0.42 + 0.02 * Math.max(0, -u - 0.6) ** 2 / 0.16,
+    // less rocker (the user, 2026-12-25, with a second photo of the shape: low and flat through the middle): a gentle, longer
+    // curve up to ~1.8" (4.5 cm) at the nose and ~0.5" (1.2 cm) at the tail (was a kick from u = 0.35 to 3.2", and 0.8")
+    rocker: (u) => 0.045 * Math.max(0, u - 0.2) ** 2 / 0.64 + 0.012 * Math.max(0, -u - 0.5) ** 2 / 0.25,
     thick: (u) => 0.034 * (1 - 0.55 * u * u),
     noseFrom: 0.6, // where the colored nose starts (u)
-    stance: [-0.52, -0.02], // back and front foot (m from the middle)
+    stance: [-0.49, -0.02], // back and front foot (m from the middle; the back foot in a little for the 5'0")
     // fins: [along (m from the middle), across (m, + = rider's left), height, length]
-    fins: [[-0.58, 0.14, 0.1, 0.2], [-0.58, -0.14, 0.1, 0.2]], // (in from the rails of the narrower round tail; were 0.17 out)
-    stringer: [1.5, -0.02], // length, center (nose to tail, as in the photo)
+    fins: [[-0.55, 0.14, 0.1, 0.2], [-0.55, -0.14, 0.1, 0.2]], // (in from the rails of the narrower round tail; were 0.17 out)
+    stringer: [1.41, -0.02], // length, center (nose to tail, as in the photo)
   },
   shortboard: {
     half: 0.99,
