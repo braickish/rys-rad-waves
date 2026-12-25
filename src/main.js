@@ -293,8 +293,11 @@ function hatObjects(b, mats) {
   const nrm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
   const crs = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
   const y0 = hs.capY - 0.005, z0 = hs.capZ - 0.006; // (the band's bottom, round the brow)
-  const bx = hs.capRx + 0.014, bz = hs.capRz + 0.014, bh = 0.05;
+  const bx = hs.capRx + 0.02, bz = hs.capRz + 0.02, bh = 0.05;
   const out = [{ mesh: 'cyl', model: mul(M, [bx * 2, 0, 0, 0, 0, bh, 0, 0, 0, 0, bz * 2, 0, 0, y0 + bh / 2, z0, 1]), color: WHITE, spec: 0.03, outline: 0 }];
+  // a red crown over the hair cap, down into the band: the cone leans back, and the hair poked out at the front between it and the
+  // band (the user, 2026-12-25)
+  out.push({ mesh: 'sphere', model: mul(M, [(hs.capRx + 0.004) * 2, 0, 0, 0, 0, 0.088 * 2, 0, 0, 0, 0, (hs.capRz + 0.004) * 2, 0, 0, hs.capY + 0.01, hs.capZ, 1]), color: RED, spec: 0.08, outline: 0 });
   const TILT = 0.65, LEN = 0.27; // (back from upright, rad; tip to band, m)
   const d = nrm([0.18, Math.cos(TILT), -Math.sin(TILT)]), e2 = nrm(crs([1, 0, 0], d)), e1 = crs(d, e2);
   const base = [0, y0 + bh * 0.8, z0], mid = base.map((x, i) => x + d[i] * LEN / 2), tip = base.map((x, i) => x + d[i] * LEN);
