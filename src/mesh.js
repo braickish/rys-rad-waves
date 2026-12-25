@@ -160,8 +160,8 @@ export function sphereMesh(lat = 10, lon = 16) {
 // Each is built in two pieces over [u0, u1] of the length (u = -1 tail .. +1
 // nose) so the nose can be a different color. Each wave picks its board
 // (`board` in the wave definition; the fish by default).
-//   fish: short and wide, a fuller rounded nose, a wide swallowtail with a
-//     notch, flat rocker, twin keel fins (1.6 m).
+//   fish: a 5'4" mini, short and wide, a round nose and a round tail, flat
+//     rocker, twin keel fins (1.63 m).
 //   shortboard: a 6'6" (1.98 m) thruster for heavy barrels: narrower, a
 //     pointed nose, a rounded pin tail, and much more rocker (a strong nose
 //     kick and some tail lift) so it fits the curve of a steep face.
@@ -172,17 +172,21 @@ const planform = (W, a, b, uCut) => {
   return (u) => { const uu = Math.max(u, uCut); return (W * Math.pow(1 - uu, a) * Math.pow(1 + uu, b)) / max; };
 };
 export const BOARDS = {
+  // A 5'4" x 20 1/2" mini (the user, 2026-12-25, from a photo of a shop board; no branding): an egg-like outline, widest right
+  // at the middle, a wide, round nose and a round tail, no swallow. Traced off the photo (width / widest, by u): nose 0.32 at
+  // 0.95, 0.53 at 0.87, 0.71 at 0.75, 0.90 at 0.5, 0.98 at 0.25; tail 0.89 at -0.49, 0.73 at -0.73, 0.54 at -0.9, ~0.32 at its
+  // end. The photo's outline reads ~19" wide; boards of this shape at 5'4" are ~20 1/2"-21", so 20 1/2".
   fish: {
-    half: 0.8,
-    width: planform(0.29, 0.45, 0.15, -0.97), // wide tail: cut off well before it narrows
-    notch: 0.13, // swallowtail: how far the middle of the tail is cut in (m)
+    half: 0.813,
+    width: (u) => 0.26 * (1 - Math.max(u, -0.975) ** 2) ** (u > 0 ? 0.45 : 0.4),
+    notch: 0,
     rocker: (u) => 0.08 * Math.max(0, u - 0.35) ** 2 / 0.42 + 0.02 * Math.max(0, -u - 0.6) ** 2 / 0.16,
     thick: (u) => 0.034 * (1 - 0.55 * u * u),
     noseFrom: 0.6, // where the colored nose starts (u)
     stance: [-0.52, -0.02], // back and front foot (m from the middle)
     // fins: [along (m from the middle), across (m, + = rider's left), height, length]
-    fins: [[-0.58, 0.17, 0.1, 0.2], [-0.58, -0.17, 0.1, 0.2]],
-    stringer: [1.2, -0.12], // length, center
+    fins: [[-0.58, 0.14, 0.1, 0.2], [-0.58, -0.14, 0.1, 0.2]], // (in from the rails of the narrower round tail; were 0.17 out)
+    stringer: [1.5, -0.02], // length, center (nose to tail, as in the photo)
   },
   shortboard: {
     half: 0.99,
