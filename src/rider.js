@@ -85,7 +85,8 @@ const RIDER_TUNE = {
   // releases and then you slide and then it snaps and spins around towards the end a little bit faster when the fins hold
   // again"): `throw` rad/s at the start, easing to `slide` once the board has come round `ease` rad, then back up to `snap`
   // over the last `ease` rad as the fins catch. ~0.5 s for the ~230 deg (was a steady rebound180Rate, 5 rad/s: ~0.8 s).
-  lip180Spin: { throw: 14, slide: 7, snap: 12, ease: 0.9 },
+  // A bit faster (the user, 2026-12-25): each rate x1.25 (was 14, 7, 12), ~0.4 s for the ~230 deg (was ~0.5 s).
+  lip180Spin: { throw: 17.5, slide: 8.75, snap: 15, ease: 0.9 },
   // ... thrown where the face is steep, not up on top (the user, 2026-12-19): at least `h` of the way up the face, where it's at
   // least `deg` steep under you. Every wave's top ~18% (the snap zone) rounds over from ~45 deg to flat; the steep band is just
   // below it (~55-60 deg on the point, reef and Tunas, 75-90 on Queens, Haleiwa, Hazards). Turned toward the whitewater up on the

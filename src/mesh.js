@@ -161,7 +161,7 @@ export function sphereMesh(lat = 10, lon = 16) {
 // nose) so the nose can be a different color. Each wave picks its board
 // (`board` in the wave definition; the fish by default).
 //   fish: a 5'0" mini, short and wide, a round nose and a round tail, flat
-//     rocker, twin keel fins (1.52 m).
+//     rocker, a quad (1.52 m).
 //   shortboard: a 6'6" (1.98 m) thruster for heavy barrels: narrower, a
 //     pointed nose, a rounded pin tail, and much more rocker (a strong nose
 //     kick and some tail lift) so it fits the curve of a steep face.
@@ -187,7 +187,9 @@ export const BOARDS = {
     noseFrom: 0.6, // where the colored nose starts (u)
     stance: [-0.49, -0.02], // back and front foot (m from the middle; the back foot in a little for the 5'0")
     // fins: [along (m from the middle), across (m, + = rider's left), height, length]
-    fins: [[-0.55, 0.14, 0.1, 0.2], [-0.55, -0.14, 0.1, 0.2]], // (in from the rails of the narrower round tail; were 0.17 out)
+    // a quad (the user, 2026-12-25; the shape's photos show fin boxes for one; was twin keels): the front pair out near the rails,
+    // the back pair further back and further in
+    fins: [[-0.47, 0.165, 0.105, 0.12], [-0.47, -0.165, 0.105, 0.12], [-0.6, 0.115, 0.09, 0.1], [-0.6, -0.115, 0.09, 0.1]],
     stringer: [1.41, -0.02], // length, center (nose to tail, as in the photo)
   },
   shortboard: {
