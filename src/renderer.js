@@ -2,7 +2,7 @@
 // particles (simulated in a compute shader, drawn as soft billboards).
 
 import { skyWGSL, waterWGSL, solidWGSL, particleComputeWGSL, particleRenderWGSL, skinnedWGSL, mistCompositeWGSL, mistDepthWGSL } from './shaders.js';
-import { buildWaterTable, buildWaterIndices, slicePhases, WATER_XS, COLS, TABLE, buildLipTable, LIP, boxMesh, sphereMesh, boardMesh, cylinderMesh, BOARDS } from './mesh.js';
+import { buildWaterTable, buildWaterIndices, slicePhases, WATER_XS, COLS, TABLE, buildLipTable, LIP, boxMesh, sphereMesh, boardMesh, cylinderMesh, coneMesh, BOARDS } from './mesh.js';
 import { SCALE, WAVE, SHAPE, BEND } from './wave.js';
 
 export const PARTICLES = 40960;
@@ -92,7 +92,7 @@ export async function createRenderer(canvas, { mistLayer = false, timing = false
   // Solid meshes for the surfer and board, by name.
   const solids = {};
   for (const [name, data] of Object.entries({
-    box: boxMesh(), sphere: sphereMesh(12, 18), cyl: cylinderMesh(),
+    box: boxMesh(), sphere: sphereMesh(12, 18), cyl: cylinderMesh(), cone: coneMesh(),
     // every board: 'board-<name>' and its colored nose 'boardNose-<name>'
     // (a board with a rail color also gets 'boardRail-<name>', its edge band, finer round the ring)
     ...Object.fromEntries(Object.entries(BOARDS).flatMap(([k, b]) => b.colors && b.colors.rail

@@ -279,6 +279,31 @@ function hairObjects(b, mats) {
   }
   return out;
 }
+// ?hat=santa (or just ?santa): a Santa hat (the user, 2026-12-25). Kept in the ride's recording (rec.hat), so its replays, and
+// the recaps, videos and shared waves made from it, wear it too; a replay wears its rider's, not the URL's.
+const HATS = ['santa'];
+const cleanHat = (h) => (HATS.includes(h) ? h : null);
+const currentHat = () => (player ? cleanHat(player.rec.hat) : cleanHat(params.get('hat')) || (params.has('santa') ? 'santa' : null));
+// The hat rides the head bone, in the head's rest space (+y up, +z forward), sized to each body's measured head (headStats): a
+// white fur band round the brow, a red cone over the crown flopping back and a little to the side, a white pompom on its tip.
+function hatObjects(b, mats) {
+  if (currentHat() !== 'santa') return [];
+  const h = b.body.model.rest.head.index, M = Array.from(mats.subarray(h * 16, h * 16 + 16)), hs = b.head;
+  const RED = [0.74, 0.07, 0.09], WHITE = [0.95, 0.95, 0.93];
+  const nrm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
+  const crs = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+  const y0 = hs.capY - 0.005, z0 = hs.capZ - 0.006; // (the band's bottom, round the brow)
+  const bx = hs.capRx + 0.014, bz = hs.capRz + 0.014, bh = 0.05;
+  const out = [{ mesh: 'cyl', model: mul(M, [bx * 2, 0, 0, 0, 0, bh, 0, 0, 0, 0, bz * 2, 0, 0, y0 + bh / 2, z0, 1]), color: WHITE, spec: 0.03, outline: 0 }];
+  const TILT = 0.65, LEN = 0.27; // (back from upright, rad; tip to band, m)
+  const d = nrm([0.18, Math.cos(TILT), -Math.sin(TILT)]), e2 = nrm(crs([1, 0, 0], d)), e1 = crs(d, e2);
+  const base = [0, y0 + bh * 0.8, z0], mid = base.map((x, i) => x + d[i] * LEN / 2), tip = base.map((x, i) => x + d[i] * LEN);
+  const cx = (hs.capRx + 0.006) * 2, cz = (hs.capRz + 0.006) * 2;
+  out.push({ mesh: 'cone', model: mul(M, [...e1.map((x) => x * cx), 0, ...d.map((x) => x * LEN), 0, ...e2.map((x) => x * cz), 0, ...mid, 1]), color: RED, spec: 0.08, outline: 0 });
+  const r = 0.034;
+  out.push({ mesh: 'sphere', model: mul(M, [r * 2, 0, 0, 0, 0, r * 2, 0, 0, 0, 0, r * 2, 0, ...tip, 1]), color: WHITE, spec: 0.03, outline: 0 });
+  return out;
+}
 // Fetch a body (once): both are fetched at start-up (~1 MB each), the current wave's first.
 // The girl's shape (the user, 2026-11-25): rounder, fuller buttocks than MakeHuman's. Each cheek's back surface is pushed
 // out in a smooth round bump (back, a little down and a little wide), in the rest pose before rigging, so every pose
@@ -1072,7 +1097,7 @@ function startOrRestart() {
   if (rider.paddle > 0) notice('Paddle in!', '<span class="desk">hold ↑ to paddle, ←/→ to turn</span><span class="mob">hold a finger down to paddle, slide it sideways to turn</span>; you pop up as it carries you');
   rideLog = createRideLog(); // (always: the recording keeps the judged score; the sheet shows with ?judge)
   player = null;
-  recording = createRecording({ wave: WAVE.id, built: WAVE.id === 'built' ? WAVE.built : null, seed: SEA.seed, n: SEA.n, params: physicsParams(), styling: currentStyle(), surfer: currentBody(), stance: currentStance() || WAVE.stance || 'goofy' });
+  recording = createRecording({ wave: WAVE.id, built: WAVE.id === 'built' ? WAVE.built : null, seed: SEA.seed, n: SEA.n, params: physicsParams(), styling: currentStyle(), surfer: currentBody(), stance: currentStance() || WAVE.stance || 'goofy', ...(currentHat() ? { hat: currentHat() } : {}) });
   $('replay-badge').hidden = true;
   $('title').hidden = true;
   $('over').hidden = true;
@@ -1945,7 +1970,7 @@ async function main() {
       pump: false,
     }, dt);
     const bodyMats = body && pose.J ? body.body.update(pose.J) : null;
-    if (bodyMats) { body.dt = dt; objs.push(...hairObjects(body, bodyMats)); }
+    if (bodyMats) { body.dt = dt; objs.push(...hairObjects(body, bodyMats), ...hatObjects(body, bodyMats)); }
     renderer.render({
       viewProj: vp, invViewProj: invert(vp), camPos: camW, time, sunDir: SUN, peel: PEEL_SPEED, flow, flowIn, flowX, flowDev: PEEL_SPEED - camPeel,
       rider: rider.pos, spray: noSurfer ? 0 : sprayAmt, riderVel: rider.vel, dt, sprayDir, frame,

@@ -186,6 +186,7 @@ export const BOARDS = {
     thick: (u) => 0.034 * (1 - 0.55 * u * u),
     noseFrom: 0.6, // where the colored nose starts (u)
     stance: [-0.49, -0.02], // back and front foot (m from the middle; the back foot in a little for the 5'0")
+    padAt: -0.572, // the traction pad's middle, m: 1.5" further forward than the shortboards' 80% back (the user, 2026-12-25)
     // fins: [along (m from the middle), across (m, + = rider's left), height, length]
     // a quad (the user, 2026-12-25; the shape's photos show fin boxes for one; was twin keels): the front pair out near the rails,
     // the back pair further back and further in
@@ -335,6 +336,17 @@ export function boardMesh(shape = BOARDS.fish, u0 = -1, u1 = 1, segs = 28, ring 
 
 // Unit cylinder along y (-0.5..0.5), radius 0.5, smooth sides and flat caps.
 // Used for the surfer's limbs and torso (joints are covered by spheres).
+// A cone: base radius 0.5 at y = -0.5, its tip at y = 0.5, smooth sides (the Santa hat, main.js hatObjects).
+export function coneMesh(seg = 20) {
+  const v = [], k = 1 / Math.hypot(1, 0.5);
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2, am = (a0 + a1) / 2;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    v.push(c0 * 0.5, -0.5, s0 * 0.5, c0 * k, 0.5 * k, s0 * k, 0, 0.5, 0, Math.cos(am) * k, 0.5 * k, Math.sin(am) * k, c1 * 0.5, -0.5, s1 * 0.5, c1 * k, 0.5 * k, s1 * k);
+    v.push(0, -0.5, 0, 0, -1, 0, c1 * 0.5, -0.5, s1 * 0.5, 0, -1, 0, c0 * 0.5, -0.5, s0 * 0.5, 0, -1, 0);
+  }
+  return new Float32Array(v);
+}
 export function cylinderMesh(seg = 16) {
   const v = [];
   for (let i = 0; i < seg; i++) {

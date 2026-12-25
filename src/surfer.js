@@ -135,7 +135,7 @@ export function boardObjects(f, ub, Lb, bc) {
     const lx = B.half * 0.42;
     objs.push({ mesh: 'sphere', model: basis(f, ub, Lb, 0.2, 0.008, 0.085, add(bc, v3.mul(f, lx), v3.mul(ub, deck(lx)))), color: B.colors ? [0.97, 0.97, 0.94] : COL.logo, outline: 0, spec: 0.7 });
     if (!B.colors) {
-      const px = -B.half * 0.8;
+      const px = B.padAt ?? -B.half * 0.8; // (padAt: a board's own, m from its middle)
       objs.push({ mesh: 'box', model: basis(f, ub, Lb, 0.28, 0.01, B.width(px / B.half) * 1.6, add(bc, v3.mul(f, px), v3.mul(ub, deck(px)))), color: [0.16, 0.17, 0.2], outline: 0, spec: 0.05 });
     }
   }
